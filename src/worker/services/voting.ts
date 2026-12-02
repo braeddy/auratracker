@@ -111,7 +111,12 @@ export async function closeExpiredPosts(db: D1Database, opts: { ids?: string[]; 
     ids = opts.ids;
   } else {
     const { results } = await db
-      .prepare("SELECT id FROM feed_posts WHERE status = 'open' AND closes_at <= ? ORDER BY closes_at LIMIT ?")
+      // scaduti, oppure con i voti di tutti gli aventi diritto (es. dopo un ricalcolo degli aventi diritto)
+      .prepare(
+        `SELECT id FROM feed_posts p WHERE status = 'open'
+            AND (closes_at <= ?1 OR (eligible_count > 0 AND (SELECT COUNT(*) FROM feed_votes v WHERE v.post_id = p.id) >= eligible_count))
+          ORDER BY closes_at LIMIT ?2`,
+      )
       .bind(now, limit)
       .all<{ id: string }>();
     ids = results.map((r) => r.id);

@@ -1,6 +1,14 @@
 /** Novità dell'app, dalla più recente. Aggiornare insieme alla "version" in package.json. */
 export const CHANGELOG: Array<{ version: string; date: string; items: string[] }> = [
   {
+    version: "1.0.1",
+    date: "2026-12-02",
+    items: [
+      "🗳️ Anche nei post nati nei vecchi gruppi e ancora aperti ora votano solo gli amici della persona (i voti già dati restano validi).",
+      "🏁 Se hanno già votato tutti, la votazione si chiude da sola entro pochi minuti.",
+    ],
+  },
+  {
     version: "1.0.0",
     date: "2026-12-02",
     items: [

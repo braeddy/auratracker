@@ -91,7 +91,7 @@ npm run db:migrate:remote    # = npx wrangler d1 migrations apply auratracker-db
 npx wrangler d1 migrations list auratracker-db --remote
 ```
 
-Per crearne una nuova: `npx wrangler d1 migrations create auratracker-db descrizione_breve`. Ad oggi: `0001_init`, `0002_uploads` (registro dei file su R2) `0003_vote_rev` (contatore usato per chiudere le votazioni senza perdere voti) `0004_push_settings` (abbonamenti push e impostazioni) `0005_friendships` (amicizie) `0006_friend_notifications` (notifiche di amicizia, in una tabella a parte per non modificare quella esistente) e `0007_social_amici` (passaggio dai gruppi agli amici, vedi sotto).
+Per crearne una nuova: `npx wrangler d1 migrations create auratracker-db descrizione_breve`. Ad oggi: `0001_init`, `0002_uploads` (registro dei file su R2) `0003_vote_rev` (contatore usato per chiudere le votazioni senza perdere voti) `0004_push_settings` (abbonamenti push e impostazioni) `0005_friendships` (amicizie) `0006_friend_notifications` (notifiche di amicizia, in una tabella a parte per non modificare quella esistente) `0007_social_amici` (passaggio dai gruppi agli amici, vedi sotto) e `0008_voti_solo_amici` (nei post vecchi ancora aperti votano gli amici della persona più chi aveva già votato).
 
 #### La migrazione 0007: dai gruppi agli amici
 
@@ -106,7 +106,7 @@ SQLite (e quindi D1) non permette di togliere colonne o vincoli senza ricostruir
 | `aura_history` | `aura_ledger` | tutte le variazioni, con il totale ricalcolato in ordine di tempo per persona |
 | `notifications`, `friend_notifications` | `user_notifications` | copiate come già inviate (niente push doppie) |
 
-Le votazioni aperte al momento del passaggio continuano con gli aventi diritto del vecchio gruppo e con i voti già dati. Le tabelle vecchie **restano intatte**: il Worker nuovo non le usa più (tranne il cron, che per due giorni copia gli eventuali post o voti arrivati dalla versione vecchia durante il deploy).
+Le votazioni aperte al momento del passaggio tengono i voti già dati; con la `0008` gli aventi diritto diventano gli amici della persona più chi aveva già votato (i membri del gruppo non amici escono). Se a quel punto hanno votato tutti, il cron chiude la votazione entro 5 minuti. Le tabelle vecchie **restano intatte**: il Worker nuovo non le usa più (tranne il cron, che per due giorni copia gli eventuali post o voti arrivati dalla versione vecchia durante il deploy).
 
 **Rollback dopo la 0007.** Tornando a una versione precedente alla 1.0.0, il Worker vecchio usa di nuovo le tabelle dei gruppi così come erano al momento della migrazione: funziona, ma non vede i post, i voti e l'aura creati dopo. Tornando poi avanti, la versione nuova ritrova i suoi dati. Prima di un rollback in produzione conviene quindi esportare il database: `npx wrangler d1 export auratracker-db --remote --output backup.sql`.
 

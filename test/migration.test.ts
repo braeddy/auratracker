@@ -1,9 +1,11 @@
 // Migrazione 0007: i dati del modello a gruppi vengono copiati nel modello ad amici.
 // Si creano righe "vecchie" (posts, votes, aura_history, notifications…) e si rieseguono le query di copia della 0007.
+import { createExecutionContext, createScheduledController, waitOnExecutionContext } from "cloudflare:test";
 import { env } from "cloudflare:workers";
 import { describe, expect, it } from "vitest";
 import type { Post } from "../src/shared/types";
-import { auraOf, newUser } from "./helpers";
+import worker from "../src/worker/index";
+import { auraOf, befriend, newUser } from "./helpers";
 
 const T0 = Date.now() - 30 * 24 * 60 * 60 * 1000;
 const H = 60 * 60 * 1000;
@@ -13,6 +15,16 @@ function copyQueries() {
   const start = m.queries.findIndex((q) => q.includes("INSERT INTO feed_posts"));
   expect(start).toBeGreaterThan(0);
   return m.queries.slice(start);
+}
+
+function queriesOf(prefix: string) {
+  return env.TEST_MIGRATIONS.find((x) => x.name.startsWith(prefix))!.queries;
+}
+
+async function runCron() {
+  const ctx = createExecutionContext();
+  await worker.scheduled(createScheduledController({ cron: "*/5 * * * *", scheduledTime: Date.now() }), env, ctx);
+  await waitOnExecutionContext(ctx);
 }
 
 describe("migrazione 0007 (gruppi → amici)", () => {
@@ -85,5 +97,56 @@ describe("migrazione 0007 (gruppi → amici)", () => {
     expect(closed.status).toBe("closed");
     expect(closed.result!.avg).toBe("20");
     expect(await auraOf(u3.id)).toBe("20");
+  });
+
+  it("0008: nei post vecchi aperti votano gli amici della persona più chi ha già votato", async () => {
+    const [u1, u2, u3, u4, u5] = [await newUser(), await newUser(), await newUser(), await newUser(), await newUser()];
+    const db = env.DB;
+    const now = Date.now();
+    const s = (sql: string, ...b: unknown[]) => db.prepare(sql).bind(...b);
+    await db.batch([
+      s("INSERT INTO groups (id, name, invite_code, created_by, created_at) VALUES ('g8', 'Otto', 'CCCCCCCC', ?, ?)", u1.id, T0),
+      ...[u1, u2, u3, u4].map((u) => s("INSERT INTO group_members (group_id, user_id, role, joined_at) VALUES ('g8', ?, 'member', ?)", u.id, T0)),
+      // p8 su u3: ha votato solo u1 (autore, non amico di u3)
+      s("INSERT INTO posts (id, group_id, author_id, target_user_id, body, proposed_value, status, created_at, closes_at) VALUES ('p8', 'g8', ?, ?, 'x', '10', 'open', ?, ?)", u1.id, u3.id, now - H, now + 23 * H),
+      s("INSERT INTO votes (post_id, user_id, value, created_at, updated_at) VALUES ('p8', ?, '10', ?, ?)", u1.id, now - H, now - H),
+      s("INSERT INTO notifications (id, user_id, type, group_id, post_id, actor_id, created_at) VALUES ('n8a', ?, 'vote_needed', 'g8', 'p8', ?, ?)", u2.id, u1.id, now - H),
+      s("INSERT INTO notifications (id, user_id, type, group_id, post_id, actor_id, created_at) VALUES ('n8b', ?, 'vote_needed', 'g8', 'p8', ?, ?)", u4.id, u1.id, now - H),
+      // p9 su u4 (che non ha amici): hanno già votato u1 e u2 → dopo il ricalcolo hanno votato tutti
+      s("INSERT INTO posts (id, group_id, author_id, target_user_id, body, proposed_value, status, created_at, closes_at) VALUES ('p9', 'g8', ?, ?, 'y', '6', 'open', ?, ?)", u1.id, u4.id, now - H, now + 23 * H),
+      s("INSERT INTO votes (post_id, user_id, value, created_at, updated_at) VALUES ('p9', ?, '6', ?, ?)", u1.id, now - H, now - H),
+      s("INSERT INTO votes (post_id, user_id, value, created_at, updated_at) VALUES ('p9', ?, '8', ?, ?)", u2.id, now - H, now - H),
+    ]);
+    // la copia della 0007 è già girata nel test precedente (stesso database): qui si ripete senza duplicati
+    await db.batch(copyQueries().map((q) => db.prepare(q.replace(/^(\s*(?:--[^\n]*\n\s*)*)INSERT INTO/, "$1INSERT OR IGNORE INTO"))));
+    expect(await db.prepare("SELECT eligible_count FROM feed_posts WHERE id = 'p8'").first("eligible_count")).toBe(3); // tutto il gruppo tranne u3
+
+    // u3 è amico di u2 e di u5 (u5 non era nel gruppo)
+    await befriend(u3, u2);
+    await befriend(u3, u5);
+    await db.batch(queriesOf("0008").map((q) => db.prepare(q)));
+
+    const voters = async (id: string) =>
+      (await db.prepare("SELECT user_id FROM feed_post_voters WHERE post_id = ?").bind(id).all<{ user_id: string }>()).results.map((r) => r.user_id).sort();
+    expect(await voters("p8")).toEqual([u1.id, u2.id, u5.id].sort()); // u1 ha votato, u2 e u5 amici; u4 esce
+    expect(await db.prepare("SELECT eligible_count FROM feed_posts WHERE id = 'p8'").first("eligible_count")).toBe(3);
+    expect(await db.prepare("SELECT 1 FROM user_notifications WHERE id = 'n8b'").first()).toBeNull(); // u4 non deve più votare
+    expect(await db.prepare("SELECT 1 FROM user_notifications WHERE id = 'n8a'").first()).not.toBeNull();
+    expect(await voters("p9")).toEqual([u1.id, u2.id].sort());
+
+    // u4 non può più votare p8; u2 e u5 sì, e con loro si chiude
+    expect((await u4.put("/posts/p8/vote", { value: "1" })).status).toBe(404);
+    await u2.put("/posts/p8/vote", { value: "20" });
+    expect((await u5.put<{ post: Post }>("/posts/p8/vote", { value: "30" })).body.post.status).toBe("closed");
+    expect(await auraOf(u3.id)).toBe("20");
+
+    // p9: hanno già votato tutti gli aventi diritto → lo chiude il cron, senza aspettare le 24 ore
+    await runCron();
+    expect(await db.prepare("SELECT status FROM feed_posts WHERE id = 'p9'").first("status")).toBe("closed");
+    expect(await auraOf(u4.id)).toBe("7");
+
+    // il recupero del cron non rimette dentro i membri del gruppo tolti
+    await runCron();
+    expect(await voters("p8")).toEqual([u1.id, u2.id, u5.id].sort());
   });
 });
