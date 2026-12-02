@@ -312,7 +312,7 @@ wrangler.jsonc       configurazione del Worker: D1, R2, cron, asset
 ## Sicurezza in breve
 
 - **Password**: PBKDF2-SHA256, 100.000 iterazioni, con salt casuale.
-- **Tentativi di accesso**: massimo 5 per utente o 20 per IP ogni 15 minuti.
+- **Limiti contro gli abusi** (reggono anche richieste in parallelo): login 5 tentativi per utente o 20 per IP ogni 15 minuti; registrazioni 10 all'ora per IP; codici invito 20 tentativi ogni 15 minuti; caricamenti di foto limitati per utente.
 - **Sessioni**: cookie `HttpOnly`, `Secure` e `SameSite=Lax`. Nel database c'è solo l'hash del token.
 - **Richieste da altri siti**: le scritture provenienti da altre origini vengono bloccate (CSRF).
 - **Header di sicurezza** su tutte le risposte. Le risposte delle API non vanno mai in cache, né nel browser né nel service worker.
