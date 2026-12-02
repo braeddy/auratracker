@@ -128,7 +128,9 @@ export interface MemberProfile {
   posts: Post[];
 }
 
-export type NotificationType = "post_about_you" | "vote_closed" | "vote_needed";
+export type PostNotificationType = "post_about_you" | "vote_closed" | "vote_needed";
+export type FriendNotificationType = "friend_request" | "friend_accepted";
+export type NotificationType = PostNotificationType | FriendNotificationType;
 
 export interface AppNotification {
   id: string;

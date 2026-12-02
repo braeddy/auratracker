@@ -104,16 +104,19 @@ export const commentSchema = z.object({
 export const reactionSchema = z.enum(REACTIONS, { error: "Reazione non valida." });
 
 /** Impostazioni salvate sul server (valgono su tutti i dispositivi). */
-export const NOTIFY_TYPES = ["post_about_you", "vote_needed", "vote_closed"] as const;
+/** Le preferenze push: una per tipo di notifica dei post, più una per le amicizie (richieste e accettazioni). */
+export const NOTIFY_TYPES = ["post_about_you", "vote_needed", "vote_closed", "friends"] as const;
 export const userSettingsSchema = z.object({
   push: z.object({
     post_about_you: z.boolean(),
     vote_needed: z.boolean(),
     vote_closed: z.boolean(),
+    // aggiunta dopo: le impostazioni già salvate non ce l'hanno, quindi è attiva di partenza
+    friends: z.boolean().default(true),
   }),
 });
 export type UserSettings = z.infer<typeof userSettingsSchema>;
-export const DEFAULT_SETTINGS: UserSettings = { push: { post_about_you: true, vote_needed: true, vote_closed: true } };
+export const DEFAULT_SETTINGS: UserSettings = { push: { post_about_you: true, vote_needed: true, vote_closed: true, friends: true } };
 
 /** Abbonamento push come lo restituisce PushSubscription.toJSON() nel browser. */
 export const pushSubscriptionSchema = z.object({

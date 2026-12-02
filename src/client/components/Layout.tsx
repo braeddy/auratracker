@@ -3,11 +3,10 @@ import { Link, NavLink, Navigate, Outlet, useLocation } from "react-router";
 import { useMe } from "../api/auth";
 import { useFriends } from "../api/friends";
 import { useGroup } from "../api/groups";
-import { useUnreadCount } from "../api/notifications";
 import { CurrentUserContext, useCurrentUser } from "../lib/currentUser";
 import { ToastProvider } from "../lib/toast";
 import { Avatar } from "./Avatar";
-import { BellIcon, FeedIcon, HomeIcon, PlusIcon, TrophyIcon, UserIcon, UsersIcon } from "./icons";
+import { FeedIcon, HomeIcon, PlusIcon, TrophyIcon, UserIcon, UsersIcon } from "./icons";
 import { InstallBanner } from "./InstallBanner";
 import { UpdateBanner } from "./UpdateBanner";
 import { Wordmark } from "./Wordmark";
@@ -55,7 +54,7 @@ type NavItem = { to: string; label: string; Icon: (p: SVGProps<SVGSVGElement>) =
  * - dentro un gruppo: Feed · Classifica · Membri (si esce con la freccia in alto «Gruppi»)
  * Il «+» è sempre «Nuovo post»: dentro un gruppo pubblica lì, fuori chiede in quale gruppo.
  */
-function useNavContext(pathname: string, unread?: number, friendRequests?: number) {
+function useNavContext(pathname: string, friendRequests?: number) {
   const g = /^\/g\/([^/]+)(\/[^/]+)?/.exec(pathname);
   if (g) {
     const id = g[1]!;
@@ -71,15 +70,15 @@ function useNavContext(pathname: string, unread?: number, friendRequests?: numbe
   const items: NavItem[] = [
     { to: "/", label: "Gruppi", Icon: HomeIcon },
     { to: "/amici", label: "Amici", Icon: UsersIcon, badge: friendRequests, badgeLabel: "richieste di amicizia" },
-    { to: "/notifiche", label: "Notifiche", Icon: BellIcon, badge: unread },
     { to: "/profilo", label: "Profilo", Icon: UserIcon },
   ];
+  // Le notifiche stanno nella campanella in alto a destra: lì nessuna voce della barra è attiva.
   const active = pathname.startsWith("/amici")
     ? 1
-    : pathname.startsWith("/notifiche")
+    : pathname.startsWith("/profilo") || pathname.startsWith("/impostazioni")
       ? 2
-      : pathname.startsWith("/profilo") || pathname.startsWith("/impostazioni")
-        ? 3
+      : pathname.startsWith("/notifiche")
+        ? -1
         : 0;
   return { kind: "main" as const, groupId: null, items, active, plus: "/nuovo" };
 }
@@ -98,10 +97,9 @@ const isComposer = (path: string) => /\/nuovo$/.test(path) || path === "/gruppi/
 
 /** Telefono: capsula di vetro in basso con la goccia che scivola, e il cerchio «+» staccato a destra. */
 function TabBar() {
-  const unread = useUnreadCount().data;
   const requests = useFriends().data?.incoming.length;
   const { pathname } = useLocation();
-  const nav = useNavContext(pathname, unread, requests);
+  const nav = useNavContext(pathname, requests);
   if (isComposer(pathname)) return null;
   return (
     <>
@@ -112,11 +110,13 @@ function TabBar() {
       >
         {/* key: cambiando contesto la capsula si ridisegna con una dissolvenza, così si nota che le voci sono cambiate */}
         <ul key={nav.kind} className="glass-strong relative flex h-[64px] min-w-0 flex-1 animate-fade-in items-center rounded-full px-1">
-          <span
-            aria-hidden
-            className="absolute top-1 left-1 h-[56px] rounded-full bg-ink/[.08] shadow-[inset_0_1px_0_var(--glass-edge)] transition-transform duration-500 ease-spring"
-            style={{ width: `calc((100% - 8px) / ${nav.items.length})`, transform: `translateX(${nav.active * 100}%)` }}
-          />
+          {nav.active >= 0 && (
+            <span
+              aria-hidden
+              className="absolute top-1 left-1 h-[56px] rounded-full bg-ink/[.08] shadow-[inset_0_1px_0_var(--glass-edge)] transition-transform duration-500 ease-spring"
+              style={{ width: `calc((100% - 8px) / ${nav.items.length})`, transform: `translateX(${nav.active * 100}%)` }}
+            />
+          )}
           {nav.items.map(({ to, label, Icon, badge, badgeLabel }, i) => (
             <li key={to} className="relative flex-1">
               <NavLink
@@ -169,11 +169,10 @@ function SideLink({ item, active }: { item: NavItem; active: boolean }) {
 /** Computer: pannello di vetro a sinistra, con la navigazione generale e (se sei in un gruppo) le sue sezioni. */
 function Sidebar() {
   const me = useCurrentUser();
-  const unread = useUnreadCount().data;
   const requests = useFriends().data?.incoming.length;
   const { pathname } = useLocation();
-  const nav = useNavContext(pathname, unread, requests);
-  const main = useNavContext("/", unread, requests);
+  const nav = useNavContext(pathname, requests);
+  const main = useNavContext("/", requests);
   const group = useGroup(nav.groupId ?? "", { enabled: !!nav.groupId });
   // Dentro un gruppo è attiva la sua sezione, non una voce generale.
   const mainActive = nav.kind === "main" ? nav.active : -1;

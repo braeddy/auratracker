@@ -2,6 +2,7 @@ import type { ButtonHTMLAttributes, InputHTMLAttributes, ReactNode, TextareaHTML
 import { useEffect, useId, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router";
 import { BackIcon, ChevronRightIcon, InfoIcon, LoaderIcon } from "./icons";
+import { NotificationBell } from "./NotificationBell";
 
 export function cx(...classes: Array<string | false | null | undefined>) {
   return classes.filter(Boolean).join(" ");
@@ -318,6 +319,7 @@ export function TopBar({
   right,
   left,
   large = false,
+  bell,
 }: {
   title: string;
   subtitle?: ReactNode;
@@ -326,7 +328,10 @@ export function TopBar({
   /** Al posto della freccia indietro (es. «‹ Gruppi»). */
   left?: ReactNode;
   large?: boolean;
+  /** Campanella delle notifiche a destra: di base sulle pagine principali (quelle con il titolo grande). */
+  bell?: boolean;
 }) {
+  const showBell = bell ?? large;
   const navigate = useNavigate();
   const [scrolled, setScrolled] = useState(false);
   const [smallTitle, setSmallTitle] = useState(!large);
@@ -370,7 +375,10 @@ export function TopBar({
             <p className="truncate text-[1.0625rem] font-semibold">{title}</p>
             {subtitle && !large && <p className="truncate text-sm text-muted">{subtitle}</p>}
           </div>
-          <div className="flex justify-end gap-2">{right}</div>
+          <div className="flex justify-end gap-2">
+            {right}
+            {showBell && <NotificationBell />}
+          </div>
         </div>
       </header>
       {large && (

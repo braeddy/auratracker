@@ -86,7 +86,7 @@ describe("impostazioni e notifiche push", () => {
   it("le impostazioni hanno valori predefiniti e si salvano", async () => {
     const u = await newUser();
     const s1 = (await u.get<{ settings: { push: Record<string, boolean> } }>("/me/settings")).body.settings;
-    expect(s1.push).toEqual({ post_about_you: true, vote_needed: true, vote_closed: true });
+    expect(s1.push).toEqual({ post_about_you: true, vote_needed: true, vote_closed: true, friends: true });
     const put = await u.put("/me/settings", { push: { post_about_you: true, vote_needed: false, vote_closed: true } });
     expect(put.status).toBe(200);
     expect((await u.get<{ settings: { push: Record<string, boolean> } }>("/me/settings")).body.settings.push.vote_needed).toBe(false);

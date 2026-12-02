@@ -1,6 +1,15 @@
 /** Novità dell'app, dalla più recente. Aggiornare insieme alla "version" in package.json. */
 export const CHANGELOG: Array<{ version: string; date: string; items: string[] }> = [
   {
+    version: "0.7.0",
+    date: "2026-12-02",
+    items: [
+      "🔔 Le notifiche ora stanno nella campanella in alto a destra, con il numero di quelle non lette.",
+      "🤝 Richieste di amicizia e amicizie accettate arrivano nelle notifiche e come notifica push (si possono spegnere in Impostazioni → Notifiche).",
+      "🔎 La ricerca degli amici cerca solo per @username.",
+    ],
+  },
+  {
     version: "0.6.0",
     date: "2026-12-02",
     items: [

@@ -1,7 +1,6 @@
 import { Link, Outlet, useOutletContext, useParams } from "react-router";
 import type { GroupDetail } from "../../shared/types";
 import { useGroup } from "../api/groups";
-import { useUnreadCount } from "../api/notifications";
 import { BackIcon } from "../components/icons";
 import { ErrorBox, FullScreenSpinner, Page, TopBar } from "../components/ui";
 
@@ -30,7 +29,6 @@ export function GroupLayout() {
  * Le sezioni si cambiano dalla barra in basso; la freccia riporta a tutti i gruppi.
  */
 export function GroupHeader({ group, section }: { group: GroupDetail; section: string }) {
-  const unread = useUnreadCount().data;
   return (
     <TopBar
       large
@@ -39,12 +37,11 @@ export function GroupHeader({ group, section }: { group: GroupDetail; section: s
       left={
         <Link
           to="/"
-          aria-label={unread ? `Tutti i gruppi (${unread} notifiche non lette)` : "Tutti i gruppi"}
+          aria-label="Tutti i gruppi"
           className="glass relative flex h-11 items-center gap-0.5 rounded-full pr-4 pl-2 font-semibold text-ink transition-transform duration-300 ease-spring active:scale-95"
         >
           <BackIcon className="size-6" />
           Gruppi
-          {!!unread && <span className="absolute -top-0.5 -right-0.5 size-3 rounded-full bg-bad ring-2 ring-canvas" aria-hidden />}
         </Link>
       }
     />

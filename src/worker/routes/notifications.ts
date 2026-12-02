@@ -18,15 +18,20 @@ notificationRoutes.get("/", async (c) => {
   const cursorParam = c.req.query("cursor");
   const cursor = cursorParam ? decodeCursor(cursorParam) : null;
   if (cursorParam && !cursor) throw new ApiError("BAD_REQUEST", "Cursore di paginazione non valido.");
+  // Un solo elenco: notifiche dei post + notifiche di amicizia (tabella a parte).
   const { results } = await c.env.DB.prepare(
-    `SELECT n.id, n.type, n.post_id, n.read_at, n.created_at,
+    `SELECT x.id, x.type, x.post_id, x.read_at, x.created_at,
             g.id AS g_id, g.name AS g_name, g.emoji AS g_emoji,
             u.id AS u_id, u.username AS u_username, u.display_name AS u_display_name, u.avatar_key AS u_avatar_key
-       FROM notifications n
-       LEFT JOIN groups g ON g.id = n.group_id
-       LEFT JOIN users u ON u.id = n.actor_id
-      WHERE ${VISIBLE} ${cursor ? "AND (n.created_at < ?2 OR (n.created_at = ?2 AND n.id < ?3))" : ""}
-      ORDER BY n.created_at DESC, n.id DESC
+       FROM (
+         SELECT n.id, n.type, n.post_id, n.read_at, n.created_at, n.group_id, n.actor_id FROM notifications n WHERE ${VISIBLE}
+         UNION ALL
+         SELECT f.id, f.type, NULL, f.read_at, f.created_at, NULL, f.actor_id FROM friend_notifications f WHERE f.user_id = ?1
+       ) x
+       LEFT JOIN groups g ON g.id = x.group_id
+       LEFT JOIN users u ON u.id = x.actor_id
+      ${cursor ? "WHERE (x.created_at < ?2 OR (x.created_at = ?2 AND x.id < ?3))" : ""}
+      ORDER BY x.created_at DESC, x.id DESC
       LIMIT ${PAGE_SIZE + 1}`,
   )
     .bind(me.id, ...(cursor ? [cursor.createdAt, cursor.id] : []))
@@ -59,7 +64,10 @@ notificationRoutes.get("/", async (c) => {
 });
 
 notificationRoutes.get("/unread-count", async (c) => {
-  const row = await c.env.DB.prepare(`SELECT COUNT(*) AS n FROM notifications n WHERE ${VISIBLE} AND n.read_at IS NULL`)
+  const row = await c.env.DB.prepare(
+    `SELECT (SELECT COUNT(*) FROM notifications n WHERE ${VISIBLE} AND n.read_at IS NULL)
+          + (SELECT COUNT(*) FROM friend_notifications f WHERE f.user_id = ?1 AND f.read_at IS NULL) AS n`,
+  )
     .bind(c.get("user").id)
     .first<{ n: number }>();
   return c.json({ count: row?.n ?? 0 });
@@ -72,11 +80,15 @@ notificationRoutes.post("/read", async (c) => {
   const now = Date.now();
   if (ids && ids.length > 0) {
     const ph = ids.map((_, i) => `?${i + 3}`).join(",");
-    await c.env.DB.prepare(`UPDATE notifications SET read_at = ?2 WHERE user_id = ?1 AND read_at IS NULL AND id IN (${ph})`)
-      .bind(me.id, now, ...ids)
-      .run();
+    await c.env.DB.batch(
+      ["notifications", "friend_notifications"].map((t) =>
+        c.env.DB.prepare(`UPDATE ${t} SET read_at = ?2 WHERE user_id = ?1 AND read_at IS NULL AND id IN (${ph})`).bind(me.id, now, ...ids),
+      ),
+    );
   } else {
-    await c.env.DB.prepare("UPDATE notifications SET read_at = ? WHERE user_id = ? AND read_at IS NULL").bind(now, me.id).run();
+    await c.env.DB.batch(
+      ["notifications", "friend_notifications"].map((t) => c.env.DB.prepare(`UPDATE ${t} SET read_at = ? WHERE user_id = ? AND read_at IS NULL`).bind(now, me.id)),
+    );
   }
   return c.json({ ok: true });
 });

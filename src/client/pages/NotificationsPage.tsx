@@ -16,6 +16,10 @@ function describe(n: AppNotification) {
       return { icon: "🗳️", text: <><b className="font-semibold">{who}</b> ha aperto una votazione: manca il tuo voto.</> };
     case "vote_closed":
       return { icon: "🏁", text: <>Votazione chiusa: guarda il risultato.</> };
+    case "friend_request":
+      return { icon: "🤝", text: <><b className="font-semibold">{who}</b> vuole essere tuo amico. Tocca per accettare.</> };
+    case "friend_accepted":
+      return { icon: "🎉", text: <><b className="font-semibold">{who}</b> ha accettato la tua richiesta: ora vedi i post che lo riguardano.</> };
   }
 }
 
@@ -32,6 +36,8 @@ export function NotificationsPage() {
     <>
       <TopBar
         large
+        back
+        bell={false}
         title="Notifiche"
         right={
           hasUnread && (
@@ -86,7 +92,9 @@ export function NotificationsPage() {
                     className="flex min-h-16 w-full items-start gap-3 px-4 py-3 text-left hover:bg-fill/60 active:bg-fill"
                     onClick={() => {
                       if (!n.read) mark.mutate([n.id]);
-                      if (n.group && n.postId) navigate(`/g/${n.group.id}/p/${n.postId}`);
+                      if (n.type === "friend_request") navigate("/amici");
+                      else if (n.type === "friend_accepted") navigate("/");
+                      else if (n.group && n.postId) navigate(`/g/${n.group.id}/p/${n.postId}`);
                       else if (n.group) navigate(`/g/${n.group.id}`);
                     }}
                   >

@@ -3,7 +3,6 @@ import { useState } from "react";
 import type { ReactNode } from "react";
 import { useSearchParams } from "react-router";
 import { NOTIFY_TYPES, type UserSettings } from "../../shared/schemas";
-import type { NotificationType } from "../../shared/types";
 import { post } from "../api/client";
 import { useSaveSettings, useSettings } from "../api/settings";
 import { CHANGELOG } from "../changelog";
@@ -103,10 +102,11 @@ function GeneralTab() {
   );
 }
 
-const TYPE_LABELS: Record<NotificationType, { label: string; hint: string }> = {
+const TYPE_LABELS: Record<(typeof NOTIFY_TYPES)[number], { label: string; hint: string }> = {
   post_about_you: { label: "Post su di te", hint: "Quando qualcuno pubblica un post che ti riguarda." },
   vote_needed: { label: "Nuove votazioni", hint: "Quando si apre una votazione a cui puoi partecipare." },
   vote_closed: { label: "Risultati", hint: "Quando si chiude una votazione su di te o proposta da te." },
+  friends: { label: "Amicizie", hint: "Quando qualcuno ti chiede l'amicizia o accetta la tua richiesta." },
 };
 
 function NotificationsTab() {

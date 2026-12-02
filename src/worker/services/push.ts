@@ -70,6 +70,12 @@ export interface PushPayload {
 }
 
 export function pushContent(n: Pick<PendingRow, "type" | "group_id" | "post_id" | "group_name" | "group_emoji" | "actor_name">): PushPayload {
+  if (n.type === "friend_request") {
+    return { title: "🤝 Richiesta di amicizia", body: `${n.actor_name ?? "Qualcuno"} vuole essere tuo amico su AuraTracker.`, url: "/amici", tag: "amici" };
+  }
+  if (n.type === "friend_accepted") {
+    return { title: "🎉 Nuovo amico", body: `${n.actor_name ?? "Qualcuno"} ha accettato la tua richiesta: ora vedi i post che lo riguardano.`, url: "/", tag: "amici" };
+  }
   const who = n.actor_name ?? "Qualcuno";
   const where = n.group_name ? ` in ${n.group_emoji ?? ""} ${n.group_name}`.replace("  ", " ") : "";
   const url = n.group_id && n.post_id ? `/g/${n.group_id}/p/${n.post_id}` : n.group_id ? `/g/${n.group_id}` : "/notifiche";
@@ -115,9 +121,41 @@ export async function sendToUser(env: Env, userId: string, payload: PushPayload)
   return ok;
 }
 
+/** Preferenza che controlla un tipo di notifica (le amicizie hanno un interruttore solo). */
+const prefKey = (t: NotificationType): keyof UserSettings["push"] => (t === "friend_request" || t === "friend_accepted" ? "friends" : t);
+
+/** Notifiche di amicizia non ancora inviate come push (reclamate in modo atomico). */
+async function claimFriendNotifications(env: Env, now: number): Promise<PendingRow[]> {
+  const { results } = await env.DB.prepare(
+    `UPDATE friend_notifications SET pushed_at = ?1
+      WHERE id IN (SELECT id FROM friend_notifications WHERE pushed_at IS NULL ORDER BY created_at LIMIT 100)
+      RETURNING id, user_id, type, actor_id, created_at`,
+  )
+    .bind(now)
+    .all<{ id: string; user_id: string; type: NotificationType; actor_id: string; created_at: number }>();
+  if (results.length === 0) return [];
+  const actors = [...new Set(results.map((r) => r.actor_id))];
+  const { results: names } = await env.DB.prepare(`SELECT id, display_name FROM users WHERE id IN (${actors.map((_, i) => `?${i + 1}`).join(",")})`)
+    .bind(...actors)
+    .all<{ id: string; display_name: string }>();
+  const nameOf = new Map(names.map((u) => [u.id, u.display_name]));
+  return results.map((r) => ({
+    id: r.id,
+    user_id: r.user_id,
+    type: r.type,
+    group_id: null,
+    post_id: null,
+    created_at: r.created_at,
+    group_name: null,
+    group_emoji: null,
+    actor_name: nameOf.get(r.actor_id) ?? null,
+  }));
+}
+
 /** Inoltra come push le notifiche non ancora inviate. */
 export async function flushPush(env: Env, now = Date.now()): Promise<number> {
   if (!privateKey(env)) return 0;
+  const friendRows = await claimFriendNotifications(env, now);
   const { results: claimed } = await env.DB.prepare(
     `UPDATE notifications SET pushed_at = ?1
       WHERE id IN (SELECT id FROM notifications WHERE pushed_at IS NULL ORDER BY created_at LIMIT 100)
@@ -125,10 +163,8 @@ export async function flushPush(env: Env, now = Date.now()): Promise<number> {
   )
     .bind(now)
     .all<{ id: string }>();
-  if (claimed.length === 0) return 0;
-
   const ids = claimed.map((r) => r.id);
-  const { results: rows } = await env.DB.prepare(
+  const { results: postRows } = ids.length === 0 ? { results: [] as PendingRow[] } : await env.DB.prepare(
     `SELECT n.id, n.user_id, n.type, n.group_id, n.post_id, n.created_at,
             g.name AS group_name, g.emoji AS group_emoji, a.display_name AS actor_name
        FROM notifications n
@@ -139,6 +175,8 @@ export async function flushPush(env: Env, now = Date.now()): Promise<number> {
   )
     .bind(...ids)
     .all<PendingRow>();
+  const rows = [...postRows, ...friendRows];
+  if (rows.length === 0) return 0;
 
   const users = [...new Set(rows.map((r) => r.user_id))];
   const settings = new Map<string, UserSettings>();
@@ -152,7 +190,7 @@ export async function flushPush(env: Env, now = Date.now()): Promise<number> {
   let sent = 0;
   for (const n of rows) {
     if (now - n.created_at > MAX_AGE_MS) continue;
-    if (!(settings.get(n.user_id) ?? DEFAULT_SETTINGS).push[n.type]) continue;
+    if (!(settings.get(n.user_id) ?? DEFAULT_SETTINGS).push[prefKey(n.type)]) continue;
     sent += await sendToUser(env, n.user_id, pushContent(n));
   }
   return sent;

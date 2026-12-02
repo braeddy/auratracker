@@ -1,5 +1,7 @@
-import { describe, expect, it } from "vitest";
-import type { FriendsOverview, FriendUser, GroupDetail, Page, Post } from "../src/shared/types";
+import { env } from "cloudflare:workers";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { flushPush } from "../src/worker/services/push";
+import type { AppNotification, FriendsOverview, FriendUser, GroupDetail, Page, Post } from "../src/shared/types";
 import { newUser } from "./helpers";
 
 const PNG = Uint8Array.from(
@@ -71,5 +73,72 @@ describe("amicizie", () => {
     expect((await me.get(`/posts/${open.id}`)).status).toBe(403);
     expect((await me.get(`/posts/${closed.id}/votes`)).status).toBe(403);
     expect((await stranger.get<Page<Post>>("/feed")).body.items).toEqual([]);
+  });
+});
+
+afterEach(() => vi.restoreAllMocks());
+
+describe("ricerca solo per username", () => {
+  it("trova per inizio dello username, non per nome visualizzato", async () => {
+    const a = await newUser();
+    const b = await newUser();
+    await b.patch("/me", { displayName: "Zorro Misterioso" });
+    expect((await a.get<{ users: FriendUser[] }>("/users/search?q=zorro")).body.users).toEqual([]);
+    const byPrefix = (await a.get<{ users: FriendUser[] }>(`/users/search?q=@${b.username.slice(0, 6)}`)).body.users;
+    expect(byPrefix.some((f) => f.user.id === b.id)).toBe(true);
+    // a metà dello username non trova
+    expect((await a.get<{ users: FriendUser[] }>(`/users/search?q=${b.username.slice(3, 9)}`)).body.users.some((f) => f.user.id === b.id)).toBe(false);
+  });
+});
+
+describe("notifiche di amicizia", () => {
+  it("richiesta e accettazione arrivano nelle notifiche; una richiesta annullata sparisce", async () => {
+    const a = await newUser();
+    const b = await newUser();
+    await a.post(`/friends/${b.id}`);
+    let nb = (await b.get<Page<AppNotification>>("/notifications")).body.items;
+    expect(nb.map((n) => [n.type, n.actor?.id])).toEqual([["friend_request", a.id]]);
+    expect((await b.get<{ count: number }>("/notifications/unread-count")).body.count).toBe(1);
+
+    await a.delete(`/friends/${b.id}`); // annullata
+    expect((await b.get<Page<AppNotification>>("/notifications")).body.items).toEqual([]);
+
+    await a.post(`/friends/${b.id}`);
+    await b.post(`/friends/${a.id}`); // accetta
+    nb = (await b.get<Page<AppNotification>>("/notifications")).body.items;
+    expect(nb).toEqual([]); // la richiesta accettata non resta
+    const na = (await a.get<Page<AppNotification>>("/notifications")).body.items;
+    expect(na.map((n) => [n.type, n.actor?.id])).toEqual([["friend_accepted", b.id]]);
+
+    await a.post("/notifications/read", { ids: [na[0]!.id] });
+    expect((await a.get<{ count: number }>("/notifications/unread-count")).body.count).toBe(0);
+  });
+
+  it("parte la notifica push della richiesta, se l'utente la vuole", async () => {
+    const pair = (await crypto.subtle.generateKey({ name: "ECDSA", namedCurve: "P-256" }, true, ["sign", "verify"])) as CryptoKeyPair;
+    const { kty, crv, x, y, d } = (await crypto.subtle.exportKey("jwk", pair.privateKey)) as JsonWebKey;
+    const pushEnv = { ...env, VAPID_PRIVATE_KEY: JSON.stringify({ kty, crv, x, y, d }) } as Env;
+    const browser = (await crypto.subtle.generateKey({ name: "ECDH", namedCurve: "P-256" }, true, ["deriveBits"])) as CryptoKeyPair;
+    const p256dh = btoa(String.fromCharCode(...new Uint8Array((await crypto.subtle.exportKey("raw", browser.publicKey)) as ArrayBuffer)))
+      .replaceAll("+", "-").replaceAll("/", "_").replaceAll("=", "");
+
+    const [a, b, c] = [await newUser(), await newUser(), await newUser()];
+    for (const u of [b, c]) {
+      await env.DB.prepare("INSERT INTO push_subscriptions (endpoint, user_id, p256dh, auth, created_at) VALUES (?, ?, ?, ?, ?)")
+        .bind(`https://push.example.test/${u.id}`, u.id, p256dh, "q1w2e3r4t5y6u7i8o9p0aa", Date.now())
+        .run();
+    }
+    await c.put("/me/settings", { push: { post_about_you: true, vote_needed: true, vote_closed: true, friends: false } });
+    await flushPush(pushEnv); // svuota eventuali notifiche di altri test
+
+    const calls: string[] = [];
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
+      calls.push(String(input instanceof Request ? input.url : input));
+      return new Response(null, { status: 201 });
+    });
+    await a.post(`/friends/${b.id}`);
+    await a.post(`/friends/${c.id}`); // c ha spento le push di amicizia
+    expect(await flushPush(pushEnv)).toBe(1);
+    expect(calls).toEqual([`https://push.example.test/${b.id}`]);
   });
 });
