@@ -23,6 +23,30 @@ export class Client {
     return { status: res.status, body: (text ? JSON.parse(text) : null) as T, headers: res.headers };
   }
 
+  /** Invia un file in multipart (campo "file") e restituisce la risposta grezza. */
+  async upload(path: string, bytes: Uint8Array, type = "image/png") {
+    const form = new FormData();
+    form.append("file", new File([bytes], "foto", { type }));
+    const headers: Record<string, string> = { "cf-connecting-ip": this.ip, origin: "https://aura.test" };
+    if (this.cookie) headers.cookie = this.cookie;
+    const res = await SELF.fetch(`https://aura.test/api${path}`, { method: "POST", headers, body: form });
+    const text = await res.text();
+    let body: unknown = text;
+    try {
+      body = JSON.parse(text);
+    } catch {
+      /* non JSON */
+    }
+    return { status: res.status, body: body as Record<string, unknown> & { key?: string; url?: string; user?: { avatarUrl: string | null } } };
+  }
+
+  /** GET grezzo (per i file binari). */
+  raw(path: string) {
+    const headers: Record<string, string> = { "cf-connecting-ip": this.ip };
+    if (this.cookie) headers.cookie = this.cookie;
+    return SELF.fetch(`https://aura.test${path}`, { headers });
+  }
+
   get<T = unknown>(path: string) {
     return this.req<T>("GET", path);
   }

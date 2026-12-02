@@ -66,8 +66,13 @@ groupPostRoutes.post("/", async (c) => {
       `Servono almeno ${QUORUM} membri che possano votare (escluso il membro interessato). Invita altri amici nel gruppo!`,
     );
   }
-  if (input.imageKey && !input.imageKey.startsWith(`posts/${groupId}/`)) {
-    throw new ApiError("VALIDATION", "Immagine non valida.", { imageKey: "Immagine non valida." });
+  if (input.imageKey) {
+    // La foto deve essere stata caricata da me, per questo gruppo, e non ancora usata.
+    const up = await db
+      .prepare("SELECT 1 FROM uploads WHERE key = ? AND user_id = ? AND group_id = ? AND kind = 'post' AND attached_at IS NULL")
+      .bind(input.imageKey, me.id, groupId)
+      .first();
+    if (!up) throw new ApiError("VALIDATION", "Immagine non valida.", { imageKey: "Immagine non valida." });
   }
 
   const id = crypto.randomUUID();
@@ -80,6 +85,9 @@ groupPostRoutes.post("/", async (c) => {
       )
       .bind(id, groupId, me.id, input.targetUserId, input.body, input.imageKey ?? null, input.proposedValue, now, now + VOTING_WINDOW_MS),
   ];
+  if (input.imageKey) {
+    stmts.push(db.prepare("UPDATE uploads SET attached_at = ? WHERE key = ?").bind(now, input.imageKey));
+  }
   // Il voto proposto dall'autore conta come il suo voto (se non sta parlando di sé stesso).
   if (input.targetUserId !== me.id) {
     stmts.push(

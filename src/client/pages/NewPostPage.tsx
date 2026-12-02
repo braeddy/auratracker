@@ -3,7 +3,9 @@ import { useNavigate, useSearchParams } from "react-router";
 import { LIMITS } from "../../shared/schemas";
 import { useMembers } from "../api/groups";
 import { useCreatePost } from "../api/posts";
+import { useUploadPostImage } from "../api/uploads";
 import { Avatar } from "../components/Avatar";
+import { CameraIcon, CloseIcon } from "../components/icons";
 import { Button, ErrorBox, Spinner, TextArea, TopBar, cx } from "../components/ui";
 import { VoteInput, type VoteParse } from "../components/VoteInput";
 import { useCurrentUser } from "../lib/currentUser";
@@ -20,6 +22,8 @@ export function NewPostPage() {
   const [body, setBody] = useState("");
   const [vote, setVote] = useState<VoteParse>({ ok: false, error: null });
   const [touched, setTouched] = useState(false);
+  const upload = useUploadPostImage(group.id);
+  const [photo, setPhoto] = useState<{ key: string; url: string } | null>(null);
 
   const errors = {
     target: !target ? "Scegli il membro interessato." : undefined,
@@ -40,7 +44,7 @@ export function NewPostPage() {
             setTouched(true);
             if (!valid || !vote.ok) return;
             create.mutate(
-              { targetUserId: target!, body: body.trim(), proposedValue: vote.value },
+              { targetUserId: target!, body: body.trim(), proposedValue: vote.value, imageKey: photo?.key },
               { onSuccess: () => navigate(`/g/${group.id}`, { replace: true }) },
             );
           }}
@@ -86,13 +90,55 @@ export function NewPostPage() {
           />
 
           <section>
+            <h2 className="mb-2 text-sm font-semibold text-ink-300">Foto (facoltativa)</h2>
+            {photo ? (
+              <div className="relative overflow-hidden rounded-2xl bg-ink-850">
+                <img src={photo.url} alt="Anteprima della foto" className="max-h-72 w-full object-cover" />
+                <button
+                  type="button"
+                  onClick={() => setPhoto(null)}
+                  aria-label="Rimuovi la foto"
+                  className="absolute top-2 right-2 grid size-9 place-items-center rounded-full bg-ink-950/80 text-white backdrop-blur"
+                >
+                  <CloseIcon className="size-4" />
+                </button>
+              </div>
+            ) : (
+              <label
+                className={cx(
+                  "flex min-h-14 cursor-pointer items-center justify-center gap-2 rounded-2xl border border-dashed border-ink-600 text-sm font-bold text-ink-300 transition active:scale-[0.98]",
+                  upload.isPending && "pointer-events-none opacity-60",
+                )}
+              >
+                {upload.isPending ? <Spinner className="text-aura-400" /> : <CameraIcon className="size-5 text-aura-400" />}
+                {upload.isPending ? "Caricamento…" : "Aggiungi una foto"}
+                <input
+                  type="file"
+                  accept="image/*"
+                  className="sr-only"
+                  onChange={(e) => {
+                    const file = e.target.files?.[0];
+                    e.target.value = "";
+                    if (file) upload.mutate(file, { onSuccess: setPhoto });
+                  }}
+                />
+              </label>
+            )}
+            {upload.error && (
+              <div className="mt-2">
+                <ErrorBox error={upload.error} />
+              </div>
+            )}
+          </section>
+
+          <section>
             <h2 className="mb-2 text-sm font-semibold text-ink-300">{target === me.id ? "Quanta aura proponi?" : "Il tuo voto (quanta aura?)"}</h2>
             <VoteInput onChange={setVote} />
             {touched && !vote.ok && !vote.error && <p className="text-sm text-minus">{errors.vote}</p>}
           </section>
 
           {create.error && <ErrorBox error={create.error} />}
-          <Button type="submit" className="w-full" loading={create.isPending}>
+          <Button type="submit" className="w-full" loading={create.isPending} disabled={upload.isPending}>
             Pubblica e apri la votazione
           </Button>
           <p className="text-center text-xs text-ink-400">La votazione resta aperta 24 ore o finché non votano tutti.</p>

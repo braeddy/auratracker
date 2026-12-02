@@ -4,12 +4,14 @@ import { secureHeaders } from "hono/secure-headers";
 import { errorBody, handleError } from "./lib/errors";
 import { requireAuth } from "./middleware/auth";
 import { authRoutes } from "./routes/auth";
+import { fileRoutes, uploadRoutes } from "./routes/files";
 import { groupRoutes, inviteRoutes } from "./routes/groups";
 import { meRoutes } from "./routes/me";
 import { notificationRoutes } from "./routes/notifications";
 import { groupPostRoutes, postRoutes } from "./routes/posts";
 import { commentRoutes, postSocialRoutes } from "./routes/social";
 import { statsRoutes } from "./routes/stats";
+import { cleanupOrphanUploads } from "./services/uploads";
 import { closeExpiredPosts } from "./services/voting";
 import type { AppEnv } from "./types";
 
@@ -20,7 +22,8 @@ app.use(secureHeaders());
 app.use(csrf());
 app.use(async (c, next) => {
   await next();
-  c.header("Cache-Control", "no-store");
+  // Dati personali: mai in cache. (I file in /api/files impostano la loro politica.)
+  if (!c.res.headers.has("Cache-Control")) c.header("Cache-Control", "no-store");
 });
 
 app.get("/health", async (c) => {
@@ -41,6 +44,8 @@ app.route("/posts", postSocialRoutes);
 app.route("/comments", commentRoutes);
 app.route("/notifications", notificationRoutes);
 app.route("/invites", inviteRoutes);
+app.route("/uploads", uploadRoutes);
+app.route("/files", fileRoutes);
 
 app.notFound((c) => c.json(errorBody("NOT_FOUND", "Endpoint non trovato."), 404));
 app.onError(handleError);
@@ -57,7 +62,8 @@ export default {
           env.DB.prepare("DELETE FROM sessions WHERE expires_at <= ?").bind(now),
           env.DB.prepare("DELETE FROM login_attempts WHERE window_start <= ?").bind(now - 24 * 60 * 60 * 1000),
         ]);
-        console.log(`Cron: ${result.closed} votazioni chiuse su ${result.checked} scadute`);
+        const orphans = await cleanupOrphanUploads(env.DB, env.BUCKET, now);
+        console.log(`Cron: ${result.closed} votazioni chiuse su ${result.checked} scadute, ${orphans} foto inutilizzate eliminate`);
       })(),
     );
   },

@@ -19,6 +19,8 @@
       "migrations_dir": "migrations"
     }
   ],
+  // Foto dei post e avatar. Il bucket va creato una volta con: npx wrangler r2 bucket create auratracker-media
+  "r2_buckets": [{ "binding": "BUCKET", "bucket_name": "auratracker-media" }],
   "triggers": {
     // Chiude le votazioni scadute ogni 5 minuti.
     "crons": ["*/5 * * * *"]
