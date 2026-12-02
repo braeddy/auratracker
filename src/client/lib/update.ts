@@ -38,19 +38,18 @@ function waitForNewWorker(ms: number) {
 }
 
 /**
- * Porta l'app all'ultima versione: chiede al service worker di scaricarla, svuota la cache
- * dei file dell'app e ricarica. Le notifiche push restano attive (il service worker non viene rimosso).
+ * Porta l'app all'ultima versione: chiede al service worker di scaricarla, aspetta che prenda il controllo
+ * e ricarica. Le notifiche push restano attive (il service worker non viene rimosso).
+ * Niente svuotamento della cache: la pagina deve restare sempre disponibile anche offline.
  */
 export async function applyUpdate() {
   try {
     const reg = await navigator.serviceWorker?.getRegistration();
     if (reg) {
       await reg.update().catch(() => {});
+      // Una versione rimasta «in attesa» (versioni vecchie dell'app) viene attivata subito.
+      reg.waiting?.postMessage({ type: "SKIP_WAITING" });
       if (reg.installing || reg.waiting) await waitForNewWorker(8000);
-    }
-    if ("caches" in window) {
-      const keys = await caches.keys();
-      await Promise.all(keys.map((k) => caches.delete(k)));
     }
   } finally {
     window.location.reload();

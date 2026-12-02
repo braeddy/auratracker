@@ -9,6 +9,8 @@
   "assets": {
     // SPA: le rotte del frontend tornano index.html; /api/* va sempre al Worker.
     "not_found_handling": "single-page-application",
+    // Nessun reindirizzamento (es. /index.html → /): Safari rifiuta le pagine reindirizzate servite dal service worker.
+    "html_handling": "none",
     "run_worker_first": ["/api/*"]
   },
   "d1_databases": [
