@@ -7,6 +7,7 @@ import { ToastProvider } from "../lib/toast";
 import { Avatar } from "./Avatar";
 import { BellIcon, HomeIcon, PlusIcon, UserIcon } from "./icons";
 import { InstallBanner } from "./InstallBanner";
+import { UpdateBanner } from "./UpdateBanner";
 import { Wordmark } from "./Wordmark";
 import { cx, ErrorBox, FullScreenSpinner } from "./ui";
 
@@ -166,10 +167,11 @@ export function AppShell() {
   return (
     <ToastProvider>
       <Sidebar />
-      <div className={cx("pb-safe flex min-h-dvh flex-col lg:pb-6 lg:pl-66", !isComposer(pathname) && "pb-(--tabbar-space)")}>
+      <div className={cx("flex min-h-dvh flex-col lg:pb-6 lg:pl-66", isComposer(pathname) ? "pb-safe" : "pb-(--tabbar-space)")}>
         <Outlet />
       </div>
       <InstallBanner />
+      <UpdateBanner />
       <TabBar />
     </ToastProvider>
   );

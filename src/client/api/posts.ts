@@ -1,7 +1,7 @@
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient, type InfiniteData, type QueryClient } from "@tanstack/react-query";
 import type { CreatePostInput } from "../../shared/schemas";
 import type { Page, Post, VoteEntry } from "../../shared/types";
-import { get, post, put } from "./client";
+import { del, get, post, put } from "./client";
 import { groupKeys } from "./groups";
 
 /** Aggiornamento del feed con polling leggero (solo con la pagina visibile). */
@@ -62,6 +62,21 @@ export function useCreatePost(groupId: string) {
       qc.setQueryData(postKeys.detail(p.id), p);
       void qc.invalidateQueries({ queryKey: ["feed", groupId] });
       void qc.invalidateQueries({ queryKey: groupKeys.all });
+    },
+  });
+}
+
+export function useDeletePost(groupId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (postId: string) => del(`/posts/${postId}`).then(() => postId),
+    onSuccess: (postId) => {
+      qc.removeQueries({ queryKey: postKeys.detail(postId) });
+      // Feed, aura, classifica e profili possono cambiare tutti (se il post aveva già assegnato aura).
+      void qc.invalidateQueries({ queryKey: ["feed", groupId] });
+      void qc.invalidateQueries({ queryKey: groupKeys.all });
+      void qc.invalidateQueries({ queryKey: ["leaderboard", groupId] });
+      void qc.invalidateQueries({ queryKey: ["notifications"] });
     },
   });
 }

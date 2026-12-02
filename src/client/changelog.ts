@@ -1,6 +1,15 @@
 /** Novità dell'app, dalla più recente. Aggiornare insieme alla "version" in package.json. */
 export const CHANGELOG: Array<{ version: string; date: string; items: string[] }> = [
   {
+    version: "0.4.0",
+    date: "2026-12-02",
+    items: [
+      "🗑️ Puoi eliminare i tuoi post (gli admin possono eliminare tutti i post del gruppo). Se la votazione era chiusa, l'aura assegnata viene tolta.",
+      "🔄 Aggiornamenti: quando esce una nuova versione compare l'avviso «Aggiorna», e in Impostazioni → Info c'è «Cerca aggiornamenti».",
+      "📱 Risolto: l'app aggiunta alla Home dell'iPhone non si aggiornava da sola.",
+    ],
+  },
+  {
     version: "0.3.0",
     date: "2026-12-02",
     items: [

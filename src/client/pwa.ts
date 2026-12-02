@@ -4,12 +4,18 @@ import { Workbox } from "workbox-window";
 export function registerServiceWorker() {
   if (!import.meta.env.PROD || !("serviceWorker" in navigator)) return;
   const wb = new Workbox("/sw.js");
-  // Nuova versione pubblicata: si attiva da sola; ricarichiamo alla prossima navigazione "tranquilla".
+  // Nuova versione attivata: ricarichiamo subito se l'app non è in vista, altrimenti appena la si lascia.
   wb.addEventListener("controlling", () => {
     if (document.visibilityState === "hidden") window.location.reload();
     else document.addEventListener("visibilitychange", () => window.location.reload(), { once: true });
   });
   void wb.register();
+
+  // Le app aggiunte alla Home (soprattutto su iPhone) si riaprono senza ricaricare la pagina:
+  // il controllo degli aggiornamenti va chiesto a mano quando si torna nell'app e ogni 30 minuti.
+  const check = () => void wb.update().catch(() => {});
+  document.addEventListener("visibilitychange", () => document.visibilityState === "visible" && check());
+  setInterval(check, 30 * 60_000);
 }
 
 export function isStandalone() {

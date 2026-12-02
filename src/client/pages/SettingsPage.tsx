@@ -1,4 +1,5 @@
-import { useMutation } from "@tanstack/react-query";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useState } from "react";
 import type { ReactNode } from "react";
 import { useSearchParams } from "react-router";
 import { NOTIFY_TYPES, type UserSettings } from "../../shared/schemas";
@@ -6,7 +7,9 @@ import type { NotificationType } from "../../shared/types";
 import { post } from "../api/client";
 import { useSaveSettings, useSettings } from "../api/settings";
 import { CHANGELOG } from "../changelog";
+import { CheckIcon, RefreshIcon } from "../components/icons";
 import { Wordmark } from "../components/Wordmark";
+import { applyUpdate, fetchLatest, isOutdated, type LatestVersion } from "../lib/update";
 import { Button, ErrorBox, Page, RowList, Section, Segmented, Spinner, Toggle, TopBar } from "../components/ui";
 import { setPrefs, systemNoGlass, usePrefs, type TextSize, type Theme } from "../lib/prefs";
 import { usePushState } from "../lib/usePushState";
@@ -195,6 +198,53 @@ function NotificationsTab() {
   );
 }
 
+function UpdateSection() {
+  const [state, setState] = useState<"idle" | "checking" | "latest" | "updating" | "error">("idle");
+  const [latest, setLatest] = useState<LatestVersion | null>(null);
+  const qc = useQueryClient();
+
+  async function check() {
+    setState("checking");
+    try {
+      const l = await fetchLatest();
+      setLatest(l);
+      qc.setQueryData(["version"], l);
+      if (isOutdated(l)) {
+        setState("updating");
+        await applyUpdate();
+      } else setState("latest");
+    } catch {
+      setState("error");
+    }
+  }
+
+  return (
+    <Section title="Aggiornamenti">
+      <div className="space-y-3 rounded-2xl bg-card p-4">
+        <p className="text-base text-muted">
+          {state === "latest" && (
+            <>
+              <CheckIcon className="mr-1 inline size-5 -translate-y-0.5 text-good-ink" />
+              Hai già l'ultima versione{latest ? ` (${latest.version})` : ""}.
+            </>
+          )}
+          {state === "updating" && `Scarico la versione ${latest?.version ?? "nuova"} e riavvio l'app…`}
+          {state === "error" && "Non riesco a controllare: verifica la connessione e riprova."}
+          {(state === "idle" || state === "checking") && "Se l'app sembra vecchia o qualcosa non va, controlla qui: si aggiorna all'ultima versione e si riavvia."}
+        </p>
+        <Button className="w-full" loading={state === "checking" || state === "updating"} onClick={() => void check()}>
+          <RefreshIcon className="size-5" /> Cerca aggiornamenti
+        </Button>
+        {state === "latest" && (
+          <button className="min-h-11 w-full rounded-full text-[0.9375rem] font-semibold text-brand-ink active:bg-fill" onClick={() => void applyUpdate()}>
+            Ricarica comunque l'app
+          </button>
+        )}
+      </div>
+    </Section>
+  );
+}
+
 function InfoTab() {
   const built = new Date(__BUILD_TIME__);
   return (
@@ -208,6 +258,8 @@ function InfoTab() {
           Versione {__APP_VERSION__} · build {__APP_COMMIT__} · {built.toLocaleDateString("it-IT", { day: "numeric", month: "long", year: "numeric" })}
         </p>
       </section>
+
+      <UpdateSection />
 
       {CHANGELOG.map((rel, i) => (
         <Section

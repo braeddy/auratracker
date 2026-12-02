@@ -210,3 +210,68 @@ postRoutes.get("/:postId/votes", async (c) => {
   const votes: VoteEntry[] = results.map((r) => ({ user: toUserPublic(r), value: r.value }));
   return c.json({ votes });
 });
+
+/**
+ * Elimina un post: può farlo chi l'ha scritto o un admin del gruppo.
+ * Se la votazione era già chiusa, l'aura assegnata viene tolta e lo storico (grafico) ricalcolato.
+ * Tutto in un'unica transazione con controlli: se nel frattempo cambia qualcosa, si riprova.
+ */
+postRoutes.delete("/:postId", async (c) => {
+  const me = c.get("user");
+  const postId = c.req.param("postId");
+  const db = c.env.DB;
+  const { groupId, membership } = await loadAccessiblePost(db, postId, me.id);
+  const post = await db
+    .prepare("SELECT author_id, target_user_id, image_key FROM posts WHERE id = ?")
+    .bind(postId)
+    .first<{ author_id: string; target_user_id: string; image_key: string | null }>();
+  if (!post) throw new ApiError("NOT_FOUND", "Post non trovato.");
+  if (post.author_id !== me.id && membership.role !== "admin") {
+    throw new ApiError("FORBIDDEN", "Puoi eliminare solo i post che hai scritto tu (o tutti, se sei admin del gruppo).");
+  }
+
+  for (let attempt = 0; attempt < 5; attempt++) {
+    const hist = await db
+      .prepare("SELECT id, delta, created_at FROM aura_history WHERE post_id = ?")
+      .bind(postId)
+      .first<{ id: string; delta: string; created_at: number }>();
+    const stmts: D1PreparedStatement[] = [
+      // Nessuna chiusura avvenuta tra la lettura e la scrittura.
+      guard(db, "(SELECT COUNT(*) FROM aura_history WHERE post_id = ?) = ?", postId, hist ? 1 : 0),
+    ];
+    if (hist) {
+      const member = await db
+        .prepare("SELECT aura FROM group_members WHERE group_id = ? AND user_id = ?")
+        .bind(groupId, post.target_user_id)
+        .first<{ aura: string }>();
+      if (member) {
+        const delta = BigInt(hist.delta);
+        const newAura = BigInt(member.aura) - delta;
+        stmts.push(
+          guard(db, "EXISTS (SELECT 1 FROM group_members WHERE group_id = ? AND user_id = ? AND aura = ?)", groupId, post.target_user_id, member.aura),
+          db.prepare("UPDATE group_members SET aura = ?, aura_sort = ? WHERE group_id = ? AND user_id = ?").bind(newAura.toString(), Number(newAura), groupId, post.target_user_id),
+        );
+        // Le variazioni successive restano, ma i loro totali scendono (o salgono) dello stesso valore.
+        const { results: later } = await db
+          .prepare("SELECT id, total_after FROM aura_history WHERE group_id = ? AND user_id = ? AND (created_at > ?3 OR (created_at = ?3 AND id > ?4))")
+          .bind(groupId, post.target_user_id, hist.created_at, hist.id)
+          .all<{ id: string; total_after: string }>();
+        for (const h of later) {
+          const t = BigInt(h.total_after) - delta;
+          stmts.push(db.prepare("UPDATE aura_history SET total_after = ?, total_after_sort = ? WHERE id = ?").bind(t.toString(), Number(t), h.id));
+        }
+      }
+    }
+    // Voti, commenti, reazioni, notifiche e storico del post se ne vanno in cascata.
+    stmts.push(db.prepare("DELETE FROM posts WHERE id = ?").bind(postId));
+    if (post.image_key) stmts.push(db.prepare("DELETE FROM uploads WHERE key = ?").bind(post.image_key));
+    try {
+      await db.batch(stmts);
+      if (post.image_key) c.executionCtx.waitUntil(c.env.BUCKET.delete(post.image_key));
+      return c.json({ ok: true });
+    } catch (err) {
+      if (!String(err).includes("batch_guard")) throw err;
+    }
+  }
+  throw new ApiError("CONFLICT", "Il post è cambiato proprio adesso. Riprova.");
+});

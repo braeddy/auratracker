@@ -13,7 +13,8 @@ export default defineConfig({
     __APP_VERSION__: JSON.stringify(pkg.version),
     // Su Cloudflare Workers Builds è disponibile il commit della build.
     __APP_COMMIT__: JSON.stringify((process.env.WORKERS_CI_COMMIT_SHA ?? "").slice(0, 7) || "locale"),
-    __BUILD_TIME__: JSON.stringify(new Date().toISOString()),
+    // Stesso valore per app e Worker (la configurazione viene letta una volta per ambiente): è l'«impronta» della build.
+    __BUILD_TIME__: JSON.stringify((process.env.AURA_BUILD_TIME ??= new Date().toISOString())),
   },
   plugins: [
     react(),

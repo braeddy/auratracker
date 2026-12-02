@@ -37,6 +37,14 @@ app.get("/health", async (c) => {
   return c.json({ ok: row?.ok === 1 });
 });
 
+// Ultima versione pubblicata: l'app la confronta con la propria per capire se deve aggiornarsi.
+app.get("/version", (c) =>
+  c.json({
+    version: typeof __APP_VERSION__ !== "undefined" ? __APP_VERSION__ : "dev",
+    build: typeof __BUILD_TIME__ !== "undefined" ? __BUILD_TIME__ : "dev",
+  }),
+);
+
 app.route("/auth", authRoutes);
 
 // Da qui in poi serve una sessione valida.

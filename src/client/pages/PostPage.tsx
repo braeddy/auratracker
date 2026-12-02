@@ -1,5 +1,5 @@
-import { Link, useParams } from "react-router";
-import { usePost, useVotes } from "../api/posts";
+import { Link, useNavigate, useParams } from "react-router";
+import { useDeletePost, usePost, useVotes } from "../api/posts";
 import { AuraNumber } from "../components/AuraNumber";
 import { Avatar } from "../components/Avatar";
 import { Comments } from "../components/Comments";
@@ -8,7 +8,8 @@ import { PendingVoters } from "../components/PendingVoters";
 import { ClosedSummary, PostHeader, VoteArea } from "../components/PostCard";
 import { PostMedia } from "../components/PostMedia";
 import { ReactionBar } from "../components/ReactionBar";
-import { ErrorBox, FullScreenSpinner, Page, Section, Spinner, TopBar, cx } from "../components/ui";
+import { Button, ErrorBox, FullScreenSpinner, Page, Section, Spinner, TopBar, cx } from "../components/ui";
+import { useCurrentUser } from "../lib/currentUser";
 import { countdown, useNow } from "../lib/time";
 import { useGroupContext } from "./GroupLayout";
 
@@ -19,6 +20,9 @@ export function PostPage() {
   const closed = post.data ? post.data.status !== "open" : false;
   const votes = useVotes(postId, closed);
   const now = useNow();
+  const me = useCurrentUser();
+  const remove = useDeletePost(group.id);
+  const navigate = useNavigate();
 
   if (post.isPending) return <FullScreenSpinner />;
   if (post.isError)
@@ -114,6 +118,30 @@ export function PostPage() {
         )}
 
         <Comments post={p} isAdmin={group.role === "admin"} />
+
+        {(p.author.id === me.id || group.role === "admin") && (
+          <Section>
+            {remove.error && (
+              <div className="mb-2">
+                <ErrorBox error={remove.error} />
+              </div>
+            )}
+            <Button
+              variant="danger"
+              className="w-full"
+              loading={remove.isPending}
+              onClick={() => {
+                const msg =
+                  p.status === "closed" && p.result
+                    ? `Eliminare il post? L'aura assegnata a ${p.target.displayName} viene tolta, insieme a voti e commenti. Non si può annullare.`
+                    : "Eliminare il post? Spariscono anche voti, commenti e reazioni. Non si può annullare.";
+                if (confirm(msg)) remove.mutate(p.id, { onSuccess: () => navigate(`/g/${group.id}`, { replace: true }) });
+              }}
+            >
+              Elimina post
+            </Button>
+          </Section>
+        )}
       </Page>
     </>
   );
