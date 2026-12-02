@@ -11,6 +11,7 @@ import { notificationRoutes } from "./routes/notifications";
 import { pushRoutes, settingsRoutes } from "./routes/push";
 import { groupPostRoutes, postRoutes } from "./routes/posts";
 import { commentRoutes, postSocialRoutes } from "./routes/social";
+import { friendFeedRoutes, friendRoutes, userRoutes } from "./routes/friends";
 import { statsRoutes } from "./routes/stats";
 import { flushPush } from "./services/push";
 import { cleanupOrphanUploads } from "./services/uploads";
@@ -61,6 +62,9 @@ app.route("/invites", inviteRoutes);
 app.route("/uploads", uploadRoutes);
 app.route("/files", fileRoutes);
 app.route("/push", pushRoutes);
+app.route("/users", userRoutes);
+app.route("/friends", friendRoutes);
+app.route("/feed", friendFeedRoutes);
 app.route("/me/settings", settingsRoutes);
 
 app.notFound((c) => c.json(errorBody("NOT_FOUND", "Endpoint non trovato."), 404));

@@ -68,6 +68,9 @@ export function useToggleReaction(p: Post) {
       return { prev };
     },
     onError: (_e, _v, ctx) => ctx && applyReactions(qc, p, ctx.prev),
-    onSuccess: (reactions) => applyReactions(qc, p, reactions),
+    onSuccess: (reactions) => {
+      applyReactions(qc, p, reactions);
+      void qc.invalidateQueries({ queryKey: ["friends", "feed"] });
+    },
   });
 }

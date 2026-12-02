@@ -13,6 +13,7 @@ import { NewPostPage } from "./pages/NewPostPage";
 import { PostPage } from "./pages/PostPage";
 import { HomePage } from "./pages/HomePage";
 import { NotificationsPage } from "./pages/NotificationsPage";
+import { FriendsPage } from "./pages/FriendsPage";
 import { ProfilePage } from "./pages/ProfilePage";
 import { SettingsPage } from "./pages/SettingsPage";
 
@@ -30,6 +31,7 @@ export const router = createBrowserRouter([
         children: [
           { index: true, element: <HomePage /> },
           { path: "notifiche", element: <NotificationsPage /> },
+          { path: "amici", element: <FriendsPage /> },
           { path: "profilo", element: <ProfilePage /> },
           { path: "impostazioni", element: <SettingsPage /> },
           { path: "nuovo", element: <ChooseGroupPage /> },

@@ -1,5 +1,8 @@
 import { Link } from "react-router";
+import { useFriendFeed } from "../api/friends";
 import { useGroups } from "../api/groups";
+import { FriendPostCard } from "../components/FriendPostCard";
+import { LoadMore } from "../components/InfiniteList";
 import { AuraNumber } from "../components/AuraNumber";
 import { Hero, HeroLabel, HeroShortcuts, heroNumberClass } from "../components/Hero";
 import { ChevronRightIcon, LinkIcon, PlusIcon } from "../components/icons";
@@ -70,7 +73,43 @@ export function HomePage() {
             </div>
           )}
         </Section>
+
+        <FriendFeedSection />
       </Page>
     </>
+  );
+}
+
+/** Post che riguardano i tuoi amici, da tutti i loro gruppi. */
+function FriendFeedSection() {
+  const feed = useFriendFeed();
+  const pages = feed.data?.pages ?? [];
+  const items = pages.flatMap((p) => p.items);
+  const groups = Object.assign({}, ...pages.map((p) => p.groups)) as Record<string, { name: string; emoji: string }>;
+  return (
+    <Section
+      title="Dagli amici"
+      action={
+        <Link to="/amici" className="py-1 text-[0.9375rem] font-semibold text-brand-ink">
+          Amici
+        </Link>
+      }
+    >
+      {feed.isPending && <Spinner className="text-brand-ink" />}
+      {feed.isError && <ErrorBox error={feed.error} onRetry={() => void feed.refetch()} />}
+      {feed.isSuccess && items.length === 0 && (
+        <EmptyState emoji="🤝" title="Qui vedrai i post sui tuoi amici">
+          Anche quelli dei loro gruppi. <Link to="/amici" className="font-semibold text-brand-ink">Cerca un amico</Link> e mandagli una richiesta.
+        </EmptyState>
+      )}
+      <div className="space-y-4">
+        {items.map((p) => (
+          <div key={p.id} className="animate-rise-in">
+            <FriendPostCard post={p} group={groups[p.groupId]} />
+          </div>
+        ))}
+      </div>
+      <LoadMore hasMore={!!feed.hasNextPage} loading={feed.isFetchingNextPage} onLoad={() => void feed.fetchNextPage()} />
+    </Section>
   );
 }

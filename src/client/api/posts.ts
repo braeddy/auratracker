@@ -88,6 +88,7 @@ export function useVote(postId: string) {
     onSuccess: (p) => {
       upsertPostInCache(qc, p);
       void qc.invalidateQueries({ queryKey: groupKeys.all });
+      void qc.invalidateQueries({ queryKey: ["friends", "feed"] }); // la Home «Dagli amici»
       if (p.status !== "open") {
         // Votazione chiusa: aggiorna aura, classifica e profili.
         void qc.invalidateQueries({ queryKey: ["group", p.groupId] });

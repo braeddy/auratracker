@@ -1,6 +1,15 @@
 /** Novità dell'app, dalla più recente. Aggiornare insieme alla "version" in package.json. */
 export const CHANGELOG: Array<{ version: string; date: string; items: string[] }> = [
   {
+    version: "0.6.0",
+    date: "2026-12-02",
+    items: [
+      "🤝 Amici: cerca le persone per nome o @username e manda una richiesta di amicizia.",
+      "🏠 Nella Home, «Dagli amici» mostra i post sui tuoi amici, anche dei gruppi di cui non fai parte (lì puoi solo guardare: testo, foto e aura).",
+      "🔒 I voti restano segreti anche per gli amici finché la votazione è aperta.",
+    ],
+  },
+  {
     version: "0.5.0",
     date: "2026-12-02",
     items: [

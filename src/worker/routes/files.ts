@@ -1,6 +1,7 @@
 import { Hono } from "hono";
 import { ApiError } from "../lib/errors";
 import { requireMember } from "../lib/membership";
+import { FRIEND_IDS_SQL } from "../services/friends";
 import { hitLimit } from "../lib/ratelimit";
 import { KEY_RE, MAX_PENDING_UPLOADS, putImage, putVideoStream, readImage } from "../services/uploads";
 import type { AppEnv } from "../types";
@@ -40,7 +41,17 @@ fileRoutes.get("/*", async (c) => {
   const key = c.req.path.replace(/^\/api\/files\//, "");
   const m = KEY_RE.exec(key);
   if (!m) throw new ApiError("NOT_FOUND", "File non trovato.");
-  if (m[1] === "posts") await requireMember(c.env.DB, m[2]!, c.get("user").id);
+  if (m[1] === "posts") {
+    // Membri del gruppo, oppure amici della persona di cui parla il post (lo vedono nella Home).
+    const me = c.get("user").id;
+    const member = await c.env.DB.prepare("SELECT 1 FROM group_members WHERE group_id = ? AND user_id = ?").bind(m[2]!, me).first();
+    if (!member) {
+      const friendPost = await c.env.DB.prepare(`SELECT 1 FROM posts p WHERE p.image_key = ?2 AND p.target_user_id IN (${FRIEND_IDS_SQL})`)
+        .bind(me, key)
+        .first();
+      if (!friendPost) throw new ApiError("NOT_MEMBER");
+    }
+  }
   // Supporto alle richieste parziali (Range): Safari su iPhone le richiede per riprodurre i video.
   const rangeHeader = c.req.header("range");
   const obj = await c.env.BUCKET.get(key, rangeHeader ? { range: c.req.raw.headers } : undefined);

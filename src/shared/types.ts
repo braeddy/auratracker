@@ -79,6 +79,8 @@ export interface Post {
   eligibleCount: number;
   myVote: AuraString | null;
   canVote: boolean;
+  /** true se fai parte del gruppo del post (altrimenti lo vedi solo perché riguarda un tuo amico). */
+  inMyGroup: boolean;
   result: PostResult | null;
   reactions: ReactionCount[];
   commentCount: number;
@@ -136,4 +138,19 @@ export interface AppNotification {
   actor: UserPublic | null;
   read: boolean;
   createdAt: number;
+}
+
+export type FriendStatus = "none" | "friends" | "outgoing" | "incoming";
+
+export interface FriendUser {
+  user: UserPublic;
+  status: FriendStatus;
+}
+
+export interface FriendsOverview {
+  friends: UserPublic[];
+  /** Richieste ricevute, da accettare o rifiutare. */
+  incoming: UserPublic[];
+  /** Richieste inviate, in attesa. */
+  outgoing: UserPublic[];
 }

@@ -73,6 +73,7 @@ function serialize(r: PostRow, meId: string, reactions: ReactionCount[], now: nu
     eligibleCount: open ? r.eligible_now : (r.eligible_count ?? r.eligible_now),
     myVote: r.my_vote,
     canVote: open && r.closes_at > now && r.t_id !== meId && r.my_joined !== null && r.my_joined <= r.created_at,
+    inMyGroup: r.my_joined !== null,
     result:
       r.status === "closed" && r.result_avg !== null
         ? { avg: r.result_avg, voters: r.result_voters ?? 0, min: r.result_min ?? "0", max: r.result_max ?? "0" }

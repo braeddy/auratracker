@@ -1,6 +1,7 @@
 import type { ReactNode, SVGProps } from "react";
 import { Link, NavLink, Navigate, Outlet, useLocation } from "react-router";
 import { useMe } from "../api/auth";
+import { useFriends } from "../api/friends";
 import { useGroup } from "../api/groups";
 import { useUnreadCount } from "../api/notifications";
 import { CurrentUserContext, useCurrentUser } from "../lib/currentUser";
@@ -46,7 +47,7 @@ export function GuestOnly({ children }: { children: ReactNode }) {
   return <>{children}</>;
 }
 
-type NavItem = { to: string; label: string; Icon: (p: SVGProps<SVGSVGElement>) => ReactNode; badge?: number };
+type NavItem = { to: string; label: string; Icon: (p: SVGProps<SVGSVGElement>) => ReactNode; badge?: number; badgeLabel?: string };
 
 /**
  * Navigazione coerente con il contesto:
@@ -54,7 +55,7 @@ type NavItem = { to: string; label: string; Icon: (p: SVGProps<SVGSVGElement>) =
  * - dentro un gruppo: Feed · Classifica · Membri (si esce con la freccia in alto «Gruppi»)
  * Il «+» è sempre «Nuovo post»: dentro un gruppo pubblica lì, fuori chiede in quale gruppo.
  */
-function useNavContext(pathname: string, unread?: number) {
+function useNavContext(pathname: string, unread?: number, friendRequests?: number) {
   const g = /^\/g\/([^/]+)(\/[^/]+)?/.exec(pathname);
   if (g) {
     const id = g[1]!;
@@ -69,17 +70,24 @@ function useNavContext(pathname: string, unread?: number) {
   }
   const items: NavItem[] = [
     { to: "/", label: "Gruppi", Icon: HomeIcon },
+    { to: "/amici", label: "Amici", Icon: UsersIcon, badge: friendRequests, badgeLabel: "richieste di amicizia" },
     { to: "/notifiche", label: "Notifiche", Icon: BellIcon, badge: unread },
     { to: "/profilo", label: "Profilo", Icon: UserIcon },
   ];
-  const active = pathname.startsWith("/notifiche") ? 1 : pathname.startsWith("/profilo") || pathname.startsWith("/impostazioni") ? 2 : 0;
+  const active = pathname.startsWith("/amici")
+    ? 1
+    : pathname.startsWith("/notifiche")
+      ? 2
+      : pathname.startsWith("/profilo") || pathname.startsWith("/impostazioni")
+        ? 3
+        : 0;
   return { kind: "main" as const, groupId: null, items, active, plus: "/nuovo" };
 }
 
-export function Badge({ n }: { n?: number }) {
+export function Badge({ n, label = "non lette" }: { n?: number; label?: string }) {
   if (!n) return null;
   return (
-    <span className="absolute -top-1 -right-2.5 min-w-5 rounded-full bg-bad px-1 text-center text-[11px] leading-5 font-bold text-white" aria-label={`${n} non lette`}>
+    <span className="absolute -top-1 -right-2.5 min-w-5 rounded-full bg-bad px-1 text-center text-[11px] leading-5 font-bold text-white" aria-label={`${n} ${label}`}>
       {n > 9 ? "9+" : n}
     </span>
   );
@@ -91,8 +99,9 @@ const isComposer = (path: string) => /\/nuovo$/.test(path) || path === "/gruppi/
 /** Telefono: capsula di vetro in basso con la goccia che scivola, e il cerchio «+» staccato a destra. */
 function TabBar() {
   const unread = useUnreadCount().data;
+  const requests = useFriends().data?.incoming.length;
   const { pathname } = useLocation();
-  const nav = useNavContext(pathname, unread);
+  const nav = useNavContext(pathname, unread, requests);
   if (isComposer(pathname)) return null;
   return (
     <>
@@ -108,7 +117,7 @@ function TabBar() {
             className="absolute top-1 left-1 h-[56px] rounded-full bg-ink/[.08] shadow-[inset_0_1px_0_var(--glass-edge)] transition-transform duration-500 ease-spring"
             style={{ width: `calc((100% - 8px) / ${nav.items.length})`, transform: `translateX(${nav.active * 100}%)` }}
           />
-          {nav.items.map(({ to, label, Icon, badge }, i) => (
+          {nav.items.map(({ to, label, Icon, badge, badgeLabel }, i) => (
             <li key={to} className="relative flex-1">
               <NavLink
                 to={to}
@@ -121,7 +130,7 @@ function TabBar() {
               >
                 <span className="relative">
                   <Icon className="size-6" strokeWidth={i === nav.active ? 2.4 : 1.9} />
-                  <Badge n={badge} />
+                  <Badge n={badge} label={badgeLabel} />
                 </span>
                 {label}
               </NavLink>
@@ -141,7 +150,7 @@ function TabBar() {
 }
 
 function SideLink({ item, active }: { item: NavItem; active: boolean }) {
-  const { to, label, Icon, badge } = item;
+  const { to, label, Icon, badge, badgeLabel } = item;
   return (
     <NavLink
       to={to}
@@ -150,7 +159,7 @@ function SideLink({ item, active }: { item: NavItem; active: boolean }) {
     >
       <span className="relative">
         <Icon className="size-5" strokeWidth={active ? 2.4 : 2.2} />
-        <Badge n={badge} />
+        <Badge n={badge} label={badgeLabel} />
       </span>
       {label}
     </NavLink>
@@ -161,9 +170,10 @@ function SideLink({ item, active }: { item: NavItem; active: boolean }) {
 function Sidebar() {
   const me = useCurrentUser();
   const unread = useUnreadCount().data;
+  const requests = useFriends().data?.incoming.length;
   const { pathname } = useLocation();
-  const nav = useNavContext(pathname, unread);
-  const main = useNavContext("/", unread);
+  const nav = useNavContext(pathname, unread, requests);
+  const main = useNavContext("/", unread, requests);
   const group = useGroup(nav.groupId ?? "", { enabled: !!nav.groupId });
   // Dentro un gruppo è attiva la sua sezione, non una voce generale.
   const mainActive = nav.kind === "main" ? nav.active : -1;
