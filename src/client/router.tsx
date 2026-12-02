@@ -6,6 +6,8 @@ import { FeedPage } from "./pages/FeedPage";
 import { CreateGroupPage, InvitePage, JoinWithCodePage } from "./pages/GroupFormPages";
 import { GroupLayout } from "./pages/GroupLayout";
 import { GroupSettingsPage } from "./pages/GroupSettingsPage";
+import { LeaderboardPage } from "./pages/LeaderboardPage";
+import { MemberProfilePage } from "./pages/MemberProfilePage";
 import { NewPostPage } from "./pages/NewPostPage";
 import { PostPage } from "./pages/PostPage";
 import { HomePage } from "./pages/HomePage";
@@ -38,6 +40,8 @@ export const router = createBrowserRouter([
               { path: "impostazioni", element: <GroupSettingsPage /> },
               { path: "nuovo", element: <NewPostPage /> },
               { path: "p/:postId", element: <PostPage /> },
+              { path: "classifica", element: <LeaderboardPage /> },
+              { path: "m/:userId", element: <MemberProfilePage /> },
             ],
           },
         ],

@@ -8,6 +8,7 @@ import { groupRoutes, inviteRoutes } from "./routes/groups";
 import { meRoutes } from "./routes/me";
 import { groupPostRoutes, postRoutes } from "./routes/posts";
 import { commentRoutes, postSocialRoutes } from "./routes/social";
+import { statsRoutes } from "./routes/stats";
 import { closeExpiredPosts } from "./services/voting";
 import type { AppEnv } from "./types";
 
@@ -32,6 +33,7 @@ app.route("/auth", authRoutes);
 app.use("*", requireAuth);
 app.route("/me", meRoutes);
 app.route("/groups/:groupId/posts", groupPostRoutes);
+app.route("/groups", statsRoutes);
 app.route("/groups", groupRoutes);
 app.route("/posts", postRoutes);
 app.route("/posts", postSocialRoutes);

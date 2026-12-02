@@ -173,6 +173,8 @@ groupRoutes.delete("/:groupId/members/:userId", async (c) => {
         WHERE group_id = ?1 AND target_user_id = ?2 AND status = 'open'`,
     ).bind(groupId, userId, now),
     db.prepare("DELETE FROM group_members WHERE group_id = ? AND user_id = ?").bind(groupId, userId),
+    // L'aura è per gruppo: chi esce e poi rientra riparte da 0, quindi via anche lo storico.
+    db.prepare("DELETE FROM aura_history WHERE group_id = ? AND user_id = ?").bind(groupId, userId),
   ];
   if (target.role === "admin") {
     // Se esce l'ultimo admin, diventa admin il membro più anziano.
