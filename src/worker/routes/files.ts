@@ -1,7 +1,8 @@
 import { Hono } from "hono";
 import { ApiError } from "../lib/errors";
 import { requireMember } from "../lib/membership";
-import { KEY_RE, putImage, readImage } from "../services/uploads";
+import { hitLimit } from "../lib/ratelimit";
+import { KEY_RE, MAX_PENDING_UPLOADS, putImage, readImage } from "../services/uploads";
 import type { AppEnv } from "../types";
 
 /** POST /api/uploads?groupId=… → foto per un nuovo post (va poi indicata in imageKey). */
@@ -12,6 +13,11 @@ uploadRoutes.post("/", async (c) => {
   const groupId = c.req.query("groupId") ?? "";
   if (!/^[0-9a-f-]{36}$/.test(groupId)) throw new ApiError("VALIDATION", "Gruppo non valido.");
   await requireMember(c.env.DB, groupId, me.id);
+  const pending = await c.env.DB.prepare("SELECT COUNT(*) AS n FROM uploads WHERE user_id = ? AND attached_at IS NULL")
+    .bind(me.id)
+    .first<{ n: number }>();
+  if ((pending?.n ?? 0) >= MAX_PENDING_UPLOADS) throw new ApiError("RATE_LIMITED", "Hai caricato troppe foto senza pubblicarle. Riprova più tardi.");
+  if (await hitLimit(c.env.DB, `upload:${me.id}`, 60, 60 * 60 * 1000)) throw new ApiError("RATE_LIMITED");
   const img = await readImage(c.req.raw);
   const key = `posts/${groupId}/${crypto.randomUUID()}.${img.ext}`;
   await putImage(c.env.BUCKET, key, img, me.id);

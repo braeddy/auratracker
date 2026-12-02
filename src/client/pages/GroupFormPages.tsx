@@ -89,12 +89,12 @@ export function JoinWithCodePage() {
           <Field
             label="Codice invito"
             name="code"
-            placeholder="ABC123"
-            maxLength={6}
+            placeholder="ABCD2345"
+            maxLength={10}
             autoCapitalize="characters"
             autoComplete="off"
             autoCorrect="off"
-            className="[&_input]:text-center [&_input]:font-mono [&_input]:text-2xl [&_input]:tracking-[0.4em] [&_input]:uppercase"
+            className="[&_input]:text-center [&_input]:font-mono [&_input]:text-2xl [&_input]:tracking-[0.3em] [&_input]:uppercase"
             error={error}
           />
           <Button type="submit" className="w-full">

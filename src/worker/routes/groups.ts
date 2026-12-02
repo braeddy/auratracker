@@ -2,6 +2,8 @@ import { Hono } from "hono";
 import { groupSchema, inviteCodeSchema, memberRoleSchema } from "../../shared/schemas";
 import type { GroupDetail, GroupSummary, InvitePreview, Member, Role } from "../../shared/types";
 import { randomInviteCode } from "../lib/crypto";
+import { hitLimit } from "../lib/ratelimit";
+import { deletePrefix } from "../services/uploads";
 import { ApiError } from "../lib/errors";
 import { PENDING_VOTES_SQL, requireAdmin, requireMember } from "../lib/membership";
 import { parse, readJson } from "../lib/validate";
@@ -52,7 +54,7 @@ async function loadGroup(db: D1Database, groupId: string, userId: string): Promi
 /** Genera un codice invito non ancora usato. */
 async function uniqueInviteCode(db: D1Database) {
   for (let i = 0; i < 10; i++) {
-    const code = randomInviteCode();
+    const code = randomInviteCode(8);
     if (!(await db.prepare("SELECT 1 FROM groups WHERE invite_code = ?").bind(code).first())) return code;
   }
   throw new ApiError("INTERNAL", "Impossibile generare un codice invito. Riprova.");
@@ -158,11 +160,17 @@ groupRoutes.delete("/:groupId/members/:userId", async (c) => {
   if (!remaining?.n) {
     // Ultimo membro: il gruppo viene eliminato (cascade su post, voti, ecc.).
     await db.prepare("DELETE FROM groups WHERE id = ?").bind(groupId).run();
+    // Via anche le foto del gruppo su R2 (in background, non serve aspettare).
+    c.executionCtx.waitUntil(deletePrefix(c.env.BUCKET, `posts/${groupId}/`));
     return c.json({ ok: true, groupDeleted: true });
   }
 
   const now = Date.now();
   const stmts: D1PreparedStatement[] = [
+    db.prepare(
+      `UPDATE posts SET vote_rev = vote_rev + 1
+        WHERE group_id = ?2 AND status = 'open' AND id IN (SELECT post_id FROM votes WHERE user_id = ?1)`,
+    ).bind(userId, groupId),
     // I suoi voti sui post ancora aperti non contano più.
     db.prepare(
       "DELETE FROM votes WHERE user_id = ?1 AND post_id IN (SELECT id FROM posts WHERE group_id = ?2 AND status = 'open')",
@@ -194,6 +202,8 @@ groupRoutes.delete("/:groupId/members/:userId", async (c) => {
 export const inviteRoutes = new Hono<AppEnv>();
 
 inviteRoutes.get("/:code", async (c) => {
+  // Contro chi prova codici a caso: massimo 20 tentativi ogni 15 minuti per utente.
+  if (await hitLimit(c.env.DB, `invite:${c.get("user").id}`, 20, 15 * 60 * 1000)) throw new ApiError("RATE_LIMITED");
   const code = parse(inviteCodeSchema, c.req.param("code"));
   const g = await c.env.DB.prepare(
     `SELECT g.id, g.name, g.description, g.emoji, g.image_key,
@@ -220,6 +230,8 @@ inviteRoutes.get("/:code", async (c) => {
 
 inviteRoutes.post("/:code/join", async (c) => {
   const me = c.get("user");
+  // Contro chi prova codici a caso: massimo 20 tentativi ogni 15 minuti per utente.
+  if (await hitLimit(c.env.DB, `invite:${c.get("user").id}`, 20, 15 * 60 * 1000)) throw new ApiError("RATE_LIMITED");
   const code = parse(inviteCodeSchema, c.req.param("code"));
   const g = await c.env.DB.prepare("SELECT id FROM groups WHERE invite_code = ?").bind(code).first<{ id: string }>();
   if (!g) throw new ApiError("NOT_FOUND", "Codice invito non valido o scaduto.");

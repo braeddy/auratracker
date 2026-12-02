@@ -46,6 +46,19 @@ export async function putImage(bucket: R2Bucket, key: string, img: { bytes: Arra
   });
 }
 
+/** Elimina tutti gli oggetti con un certo prefisso (es. le foto di un gruppo eliminato). */
+export async function deletePrefix(bucket: R2Bucket, prefix: string) {
+  let cursor: string | undefined;
+  do {
+    const list = await bucket.list({ prefix, cursor, limit: 1000 });
+    if (list.objects.length) await bucket.delete(list.objects.map((o) => o.key));
+    cursor = list.truncated ? list.cursor : undefined;
+  } while (cursor);
+}
+
+/** Massimo di foto caricate e non ancora pubblicate per utente (nelle ultime 24 ore). */
+export const MAX_PENDING_UPLOADS = 20;
+
 /** Elimina i caricamenti di post mai pubblicati (chiamato dal cron). */
 export async function cleanupOrphanUploads(db: D1Database, bucket: R2Bucket, now = Date.now()) {
   const { results } = await db

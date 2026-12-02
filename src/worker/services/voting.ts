@@ -50,11 +50,11 @@ export async function closePostIfDue(db: D1Database, postId: string, now = Date.
   for (let attempt = 0; attempt < MAX_ATTEMPTS; attempt++) {
     const post = await db
       .prepare(
-        `SELECT p.id, p.group_id, p.author_id, p.target_user_id, p.status, p.created_at, p.closes_at, ${ELIGIBLE_SQL} AS eligible
+        `SELECT p.id, p.group_id, p.author_id, p.target_user_id, p.status, p.created_at, p.closes_at, p.vote_rev, ${ELIGIBLE_SQL} AS eligible
            FROM posts p WHERE p.id = ?`,
       )
       .bind(postId)
-      .first<OpenPostRow & { eligible: number }>();
+      .first<OpenPostRow & { eligible: number; vote_rev: number }>();
     if (!post) return "missing";
     if (post.status !== "open") return "already_closed";
 
@@ -68,7 +68,8 @@ export async function closePostIfDue(db: D1Database, postId: string, now = Date.
 
     const maxUpdated = votes.reduce((m, v) => Math.max(m, v.updated_at), 0);
     const stmts: D1PreparedStatement[] = [
-      guard(db, "EXISTS (SELECT 1 FROM posts WHERE id = ? AND status = 'open')", postId),
+      // Post ancora aperto e nessun voto aggiunto o modificato dopo la lettura (vote_rev).
+      guard(db, "EXISTS (SELECT 1 FROM posts WHERE id = ? AND status = 'open' AND vote_rev = ?)", postId, post.vote_rev),
       guard(
         db,
         "(SELECT COUNT(*) FROM votes WHERE post_id = ?1) = ?2 AND COALESCE((SELECT MAX(updated_at) FROM votes WHERE post_id = ?1), 0) = ?3",

@@ -88,7 +88,7 @@ npm run db:migrate:remote    # = npx wrangler d1 migrations apply auratracker-db
 npx wrangler d1 migrations list auratracker-db --remote
 ```
 
-Per crearne una nuova: `npx wrangler d1 migrations create auratracker-db descrizione_breve`.
+Per crearne una nuova: `npx wrangler d1 migrations create auratracker-db descrizione_breve`. Ad oggi: `0001_init`, `0002_uploads` (registro dei file su R2) e `0003_vote_rev` (contatore usato per chiudere le votazioni senza perdere voti).
 
 ## Foto e avatar: bucket R2
 
@@ -97,6 +97,8 @@ Per crearne una nuova: `npx wrangler d1 migrations create auratracker-db descriz
    ```bash
    npx wrangler r2 bucket create auratracker-media
    ```
+
+Per un gruppo di amici il piano gratuito basta e avanza: una foto pesa circa 0,2–0,4 MB dopo la compressione, quindi 10 GB sono decine di migliaia di foto. Il traffico in uscita da R2 è gratuito, e l'app limita i caricamenti per utente.
 
 Il nome è già impostato in `wrangler.jsonc` (`r2_buckets`, binding `BUCKET`). In locale R2 viene simulato e non serve nulla.
 

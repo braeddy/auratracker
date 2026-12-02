@@ -2,7 +2,7 @@ import { Hono } from "hono";
 import { loginSchema, registerSchema } from "../../shared/schemas";
 import { DUMMY_CREDENTIALS, hashPassword, verifyPassword } from "../lib/crypto";
 import { ApiError } from "../lib/errors";
-import { clearLoginFailures, isLoginBlocked, recordLoginFailure } from "../lib/ratelimit";
+import { clearLoginFailures, countLoginAttempt, hitLimit } from "../lib/ratelimit";
 import { createSession, destroySession, loadSession } from "../lib/session";
 import { readJson } from "../lib/validate";
 import { toUserPublic, type UserRow } from "../types";
@@ -10,6 +10,9 @@ import { toUserPublic, type UserRow } from "../types";
 export const authRoutes = new Hono<{ Bindings: Env }>();
 
 authRoutes.post("/register", async (c) => {
+  // Massimo 10 nuovi account all'ora per IP (ogni registrazione costa un hash PBKDF2).
+  const regIp = c.req.header("cf-connecting-ip") ?? "local";
+  if (await hitLimit(c.env.DB, `register:${regIp}`, 10, 60 * 60 * 1000)) throw new ApiError("RATE_LIMITED");
   const input = await readJson(c, registerSchema);
   const taken = await c.env.DB.prepare("SELECT 1 FROM users WHERE username = ? COLLATE NOCASE")
     .bind(input.username)
@@ -38,7 +41,7 @@ authRoutes.post("/register", async (c) => {
 authRoutes.post("/login", async (c) => {
   const input = await readJson(c, loginSchema);
   const ip = c.req.header("cf-connecting-ip") ?? "local";
-  if (await isLoginBlocked(c.env.DB, ip, input.username)) throw new ApiError("RATE_LIMITED");
+  if (await countLoginAttempt(c.env.DB, ip, input.username)) throw new ApiError("RATE_LIMITED");
 
   const row = await c.env.DB.prepare(
     `SELECT id, username, display_name, avatar_key, password_hash, password_salt, password_iterations
@@ -53,10 +56,9 @@ authRoutes.post("/login", async (c) => {
     row ? { hash: row.password_hash, salt: row.password_salt, iterations: row.password_iterations } : DUMMY_CREDENTIALS,
   );
   if (!row || !ok) {
-    await recordLoginFailure(c.env.DB, ip, input.username);
     throw new ApiError("UNAUTHORIZED", "Username o password non corretti.");
   }
-  await clearLoginFailures(c.env.DB, input.username);
+  await clearLoginFailures(c.env.DB, ip, input.username);
   await createSession(c, row.id);
   return c.json({ user: toUserPublic(row) });
 });

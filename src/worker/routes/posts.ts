@@ -132,7 +132,7 @@ postRoutes.put("/:postId/vote", async (c) => {
   const me = c.get("user");
   const postId = c.req.param("postId");
   const db = c.env.DB;
-  const { membership } = await loadAccessiblePost(db, postId, me.id);
+  const { membership, groupId } = await loadAccessiblePost(db, postId, me.id);
   const { value } = await readJson(c, voteSchema);
 
   const post = await db
@@ -152,12 +152,15 @@ postRoutes.put("/:postId/vote", async (c) => {
     await db.batch([
       // Il post deve essere ancora aperto nel momento esatto in cui il voto viene scritto.
       guard(db, "EXISTS (SELECT 1 FROM posts WHERE id = ? AND status = 'open' AND closes_at > ?)", postId, now),
+      // ...e io devo essere ancora nel gruppo.
+      guard(db, "EXISTS (SELECT 1 FROM group_members WHERE group_id = ? AND user_id = ?)", groupId, me.id),
       db
         .prepare(
           `INSERT INTO votes (post_id, user_id, value, created_at, updated_at) VALUES (?1, ?2, ?3, ?4, ?4)
            ON CONFLICT (post_id, user_id) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at`,
         )
         .bind(postId, me.id, value, now),
+      db.prepare("UPDATE posts SET vote_rev = vote_rev + 1 WHERE id = ?").bind(postId),
     ]);
   } catch (err) {
     if (String(err).includes("batch_guard")) throw new ApiError("CONFLICT", "La votazione è chiusa.");
@@ -174,7 +177,8 @@ postRoutes.get("/:postId/votes", async (c) => {
   await loadAccessiblePost(c.env.DB, postId, me.id);
   await closePostIfDue(c.env.DB, postId);
   const post = await c.env.DB.prepare("SELECT status FROM posts WHERE id = ?").bind(postId).first<{ status: string }>();
-  if (post?.status === "open") throw new ApiError("FORBIDDEN", "I voti sono visibili solo a votazione chiusa.");
+  // Solo votazioni concluse: un post annullato (es. il membro è uscito) non rivela i voti.
+  if (post?.status !== "closed") throw new ApiError("FORBIDDEN", "I voti sono visibili solo a votazione conclusa.");
   const { results } = await c.env.DB.prepare(
     `SELECT u.id, u.username, u.display_name, u.avatar_key, v.value
        FROM votes v JOIN users u ON u.id = v.user_id

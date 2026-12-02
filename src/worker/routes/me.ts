@@ -1,6 +1,8 @@
 import { Hono } from "hono";
 import { updateMeSchema } from "../../shared/schemas";
 import { readJson } from "../lib/validate";
+import { ApiError } from "../lib/errors";
+import { hitLimit } from "../lib/ratelimit";
 import { putImage, readImage } from "../services/uploads";
 import { toUserPublic, type AppEnv, type UserRow } from "../types";
 
@@ -34,6 +36,7 @@ async function replaceAvatar(env: Env, userId: string, newKey: string | null) {
 /** POST /api/me/avatar (multipart, campo "file") */
 meRoutes.post("/avatar", async (c) => {
   const me = c.get("user");
+  if (await hitLimit(c.env.DB, `avatar:${me.id}`, 20, 60 * 60 * 1000)) throw new ApiError("RATE_LIMITED");
   const img = await readImage(c.req.raw);
   const key = `avatars/${me.id}/${crypto.randomUUID()}.${img.ext}`;
   await putImage(c.env.BUCKET, key, img, me.id);

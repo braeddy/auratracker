@@ -9,12 +9,12 @@ async function createGroup(owner: Awaited<ReturnType<typeof newUser>>, name = "A
 }
 
 describe("gruppi e inviti", () => {
-  it("chi crea il gruppo è admin, con aura 0 e un codice invito di 6 caratteri", async () => {
+  it("chi crea il gruppo è admin, con aura 0 e un codice invito di 8 caratteri", async () => {
     const a = await newUser();
     const g = await createGroup(a);
     expect(g.role).toBe("admin");
     expect(g.myAura).toBe("0");
-    expect(g.inviteCode).toMatch(/^[A-Z0-9]{6}$/);
+    expect(g.inviteCode).toMatch(/^[A-Z0-9]{8}$/);
     const list = await a.get<{ groups: GroupSummary[] }>("/groups");
     expect(list.body.groups.map((x) => x.id)).toEqual([g.id]);
   });

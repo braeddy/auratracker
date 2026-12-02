@@ -79,7 +79,8 @@ export const inviteCodeSchema = z
   .string()
   .trim()
   .toUpperCase()
-  .regex(/^[A-Z0-9]{6}$/, { error: "Il codice invito è di 6 caratteri." });
+  // I nuovi codici sono di 8 caratteri; quelli vecchi da 6 restano validi.
+  .regex(/^[A-Z0-9]{6,10}$/, { error: "Codice invito non valido." });
 
 export const memberRoleSchema = z.object({
   role: z.enum(["admin", "member"], { error: "Ruolo non valido." }),
