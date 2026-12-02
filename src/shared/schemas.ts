@@ -1,0 +1,112 @@
+// Schemi Zod condivisi tra client e Worker: stessa validazione da entrambe le parti.
+import { z } from "zod";
+import { parseVote } from "./aura";
+
+export const LIMITS = {
+  usernameMin: 3,
+  usernameMax: 24,
+  displayNameMax: 40,
+  passwordMin: 8,
+  passwordMax: 128,
+  groupNameMax: 50,
+  groupDescriptionMax: 280,
+  postBodyMax: 500,
+  commentMax: 300,
+} as const;
+
+export const REACTIONS = ["🔥", "💀", "😂", "👑", "🤡"] as const;
+export type Reaction = (typeof REACTIONS)[number];
+
+const trimmed = (max: number, label: string) =>
+  z
+    .string({ error: `${label}: campo obbligatorio.` })
+    .trim()
+    .min(1, { error: `${label}: campo obbligatorio.` })
+    .max(max, { error: `${label}: massimo ${max} caratteri.` });
+
+export const usernameSchema = z
+  .string({ error: "Username obbligatorio." })
+  .trim()
+  .min(LIMITS.usernameMin, { error: `L'username deve avere almeno ${LIMITS.usernameMin} caratteri.` })
+  .max(LIMITS.usernameMax, { error: `L'username può avere al massimo ${LIMITS.usernameMax} caratteri.` })
+  .regex(/^[a-zA-Z0-9_.]+$/, { error: "L'username può contenere solo lettere, numeri, punto e underscore." });
+
+export const displayNameSchema = trimmed(LIMITS.displayNameMax, "Nome visualizzato");
+
+export const passwordSchema = z
+  .string({ error: "Password obbligatoria." })
+  .min(LIMITS.passwordMin, { error: `La password deve avere almeno ${LIMITS.passwordMin} caratteri.` })
+  .max(LIMITS.passwordMax, { error: `La password può avere al massimo ${LIMITS.passwordMax} caratteri.` });
+
+export const registerSchema = z.object({
+  username: usernameSchema,
+  displayName: displayNameSchema,
+  password: passwordSchema,
+});
+
+export const loginSchema = z.object({
+  username: z.string().trim().min(1, { error: "Inserisci l'username." }).max(LIMITS.usernameMax),
+  password: z.string().min(1, { error: "Inserisci la password." }).max(LIMITS.passwordMax),
+});
+
+export const updateMeSchema = z.object({
+  displayName: displayNameSchema,
+});
+
+/** Voto: SOLO stringa intera (niente numeri JSON, decimali o notazione scientifica), entro ±1.000 miliardi. */
+export const voteValueSchema = z
+  .string({ error: "Il voto deve essere un numero intero scritto come testo." })
+  .regex(/^[+-]?\d+$/, { error: "Il voto deve essere un numero intero (niente decimali)." })
+  .refine((v) => parseVote(v) !== null, { error: "Il voto deve essere tra −1.000 miliardi e +1.000 miliardi." })
+  .transform((v) => parseVote(v)!.toString());
+
+export const groupSchema = z.object({
+  name: trimmed(LIMITS.groupNameMax, "Nome del gruppo"),
+  description: z
+    .string()
+    .trim()
+    .max(LIMITS.groupDescriptionMax, { error: `Descrizione: massimo ${LIMITS.groupDescriptionMax} caratteri.` })
+    .default(""),
+  emoji: z
+    .string()
+    .trim()
+    .min(1, { error: "Scegli un'emoji." })
+    .max(16, { error: "Emoji non valida." })
+    .default("✨"),
+});
+
+export const inviteCodeSchema = z
+  .string()
+  .trim()
+  .toUpperCase()
+  .regex(/^[A-Z0-9]{6}$/, { error: "Il codice invito è di 6 caratteri." });
+
+export const memberRoleSchema = z.object({
+  role: z.enum(["admin", "member"], { error: "Ruolo non valido." }),
+});
+
+export const createPostSchema = z.object({
+  targetUserId: z.string().min(1, { error: "Scegli il membro interessato." }).max(64),
+  body: trimmed(LIMITS.postBodyMax, "Testo"),
+  proposedValue: voteValueSchema,
+  imageKey: z.string().max(200).optional(),
+});
+
+export const voteSchema = z.object({
+  value: voteValueSchema,
+});
+
+export const commentSchema = z.object({
+  body: trimmed(LIMITS.commentMax, "Commento"),
+});
+
+export const reactionSchema = z.enum(REACTIONS, { error: "Reazione non valida." });
+
+export const markReadSchema = z.object({
+  ids: z.array(z.string().max(64)).max(200).optional(),
+});
+
+export type RegisterInput = z.infer<typeof registerSchema>;
+export type LoginInput = z.infer<typeof loginSchema>;
+export type GroupInput = z.input<typeof groupSchema>;
+export type CreatePostInput = z.input<typeof createPostSchema>;

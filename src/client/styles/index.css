@@ -1,1 +1,77 @@
 @import "tailwindcss";
+
+@theme {
+  --color-ink-950: #07040d;
+  --color-ink-900: #0d0817;
+  --color-ink-850: #130c20;
+  --color-ink-800: #1a1229;
+  --color-ink-700: #2a1f3d;
+  --color-ink-600: #3d2f55;
+  --color-ink-400: #8b7fa3;
+  --color-ink-300: #b3a8c9;
+  --color-aura-300: #d8b4fe;
+  --color-aura-400: #c084fc;
+  --color-aura-500: #a855f7;
+  --color-aura-600: #9333ea;
+  --color-gold-300: #fde68a;
+  --color-gold-400: #facc15;
+  --color-gold-500: #eab308;
+  --color-plus: #4ade80;
+  --color-minus: #f87171;
+  --font-sans: ui-rounded, "SF Pro Rounded", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --animate-pop: pop 0.35s cubic-bezier(0.3, 1.6, 0.5, 1);
+  --animate-rise: rise 0.5s ease-out;
+  --animate-fade-in: fade-in 0.25s ease-out;
+
+  @keyframes pop {
+    0% { transform: scale(1); }
+    40% { transform: scale(1.35); }
+    100% { transform: scale(1); }
+  }
+  @keyframes rise {
+    0% { opacity: 0; transform: translateY(8px); }
+    100% { opacity: 1; transform: translateY(0); }
+  }
+  @keyframes fade-in {
+    from { opacity: 0; }
+    to { opacity: 1; }
+  }
+}
+
+@utility pt-safe {
+  padding-top: env(safe-area-inset-top);
+}
+@utility pb-safe {
+  padding-bottom: env(safe-area-inset-bottom);
+}
+@utility px-safe {
+  padding-left: max(1rem, env(safe-area-inset-left));
+  padding-right: max(1rem, env(safe-area-inset-right));
+}
+
+@layer base {
+  html {
+    color-scheme: dark;
+    background: var(--color-ink-950);
+    -webkit-tap-highlight-color: transparent;
+    -webkit-text-size-adjust: 100%;
+  }
+  body {
+    min-height: 100dvh;
+    background:
+      radial-gradient(120% 60% at 50% -10%, rgb(168 85 247 / 0.18), transparent 60%),
+      var(--color-ink-950);
+    background-attachment: fixed;
+    color: #f4f0fa;
+    font-family: var(--font-sans);
+    overscroll-behavior-y: none;
+    -webkit-font-smoothing: antialiased;
+  }
+  button, a { -webkit-user-select: none; user-select: none; touch-action: manipulation; }
+  input, textarea, select { font-size: 16px; } /* evita lo zoom automatico su iOS */
+  :focus-visible { outline: 2px solid var(--color-aura-400); outline-offset: 2px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
+}

@@ -1,0 +1,68 @@
+import { Hono } from "hono";
+import { loginSchema, registerSchema } from "../../shared/schemas";
+import { DUMMY_CREDENTIALS, hashPassword, verifyPassword } from "../lib/crypto";
+import { ApiError } from "../lib/errors";
+import { clearLoginFailures, isLoginBlocked, recordLoginFailure } from "../lib/ratelimit";
+import { createSession, destroySession, loadSession } from "../lib/session";
+import { readJson } from "../lib/validate";
+import { toUserPublic, type UserRow } from "../types";
+
+export const authRoutes = new Hono<{ Bindings: Env }>();
+
+authRoutes.post("/register", async (c) => {
+  const input = await readJson(c, registerSchema);
+  const taken = await c.env.DB.prepare("SELECT 1 FROM users WHERE username = ? COLLATE NOCASE")
+    .bind(input.username)
+    .first();
+  if (taken) throw new ApiError("CONFLICT", "Questo username è già in uso.", { username: "Username già in uso." });
+
+  const id = crypto.randomUUID();
+  const pw = await hashPassword(input.password);
+  try {
+    await c.env.DB.prepare(
+      `INSERT INTO users (id, username, display_name, password_hash, password_salt, password_iterations, created_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?)`,
+    )
+      .bind(id, input.username, input.displayName, pw.hash, pw.salt, pw.iterations, Date.now())
+      .run();
+  } catch (err) {
+    if (String(err).includes("UNIQUE")) {
+      throw new ApiError("CONFLICT", "Questo username è già in uso.", { username: "Username già in uso." });
+    }
+    throw err;
+  }
+  await createSession(c, id);
+  return c.json({ user: toUserPublic({ id, username: input.username, display_name: input.displayName, avatar_key: null }) }, 201);
+});
+
+authRoutes.post("/login", async (c) => {
+  const input = await readJson(c, loginSchema);
+  const ip = c.req.header("cf-connecting-ip") ?? "local";
+  if (await isLoginBlocked(c.env.DB, ip, input.username)) throw new ApiError("RATE_LIMITED");
+
+  const row = await c.env.DB.prepare(
+    `SELECT id, username, display_name, avatar_key, password_hash, password_salt, password_iterations
+       FROM users WHERE username = ? COLLATE NOCASE`,
+  )
+    .bind(input.username)
+    .first<UserRow & { password_hash: string; password_salt: string; password_iterations: number }>();
+
+  // Anche se l'utente non esiste calcoliamo un hash, per non rivelarlo dai tempi di risposta.
+  const ok = await verifyPassword(
+    input.password,
+    row ? { hash: row.password_hash, salt: row.password_salt, iterations: row.password_iterations } : DUMMY_CREDENTIALS,
+  );
+  if (!row || !ok) {
+    await recordLoginFailure(c.env.DB, ip, input.username);
+    throw new ApiError("UNAUTHORIZED", "Username o password non corretti.");
+  }
+  await clearLoginFailures(c.env.DB, input.username);
+  await createSession(c, row.id);
+  return c.json({ user: toUserPublic(row) });
+});
+
+authRoutes.post("/logout", async (c) => {
+  const user = await loadSession(c);
+  await destroySession(c, user?.sessionId ?? null);
+  return c.json({ ok: true });
+});

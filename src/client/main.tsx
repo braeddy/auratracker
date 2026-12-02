@@ -1,13 +1,29 @@
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { RouterProvider } from "react-router";
+import { ApiError, onUnauthorized } from "./api/client";
+import { meKey } from "./api/auth";
+import { router } from "./router";
 import "./styles/index.css";
 
-function App() {
-  return <h1 className="p-6 text-3xl font-black text-violet-400">AuraTracker</h1>;
-}
+const queryClient = new QueryClient({
+  defaultOptions: {
+    queries: {
+      staleTime: 15_000,
+      retry: (count, err) => !(err instanceof ApiError && err.status >= 400 && err.status < 500) && count < 2,
+      refetchOnWindowFocus: true,
+    },
+  },
+});
+
+// Sessione scaduta: azzera l'utente, RequireAuth rimanda al login.
+onUnauthorized(() => queryClient.setQueryData(meKey, null));
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
-    <App />
+    <QueryClientProvider client={queryClient}>
+      <RouterProvider router={router} />
+    </QueryClientProvider>
   </StrictMode>,
 );

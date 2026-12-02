@@ -1,0 +1,65 @@
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import type { LoginInput, RegisterInput } from "../../shared/schemas";
+import type { UserPublic } from "../../shared/types";
+import { ApiError, get, patch, post } from "./client";
+
+export const meKey = ["me"] as const;
+
+/**
+ * Cambio di utente: elimina la cache di tutto tranne "me" e aggiorna "me".
+ * (queryClient.clear() staccherebbe gli observer già montati di "me", che non vedrebbero l'aggiornamento.)
+ */
+function switchUser(qc: ReturnType<typeof useQueryClient>, user: UserPublic | null) {
+  qc.removeQueries({ predicate: (q) => q.queryKey[0] !== meKey[0] });
+  qc.setQueryData(meKey, user);
+}
+
+export function useMe() {
+  return useQuery({
+    queryKey: meKey,
+    queryFn: async ({ signal }) => {
+      try {
+        return (await get<{ user: UserPublic }>("/me", signal)).user;
+      } catch (err) {
+        if (err instanceof ApiError && err.status === 401) return null;
+        throw err;
+      }
+    },
+    staleTime: 5 * 60_000,
+  });
+}
+
+export function useLogin() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (input: LoginInput) => post<{ user: UserPublic }>("/auth/login", input),
+    onSuccess: ({ user }) => switchUser(qc, user),
+  });
+}
+
+export function useRegister() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (input: RegisterInput) => post<{ user: UserPublic }>("/auth/register", input),
+    onSuccess: ({ user }) => switchUser(qc, user),
+  });
+}
+
+export function useLogout() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: () => post("/auth/logout"),
+    onSettled: () => switchUser(qc, null),
+  });
+}
+
+export function useUpdateMe() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (displayName: string) => patch<{ user: UserPublic }>("/me", { displayName }),
+    onSuccess: ({ user }) => {
+      qc.setQueryData(meKey, user);
+      void qc.invalidateQueries({ predicate: (q) => q.queryKey[0] !== "me" });
+    },
+  });
+}

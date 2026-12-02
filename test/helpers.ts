@@ -1,0 +1,55 @@
+import { SELF } from "cloudflare:test";
+
+/** Piccolo client HTTP per i test: tiene il cookie di sessione come un browser. */
+export class Client {
+  cookie = "";
+  constructor(readonly ip = "10.0.0.1") {}
+
+  async req<T = unknown>(method: string, path: string, body?: unknown) {
+    const headers: Record<string, string> = { "cf-connecting-ip": this.ip };
+    if (this.cookie) headers.cookie = this.cookie;
+    if (body !== undefined) headers["content-type"] = "application/json";
+    const res = await SELF.fetch(`https://aura.test/api${path}`, {
+      method,
+      headers,
+      body: body === undefined ? undefined : JSON.stringify(body),
+    });
+    const set = res.headers.get("set-cookie");
+    if (set) {
+      const [pair] = set.split(";");
+      this.cookie = pair!.endsWith("=") ? "" : pair!;
+    }
+    const text = await res.text();
+    return { status: res.status, body: (text ? JSON.parse(text) : null) as T, headers: res.headers };
+  }
+
+  get<T = unknown>(path: string) {
+    return this.req<T>("GET", path);
+  }
+  post<T = unknown>(path: string, body?: unknown) {
+    return this.req<T>("POST", path, body ?? {});
+  }
+  put<T = unknown>(path: string, body?: unknown) {
+    return this.req<T>("PUT", path, body ?? {});
+  }
+  patch<T = unknown>(path: string, body?: unknown) {
+    return this.req<T>("PATCH", path, body ?? {});
+  }
+  delete<T = unknown>(path: string) {
+    return this.req<T>("DELETE", path);
+  }
+}
+
+let seq = 0;
+/** Registra un nuovo utente e restituisce il client già loggato. */
+export async function newUser(name?: string) {
+  const username = name ?? `utente${++seq}_${Math.random().toString(36).slice(2, 7)}`;
+  const c = new Client(`10.0.${seq % 250}.${(seq * 7) % 250}`);
+  const res = await c.post<{ user: { id: string } }>("/auth/register", {
+    username,
+    displayName: username,
+    password: "password-sicura",
+  });
+  if (res.status !== 201) throw new Error(`registrazione fallita: ${JSON.stringify(res.body)}`);
+  return Object.assign(c, { id: res.body.user.id, username });
+}
