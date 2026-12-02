@@ -1,3 +1,4 @@
+import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router";
 import type { AppNotification } from "../../shared/types";
 import { useMarkRead, useNotifications } from "../api/notifications";
@@ -29,8 +30,20 @@ export function NotificationsPage() {
   const navigate = useNavigate();
   const now = useNow();
   const items = list.data?.pages.flatMap((p) => p.items) ?? [];
-  const hasUnread = items.some((n) => !n.read);
   const push = usePushState();
+
+  // Aprendo la pagina le notifiche diventano lette (e il numero sulla campanella si azzera).
+  // Quelle nuove restano evidenziate per tutta la visita, così si vede cosa è arrivato.
+  const [fresh, setFresh] = useState<Set<string>>(() => new Set());
+  const unreadIds = items.filter((n) => !n.read).map((n) => n.id);
+  const unreadKey = unreadIds.join(",");
+  const { mutate: markRead } = mark;
+  useEffect(() => {
+    if (!unreadKey) return;
+    const ids = unreadKey.split(",");
+    markRead(undefined, { onSuccess: () => setFresh((prev) => new Set([...prev, ...ids])) });
+  }, [unreadKey, markRead]);
+  const isNew = (n: AppNotification) => !n.read || fresh.has(n.id);
 
   return (
     <>
@@ -39,13 +52,6 @@ export function NotificationsPage() {
         back
         bell={false}
         title="Notifiche"
-        right={
-          hasUnread && (
-            <button onClick={() => mark.mutate(undefined)} className="glass min-h-11 rounded-full px-4 text-[0.9375rem] font-semibold text-brand-ink transition-transform duration-300 ease-spring active:scale-95">
-              Segna lette
-            </button>
-          )
-        }
       />
       <Page className="pt-0">
         {(push.state === "off" || push.state === "needs-install") && (
@@ -91,7 +97,6 @@ export function NotificationsPage() {
                   <button
                     className="flex min-h-16 w-full items-start gap-3 px-4 py-3 text-left hover:bg-fill/60 active:bg-fill"
                     onClick={() => {
-                      if (!n.read) mark.mutate([n.id]);
                       if (n.type === "friend_request") navigate("/amici");
                       else if (n.type === "friend_accepted") navigate("/");
                       else if (n.group && n.postId) navigate(`/g/${n.group.id}/p/${n.postId}`);
@@ -103,14 +108,14 @@ export function NotificationsPage() {
                       <span className="absolute -right-1.5 -bottom-1 text-[1rem]">{d.icon}</span>
                     </span>
                     <span className="min-w-0 flex-1">
-                      <span className={cx("block text-base leading-snug", !n.read && "font-semibold")}>{d.text}</span>
+                      <span className={cx("block text-base leading-snug", isNew(n) && "font-semibold")}>{d.text}</span>
                       <span className="mt-0.5 block text-sm text-muted">
                         {n.group && `${n.group.emoji} ${n.group.name} · `}
                         {timeAgo(n.createdAt, now)}
                       </span>
                     </span>
-                    {!n.read && (
-                      <span className="mt-2 flex shrink-0 items-center" aria-label="Non letta">
+                    {isNew(n) && (
+                      <span className="mt-2 flex shrink-0 items-center" aria-label="Nuova">
                         <span className="size-2.5 rounded-full bg-brand" />
                       </span>
                     )}

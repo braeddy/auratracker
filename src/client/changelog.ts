@@ -1,6 +1,11 @@
 /** Novità dell'app, dalla più recente. Aggiornare insieme alla "version" in package.json. */
 export const CHANGELOG: Array<{ version: string; date: string; items: string[] }> = [
   {
+    version: "0.7.1",
+    date: "2026-12-02",
+    items: ["👀 Aprendo le notifiche diventano tutte lette: quelle nuove restano evidenziate finché resti nella pagina."],
+  },
+  {
     version: "0.7.0",
     date: "2026-12-02",
     items: [

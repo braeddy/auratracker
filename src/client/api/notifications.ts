@@ -27,6 +27,10 @@ export function useMarkRead() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (ids?: string[]) => post("/notifications/read", ids ? { ids } : {}),
+    // la campanella si azzera subito, senza aspettare il server
+    onMutate: (ids) => {
+      if (!ids) qc.setQueryData(notifKeys.unread, 0);
+    },
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: notifKeys.list });
     },
