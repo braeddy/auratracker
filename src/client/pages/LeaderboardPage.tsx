@@ -36,7 +36,7 @@ export function LeaderboardPage() {
 
   return (
     <>
-      <GroupHeader group={group} />
+      <GroupHeader group={group} section="Classifica" />
       <Page className="pt-0">
         {lb.isPending && (
           <div className="grid place-items-center py-10 text-brand-ink">

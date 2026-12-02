@@ -1,8 +1,9 @@
-import { Link, NavLink, Outlet, useLocation, useOutletContext, useParams } from "react-router";
+import { Link, Outlet, useOutletContext, useParams } from "react-router";
 import type { GroupDetail } from "../../shared/types";
 import { useGroup } from "../api/groups";
-import { SettingsIcon } from "../components/icons";
-import { ErrorBox, FullScreenSpinner, Page, TopBar, cx } from "../components/ui";
+import { useUnreadCount } from "../api/notifications";
+import { BackIcon } from "../components/icons";
+import { ErrorBox, FullScreenSpinner, Page, TopBar } from "../components/ui";
 
 export function useGroupContext() {
   return useOutletContext<{ group: GroupDetail }>();
@@ -24,51 +25,28 @@ export function GroupLayout() {
   return <Outlet context={{ group: group.data }} />;
 }
 
-/** Barra del gruppo con titolo grande e selettore Feed / Classifica. */
-export function GroupHeader({ group }: { group: GroupDetail }) {
-  const { pathname } = useLocation();
-  const tabs = [
-    { to: `/g/${group.id}`, label: "Feed" },
-    { to: `/g/${group.id}/classifica`, label: "Classifica" },
-  ];
-  const active = pathname.endsWith("/classifica") ? 1 : 0;
+/**
+ * Intestazione delle sezioni del gruppo (Feed, Classifica, Membri): titolo grande con il nome del gruppo.
+ * Le sezioni si cambiano dalla barra in basso; la freccia riporta a tutti i gruppi.
+ */
+export function GroupHeader({ group, section }: { group: GroupDetail; section: string }) {
+  const unread = useUnreadCount().data;
   return (
-    <>
-      <TopBar
-        large
-        back="/"
-        title={`${group.emoji} ${group.name}`}
-        right={
-          <Link
-            to={`/g/${group.id}/impostazioni`}
-            aria-label="Impostazioni del gruppo"
-            className="glass grid size-11 place-items-center rounded-full text-ink transition-transform duration-300 ease-spring active:scale-90"
-          >
-            <SettingsIcon className="size-5" />
-          </Link>
-        }
-      />
-      <nav aria-label="Sezioni del gruppo" className="mx-auto w-full max-w-2xl px-4 pb-4 lg:px-6">
-        <div className="relative flex rounded-full bg-ink/[.07] p-1">
-          <span
-            aria-hidden
-            className="absolute inset-y-1 left-1 rounded-full bg-thumb shadow-[0_1px_2px_rgba(0,0,0,.1),0_4px_12px_-4px_rgba(0,0,0,.16)] transition-transform duration-500 ease-spring"
-            style={{ width: "calc((100% - .5rem) / 2)", transform: `translateX(${active * 100}%)` }}
-          />
-          {tabs.map((t, i) => (
-            <NavLink
-              key={t.to}
-              to={t.to}
-              end
-              replace
-              aria-current={i === active ? "page" : undefined}
-              className={cx("relative grid min-h-10 flex-1 basis-0 place-items-center rounded-full font-semibold transition-colors", i === active ? "text-ink" : "text-muted")}
-            >
-              {t.label}
-            </NavLink>
-          ))}
-        </div>
-      </nav>
-    </>
+    <TopBar
+      large
+      title={`${group.emoji} ${group.name}`}
+      subtitle={section}
+      left={
+        <Link
+          to="/"
+          aria-label={unread ? `Tutti i gruppi (${unread} notifiche non lette)` : "Tutti i gruppi"}
+          className="glass relative flex h-11 items-center gap-0.5 rounded-full pr-4 pl-2 font-semibold text-ink transition-transform duration-300 ease-spring active:scale-95"
+        >
+          <BackIcon className="size-6" />
+          Gruppi
+          {!!unread && <span className="absolute -top-0.5 -right-0.5 size-3 rounded-full bg-bad ring-2 ring-canvas" aria-hidden />}
+        </Link>
+      }
+    />
   );
 }

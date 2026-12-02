@@ -1,9 +1,8 @@
 import { useFeed } from "../api/posts";
 import { useLeaderboard } from "../api/stats";
 import { AuraNumber } from "../components/AuraNumber";
-import { Hero, HeroLabel, HeroShortcuts, heroNumberClass } from "../components/Hero";
+import { Hero, HeroLabel, heroNumberClass } from "../components/Hero";
 import { LoadMore } from "../components/InfiniteList";
-import { LinkIcon, PlusIcon, TrophyIcon } from "../components/icons";
 import { PostCard } from "../components/PostCard";
 import { EmptyState, ErrorBox, Page, Section, Spinner, cx } from "../components/ui";
 import { useCurrentUser } from "../lib/currentUser";
@@ -21,7 +20,7 @@ export function FeedPage() {
 
   return (
     <>
-      <GroupHeader group={group} />
+      <GroupHeader group={group} section="Feed" />
       <div
         aria-hidden={!ptr.pull && !ptr.refreshing}
         className="grid place-items-center overflow-hidden text-brand-ink transition-[height]"
@@ -48,13 +47,6 @@ export function FeedPage() {
               </>
             )}
           </p>
-          <HeroShortcuts
-            items={[
-              { to: `/g/${group.id}/nuovo`, icon: <PlusIcon className="size-6" strokeWidth={2.6} />, label: "Nuovo post" },
-              { to: `/g/${group.id}/classifica`, icon: <TrophyIcon className="size-6" />, label: "Classifica" },
-              { to: `/g/${group.id}/impostazioni`, icon: <LinkIcon className="size-6" />, label: "Invita" },
-            ]}
-          />
         </Hero>
 
         <Section title="Post">

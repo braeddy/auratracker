@@ -1,4 +1,4 @@
-import { createBrowserRouter } from "react-router";
+import { Navigate, createBrowserRouter } from "react-router";
 import { AppShell, GuestOnly, RequireAuth } from "./components/Layout";
 import { ChooseGroupPage } from "./pages/ChooseGroupPage";
 import { LoginPage, RegisterPage } from "./pages/AuthPages";
@@ -41,7 +41,9 @@ export const router = createBrowserRouter([
             element: <GroupLayout />,
             children: [
               { index: true, element: <FeedPage /> },
-              { path: "impostazioni", element: <GroupSettingsPage /> },
+              { path: "membri", element: <GroupSettingsPage /> },
+              // vecchio indirizzo delle impostazioni del gruppo
+              { path: "impostazioni", element: <Navigate to="../membri" replace /> },
               { path: "nuovo", element: <NewPostPage /> },
               { path: "p/:postId", element: <PostPage /> },
               { path: "classifica", element: <LeaderboardPage /> },

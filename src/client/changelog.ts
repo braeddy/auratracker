@@ -1,6 +1,15 @@
 /** Novità dell'app, dalla più recente. Aggiornare insieme alla "version" in package.json. */
 export const CHANGELOG: Array<{ version: string; date: string; items: string[] }> = [
   {
+    version: "0.5.0",
+    date: "2026-12-02",
+    items: [
+      "🧭 Barra in basso più chiara: fuori dai gruppi Gruppi · Notifiche · Profilo, dentro un gruppo Feed · Classifica · Membri.",
+      "↩️ Dal gruppo torni a tutti i gruppi con «‹ Gruppi» in alto (con un pallino se hai notifiche).",
+      "👥 La scheda Membri raccoglie membri, inviti e modifica del gruppo.",
+    ],
+  },
+  {
     version: "0.4.2",
     date: "2026-12-02",
     items: ["🛠️ Risolto: dopo «Aggiorna» Safari poteva mostrare l'errore «Response served by service worker has redirections»."],

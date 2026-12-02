@@ -316,12 +316,15 @@ export function TopBar({
   subtitle,
   back,
   right,
+  left,
   large = false,
 }: {
   title: string;
   subtitle?: ReactNode;
   back?: string | true;
   right?: ReactNode;
+  /** Al posto della freccia indietro (es. «‹ Gruppi»). */
+  left?: ReactNode;
   large?: boolean;
 }) {
   const navigate = useNavigate();
@@ -359,7 +362,7 @@ export function TopBar({
     <>
       <header data-scrolled={scrolled || undefined} className="edge-top pt-safe sticky top-0 z-20">
         <div className="mx-auto grid min-h-15 max-w-2xl grid-cols-[1fr_minmax(0,auto)_1fr] items-center gap-2 px-3">
-          <div className="flex justify-start">{backButton}</div>
+          <div className="flex justify-start">{left ?? backButton}</div>
           <div
             className={cx("min-w-0 text-center transition-[opacity,transform] duration-300 ease-soft", smallTitle ? "opacity-100" : "translate-y-1 opacity-0")}
             aria-hidden={large && !smallTitle}

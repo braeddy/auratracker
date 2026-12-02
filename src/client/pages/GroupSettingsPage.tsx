@@ -5,11 +5,11 @@ import { useMembers, useRegenerateInvite, useRemoveMember, useSetRole, useUpdate
 import { AuraNumber } from "../components/AuraNumber";
 import { Avatar } from "../components/Avatar";
 import { CopyIcon, ShareIcon } from "../components/icons";
-import { Button, ErrorBox, Field, Notice, Page, Section, Spinner, TopBar } from "../components/ui";
+import { Button, ErrorBox, Field, Notice, Page, Section, Spinner } from "../components/ui";
 import { useCurrentUser } from "../lib/currentUser";
 import { copyText, shareOrCopy } from "../lib/share";
 import { useToast } from "../lib/toast";
-import { useGroupContext } from "./GroupLayout";
+import { GroupHeader, useGroupContext } from "./GroupLayout";
 
 export function GroupSettingsPage() {
   const { group } = useGroupContext();
@@ -27,51 +27,13 @@ export function GroupSettingsPage() {
 
   return (
     <>
-      <TopBar title="Impostazioni del gruppo" subtitle={`${group.emoji} ${group.name}`} back={`/g/${group.id}`} />
-      <Page>
+      <GroupHeader group={group} section="Membri e inviti" />
+      <Page className="pt-0">
         {params.get("nuovo") && (
           <div className="mb-6">
             <Notice icon={<span className="text-[1.25rem] leading-none">🎉</span>}>Gruppo creato! Ora invita i tuoi amici con il codice o il link.</Notice>
           </div>
         )}
-
-        <Section title="Invita amici">
-          <div className="rounded-2xl bg-card p-4">
-            <p className="text-sm text-muted">Codice invito</p>
-            <p className="my-2 text-center text-[2.25rem] font-extrabold tracking-[0.18em] text-brand-ink tabular-nums">{group.inviteCode}</p>
-            <p className="truncate text-center text-sm text-muted">{link}</p>
-            <div className="mt-4 grid grid-cols-2 gap-2">
-              <Button variant="secondary" onClick={async () => toast({ message: (await copyText(link)) ? "Link copiato" : "Non sono riuscito a copiare il link" })}>
-                <CopyIcon className="size-5" /> Copia
-              </Button>
-              <Button
-                onClick={async () => {
-                  const r = await shareOrCopy({
-                    title: `Unisciti a ${group.name} su AuraTracker`,
-                    text: `Entra nel gruppo "${group.name}" con il codice ${group.inviteCode}`,
-                    url: link,
-                  });
-                  if (r === "copied") toast({ message: "Link copiato" });
-                }}
-              >
-                <ShareIcon className="size-5" /> Condividi
-              </Button>
-            </div>
-            {isAdmin && (
-              <button
-                className="mt-3 min-h-11 w-full rounded-full text-[0.9375rem] font-semibold text-brand-ink active:bg-fill disabled:opacity-50"
-                disabled={regen.isPending}
-                onClick={() => {
-                  if (confirm("Cambiare il codice? Quello attuale e il link smetteranno di funzionare.")) regen.mutate(undefined, { onSuccess: () => toast({ message: "Nuovo codice pronto" }) });
-                }}
-              >
-                Cambia codice
-              </button>
-            )}
-          </div>
-        </Section>
-
-        {isAdmin && <EditGroupSection />}
 
         <Section title={members.data ? `Membri · ${members.data.length}` : "Membri"}>
           {members.isPending && <Spinner className="text-brand-ink" />}
@@ -119,6 +81,44 @@ export function GroupSettingsPage() {
             </div>
           )}
         </Section>
+
+        <Section title="Invita amici">
+          <div className="rounded-2xl bg-card p-4">
+            <p className="text-sm text-muted">Codice invito</p>
+            <p className="my-2 text-center text-[2.25rem] font-extrabold tracking-[0.18em] text-brand-ink tabular-nums">{group.inviteCode}</p>
+            <p className="truncate text-center text-sm text-muted">{link}</p>
+            <div className="mt-4 grid grid-cols-2 gap-2">
+              <Button variant="secondary" onClick={async () => toast({ message: (await copyText(link)) ? "Link copiato" : "Non sono riuscito a copiare il link" })}>
+                <CopyIcon className="size-5" /> Copia
+              </Button>
+              <Button
+                onClick={async () => {
+                  const r = await shareOrCopy({
+                    title: `Unisciti a ${group.name} su AuraTracker`,
+                    text: `Entra nel gruppo "${group.name}" con il codice ${group.inviteCode}`,
+                    url: link,
+                  });
+                  if (r === "copied") toast({ message: "Link copiato" });
+                }}
+              >
+                <ShareIcon className="size-5" /> Condividi
+              </Button>
+            </div>
+            {isAdmin && (
+              <button
+                className="mt-3 min-h-11 w-full rounded-full text-[0.9375rem] font-semibold text-brand-ink active:bg-fill disabled:opacity-50"
+                disabled={regen.isPending}
+                onClick={() => {
+                  if (confirm("Cambiare il codice? Quello attuale e il link smetteranno di funzionare.")) regen.mutate(undefined, { onSuccess: () => toast({ message: "Nuovo codice pronto" }) });
+                }}
+              >
+                Cambia codice
+              </button>
+            )}
+          </div>
+        </Section>
+
+        {isAdmin && <EditGroupSection />}
 
         <Button
           variant="danger"

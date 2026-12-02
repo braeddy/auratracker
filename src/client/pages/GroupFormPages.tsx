@@ -23,7 +23,7 @@ export function CreateGroupPage() {
       return setErrors(out);
     }
     setErrors({});
-    create.mutate(parsed.data, { onSuccess: (g) => navigate(`/g/${g.id}/impostazioni?nuovo=1`, { replace: true }) });
+    create.mutate(parsed.data, { onSuccess: (g) => navigate(`/g/${g.id}/membri?nuovo=1`, { replace: true }) });
   }
 
   return (

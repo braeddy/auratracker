@@ -17,10 +17,11 @@ export function useGroups() {
   });
 }
 
-export function useGroup(id: string) {
+export function useGroup(id: string, opts: { enabled?: boolean } = {}) {
   return useQuery({
     queryKey: groupKeys.detail(id),
     queryFn: ({ signal }) => get<{ group: GroupDetail }>(`/groups/${id}`, signal).then((r) => r.group),
+    enabled: opts.enabled ?? true,
   });
 }
 
