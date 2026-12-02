@@ -16,7 +16,7 @@ export function MediaViewer({ src, alt, onClose }: { src: string; alt: string; o
   }, [onClose]);
 
   return createPortal(
-    <div role="dialog" aria-modal="true" aria-label={alt} className="animate-fade-in fixed inset-0 z-50 flex items-center justify-center bg-black/95" onClick={onClose}>
+    <div role="dialog" aria-modal="true" aria-label={alt} className="animate-fade-in fixed inset-0 z-50 flex items-center justify-center bg-black" onClick={onClose}>
       <img src={src} alt={alt} className="max-h-full max-w-full touch-pinch-zoom object-contain select-none" onClick={(e) => e.stopPropagation()} />
       <button
         onClick={onClose}

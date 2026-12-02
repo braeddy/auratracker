@@ -54,7 +54,7 @@ export function LeaderboardPage() {
                     <span className="text-2xl">{medal}</span>
                     <Avatar user={e.user} size={place === 1 ? 72 : 56} className={cx("ring-4", ring)} />
                     <span className="mt-1.5 w-full truncate text-center text-sm font-black">{e.user.displayName.split(" ")[0]}</span>
-                    <AuraNumber value={e.aura} colored className={cx("w-full text-center", place === 1 ? "text-lg" : "text-sm")} />
+                    <AuraNumber value={e.aura} colored compact className={cx("w-full text-center", place === 1 ? "text-lg" : "text-sm")} />
                     <div className={cx("mt-2 grid w-full place-items-center rounded-t-2xl bg-gradient-to-b from-ink-700 to-ink-900 text-2xl font-black text-ink-300", height)}>{place}</div>
                   </Link>
                 );

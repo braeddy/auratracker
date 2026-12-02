@@ -13,17 +13,20 @@ export function AuraNumber({
   colored = false,
   className,
   full: alwaysFull = false,
+  compact = false,
 }: {
   value: string;
   signed?: boolean;
   colored?: boolean;
   className?: string;
   full?: boolean;
+  /** Spazi stretti (es. il podio): compatto anche con "numeri per esteso" attivo. */
+  compact?: boolean;
 }) {
   const prefs = usePrefs();
   // Tocco = passa all'altro formato rispetto a quello predefinito (impostazione "numeri per esteso").
   const [toggled, setToggled] = useState(false);
-  const showFull = alwaysFull || prefs.fullNumbers !== toggled;
+  const showFull = alwaysFull || (!compact && prefs.fullNumbers) !== toggled;
   const [display, setDisplay] = useState<string | null>(null);
   const [pop, setPop] = useState(false);
   const prev = useRef(value);

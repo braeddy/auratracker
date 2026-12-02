@@ -138,7 +138,7 @@ function NotificationsTab() {
             </button>
           </div>
         )}
-        {push.error && <p className="mt-3 text-sm text-minus">{push.error}</p>}
+        {push.error && push.state !== "denied" && <p className="mt-3 text-sm text-minus">{push.error}</p>}
         {test.error && (
           <div className="mt-3">
             <ErrorBox error={test.error} />

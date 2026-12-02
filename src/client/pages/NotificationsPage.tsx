@@ -56,7 +56,7 @@ export function NotificationsPage() {
             )}
           </div>
         )}
-        {push.error && <p className="mb-3 text-sm text-minus">{push.error}</p>}
+        {push.error && push.state !== "denied" && <p className="mb-3 text-sm text-minus">{push.error}</p>}
         {list.isPending && (
           <div className="grid place-items-center py-10 text-aura-400">
             <Spinner />
