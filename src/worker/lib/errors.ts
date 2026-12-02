@@ -1,4 +1,5 @@
 import type { Context } from "hono";
+import { HTTPException } from "hono/http-exception";
 import type { ContentfulStatusCode } from "hono/utils/http-status";
 import { z } from "zod";
 
@@ -69,6 +70,12 @@ export function handleError(err: Error, c: Context) {
   if (err instanceof z.ZodError) {
     const api = zodToApiError(err);
     return c.json(errorBody(api.code, api.message, api.fields), 400);
+  }
+  if (err instanceof HTTPException) {
+    // Es. il middleware CSRF di Hono (richiesta da un'altra origine).
+    const status = err.status as ContentfulStatusCode;
+    const code: ErrorCode = status === 403 ? "FORBIDDEN" : status === 401 ? "UNAUTHORIZED" : status === 404 ? "NOT_FOUND" : "BAD_REQUEST";
+    return c.json(errorBody(code, status === 403 ? "Richiesta bloccata: origine non consentita." : undefined), status);
   }
   if (err instanceof SyntaxError) {
     return c.json(errorBody("BAD_REQUEST", "Il corpo della richiesta non è un JSON valido."), 400);

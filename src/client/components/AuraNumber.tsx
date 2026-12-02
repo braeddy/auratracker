@@ -1,0 +1,82 @@
+import { useEffect, useRef, useState } from "react";
+import { formatCompact, formatFull } from "../../shared/aura";
+import { cx } from "./ui";
+
+/**
+ * Numero dell'aura: formato compatto ("2,5 Mld"), tocca per il valore completo ("2.500.000.000").
+ * Quando cambia fa un breve conteggio animato e un "pop"; il valore finale mostrato è sempre quello esatto (BigInt).
+ */
+export function AuraNumber({
+  value,
+  signed = false,
+  colored = false,
+  className,
+  full: alwaysFull = false,
+}: {
+  value: string;
+  signed?: boolean;
+  colored?: boolean;
+  className?: string;
+  full?: boolean;
+}) {
+  const [showFull, setShowFull] = useState(alwaysFull);
+  const [display, setDisplay] = useState<string | null>(null);
+  const [pop, setPop] = useState(false);
+  const prev = useRef(value);
+
+  useEffect(() => {
+    const from = prev.current;
+    prev.current = value;
+    if (from === value) return;
+    const a = Number(from);
+    const b = Number(value);
+    const start = performance.now();
+    let raf = 0;
+    const tick = (t: number) => {
+      const k = Math.min(1, (t - start) / 600);
+      const eased = 1 - Math.pow(1 - k, 3);
+      if (k < 1) {
+        // Durante l'animazione basta l'approssimazione; alla fine si torna al BigInt esatto.
+        const approx = BigInt(Math.round(a + (b - a) * eased));
+        setDisplay(alwaysFull ? formatFull(approx, signed) : formatCompact(approx, signed));
+        raf = requestAnimationFrame(tick);
+      } else {
+        setDisplay(null);
+        setPop(true);
+      }
+    };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, [value, signed, alwaysFull]);
+
+  useEffect(() => {
+    if (!pop) return;
+    const t = setTimeout(() => setPop(false), 400);
+    return () => clearTimeout(t);
+  }, [pop]);
+
+  const big = BigInt(value);
+  const text = display ?? (showFull ? formatFull(big, signed) : formatCompact(big, signed));
+  const color = colored ? (big > 0n ? "text-plus" : big < 0n ? "text-minus" : "text-ink-300") : undefined;
+
+  return (
+    <button
+      type="button"
+      onClick={(e) => {
+        e.stopPropagation();
+        e.preventDefault();
+        if (!alwaysFull) setShowFull((s) => !s);
+      }}
+      title={formatFull(big, signed) + " aura"}
+      aria-label={`${formatFull(big, signed)} aura`}
+      className={cx(
+        "inline-block max-w-full font-black tabular-nums [overflow-wrap:anywhere] transition-transform",
+        pop && "animate-pop",
+        color,
+        className,
+      )}
+    >
+      {text}
+    </button>
+  );
+}

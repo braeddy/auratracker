@@ -92,3 +92,16 @@ describe("autenticazione", () => {
     expect(((await u.get("/me")).body as { user: { displayName: string } }).user.displayName).toBe("Nuovo Nome");
   });
 });
+
+describe("CSRF", () => {
+  it("blocca le richieste di scrittura da un'altra origine con 403 e messaggio in italiano", async () => {
+    const { SELF } = await import("cloudflare:test");
+    const res = await SELF.fetch("https://aura.test/api/auth/logout", {
+      method: "POST",
+      headers: { origin: "https://sito-malevolo.example", "content-type": "application/x-www-form-urlencoded" },
+      body: "a=1",
+    });
+    expect(res.status).toBe(403);
+    expect(((await res.json()) as { error: { message: string } }).error.message).toMatch(/origine/);
+  });
+});

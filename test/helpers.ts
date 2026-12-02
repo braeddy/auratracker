@@ -6,7 +6,7 @@ export class Client {
   constructor(readonly ip = "10.0.0.1") {}
 
   async req<T = unknown>(method: string, path: string, body?: unknown) {
-    const headers: Record<string, string> = { "cf-connecting-ip": this.ip };
+    const headers: Record<string, string> = { "cf-connecting-ip": this.ip, origin: "https://aura.test" };
     if (this.cookie) headers.cookie = this.cookie;
     if (body !== undefined) headers["content-type"] = "application/json";
     const res = await SELF.fetch(`https://aura.test/api${path}`, {

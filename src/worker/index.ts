@@ -4,6 +4,7 @@ import { secureHeaders } from "hono/secure-headers";
 import { errorBody, handleError } from "./lib/errors";
 import { requireAuth } from "./middleware/auth";
 import { authRoutes } from "./routes/auth";
+import { groupRoutes, inviteRoutes } from "./routes/groups";
 import { meRoutes } from "./routes/me";
 import type { AppEnv } from "./types";
 
@@ -27,6 +28,8 @@ app.route("/auth", authRoutes);
 // Da qui in poi serve una sessione valida.
 app.use("*", requireAuth);
 app.route("/me", meRoutes);
+app.route("/groups", groupRoutes);
+app.route("/invites", inviteRoutes);
 
 app.notFound((c) => c.json(errorBody("NOT_FOUND", "Endpoint non trovato."), 404));
 app.onError(handleError);
