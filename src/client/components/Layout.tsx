@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { NavLink, Navigate, Outlet, useLocation } from "react-router";
 import { useMe } from "../api/auth";
+import { useUnreadCount } from "../api/notifications";
 import { CurrentUserContext } from "../lib/currentUser";
 import { BellIcon, HomeIcon, UserIcon } from "./icons";
 import { cx, ErrorBox, FullScreenSpinner } from "./ui";
@@ -61,7 +62,8 @@ function Tab({ to, label, icon, badge }: { to: string; label: string; icon: Reac
   );
 }
 
-export function TabBar({ unread }: { unread?: number }) {
+export function TabBar() {
+  const unread = useUnreadCount().data;
   return (
     <nav
       aria-label="Navigazione principale"
@@ -77,11 +79,11 @@ export function TabBar({ unread }: { unread?: number }) {
 }
 
 /** Contenitore delle schermate principali con tab bar in basso. */
-export function AppShell({ unread }: { unread?: number }) {
+export function AppShell() {
   return (
     <div className="mx-auto min-h-dvh max-w-lg pb-[calc(4.5rem+env(safe-area-inset-bottom))]">
       <Outlet />
-      <TabBar unread={unread} />
+      <TabBar />
     </div>
   );
 }

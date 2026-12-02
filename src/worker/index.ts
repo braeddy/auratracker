@@ -6,6 +6,7 @@ import { requireAuth } from "./middleware/auth";
 import { authRoutes } from "./routes/auth";
 import { groupRoutes, inviteRoutes } from "./routes/groups";
 import { meRoutes } from "./routes/me";
+import { notificationRoutes } from "./routes/notifications";
 import { groupPostRoutes, postRoutes } from "./routes/posts";
 import { commentRoutes, postSocialRoutes } from "./routes/social";
 import { statsRoutes } from "./routes/stats";
@@ -38,6 +39,7 @@ app.route("/groups", groupRoutes);
 app.route("/posts", postRoutes);
 app.route("/posts", postSocialRoutes);
 app.route("/comments", commentRoutes);
+app.route("/notifications", notificationRoutes);
 app.route("/invites", inviteRoutes);
 
 app.notFound((c) => c.json(errorBody("NOT_FOUND", "Endpoint non trovato."), 404));
