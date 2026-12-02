@@ -4,9 +4,14 @@ import { Workbox } from "workbox-window";
 export function registerServiceWorker() {
   if (!import.meta.env.PROD || !("serviceWorker" in navigator)) return;
   const wb = new Workbox("/sw.js");
-  // Nuova versione attivata: ricarichiamo subito se l'app non è in vista, altrimenti appena la si lascia.
+  // Nuova versione attivata (il service worker nuovo ha preso il controllo).
+  // All'apertura la pagina arriva dalla cache, quindi è ancora la versione vecchia:
+  // - se è appena stata aperta o ricaricata (nessuno sta ancora scrivendo), ricarichiamo subito;
+  // - se l'app non è in vista, ricarichiamo subito;
+  // - altrimenti ricarichiamo quando la si lascia, e intanto c'è l'avviso «Aggiorna».
   wb.addEventListener("controlling", () => {
-    if (document.visibilityState === "hidden") window.location.reload();
+    const justOpened = performance.now() < 20_000;
+    if (justOpened || document.visibilityState === "hidden") window.location.reload();
     else document.addEventListener("visibilitychange", () => window.location.reload(), { once: true });
   });
   void wb.register();

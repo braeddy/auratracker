@@ -1,6 +1,11 @@
 /** Novità dell'app, dalla più recente. Aggiornare insieme alla "version" in package.json. */
 export const CHANGELOG: Array<{ version: string; date: string; items: string[] }> = [
   {
+    version: "0.4.1",
+    date: "2026-12-02",
+    items: ["🔄 Ricaricando la pagina l'app passa subito all'ultima versione (prima serviva chiudere tutte le schede)."],
+  },
+  {
     version: "0.4.0",
     date: "2026-12-02",
     items: [

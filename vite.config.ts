@@ -49,6 +49,8 @@ export default defineConfig({
         cleanupOutdatedCaches: true,
         // Notifiche push: gestori "push" e "notificationclick".
         importScripts: ["/push-sw.js"],
+        // La versione nuova si attiva subito, senza aspettare che tutte le schede dell'app vengano chiuse.
+        skipWaiting: true,
         clientsClaim: true,
         runtimeCaching: [
           {
