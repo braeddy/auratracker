@@ -3,7 +3,7 @@ import { useNavigate, useSearchParams } from "react-router";
 import { LIMITS } from "../../shared/schemas";
 import { useMembers } from "../api/groups";
 import { useCreatePost } from "../api/posts";
-import { useUploadPostImage } from "../api/uploads";
+import { MAX_VIDEO_MB, useUploadPostMedia, type UploadedMedia } from "../api/uploads";
 import { Avatar } from "../components/Avatar";
 import { CameraIcon, CloseIcon } from "../components/icons";
 import { Button, ErrorBox, Spinner, TextArea, TopBar, cx } from "../components/ui";
@@ -22,8 +22,9 @@ export function NewPostPage() {
   const [body, setBody] = useState("");
   const [vote, setVote] = useState<VoteParse>({ ok: false, error: null });
   const [touched, setTouched] = useState(false);
-  const upload = useUploadPostImage(group.id);
-  const [photo, setPhoto] = useState<{ key: string; url: string } | null>(null);
+  const [progress, setProgress] = useState(0);
+  const upload = useUploadPostMedia(group.id, setProgress);
+  const [photo, setPhoto] = useState<UploadedMedia | null>(null);
 
   const errors = {
     target: !target ? "Scegli il membro interessato." : undefined,
@@ -90,14 +91,18 @@ export function NewPostPage() {
           />
 
           <section>
-            <h2 className="mb-2 text-sm font-semibold text-ink-300">Foto (facoltativa)</h2>
+            <h2 className="mb-2 text-sm font-semibold text-ink-300">Foto o video (facoltativo)</h2>
             {photo ? (
               <div className="relative overflow-hidden rounded-2xl bg-ink-850">
-                <img src={photo.url} alt="Anteprima della foto" className="max-h-72 w-full object-cover" />
+                {photo.type === "video" ? (
+                  <video src={`${photo.url}#t=0.1`} controls playsInline preload="metadata" className="max-h-72 w-full bg-black" />
+                ) : (
+                  <img src={photo.url} alt="Anteprima della foto" className="max-h-72 w-full object-cover" />
+                )}
                 <button
                   type="button"
                   onClick={() => setPhoto(null)}
-                  aria-label="Rimuovi la foto"
+                  aria-label={photo.type === "video" ? "Rimuovi il video" : "Rimuovi la foto"}
                   className="absolute top-2 right-2 grid size-9 place-items-center rounded-full bg-ink-950/80 text-white backdrop-blur"
                 >
                   <CloseIcon className="size-4" />
@@ -106,15 +111,18 @@ export function NewPostPage() {
             ) : (
               <label
                 className={cx(
-                  "flex min-h-14 cursor-pointer items-center justify-center gap-2 rounded-2xl border border-dashed border-ink-600 text-sm font-bold text-ink-300 transition active:scale-[0.98]",
+                  "relative flex min-h-14 cursor-pointer items-center justify-center gap-2 overflow-hidden rounded-2xl border border-dashed border-ink-600 text-sm font-bold text-ink-300 transition active:scale-[0.98]",
                   upload.isPending && "pointer-events-none opacity-60",
                 )}
               >
                 {upload.isPending ? <Spinner className="text-aura-400" /> : <CameraIcon className="size-5 text-aura-400" />}
-                {upload.isPending ? "Caricamento…" : "Aggiungi una foto"}
+                {upload.isPending ? `Caricamento… ${Math.round(progress * 100)}%` : "Aggiungi una foto o un video"}
+                {upload.isPending && (
+                  <span className="absolute inset-x-0 bottom-0 h-1 bg-aura-500 transition-all" style={{ width: `${Math.round(progress * 100)}%` }} />
+                )}
                 <input
                   type="file"
-                  accept="image/*"
+                  accept="image/*,video/mp4,video/quicktime,video/webm"
                   className="sr-only"
                   onChange={(e) => {
                     const file = e.target.files?.[0];
@@ -129,6 +137,7 @@ export function NewPostPage() {
                 <ErrorBox error={upload.error} />
               </div>
             )}
+            {!photo && !upload.isPending && <p className="mt-1 text-xs text-ink-400">Video fino a {MAX_VIDEO_MB} MB (circa un minuto girato col telefono).</p>}
           </section>
 
           <section>

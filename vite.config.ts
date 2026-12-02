@@ -2,10 +2,19 @@ import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
 import tailwindcss from "@tailwindcss/vite";
 import { cloudflare } from "@cloudflare/vite-plugin";
+import { readFileSync } from "node:fs";
 import { VitePWA } from "vite-plugin-pwa";
+
+const pkg = JSON.parse(readFileSync(new URL("./package.json", import.meta.url), "utf8")) as { version: string };
 
 export default defineConfig({
   build: { chunkSizeWarningLimit: 700 },
+  define: {
+    __APP_VERSION__: JSON.stringify(pkg.version),
+    // Su Cloudflare Workers Builds è disponibile il commit della build.
+    __APP_COMMIT__: JSON.stringify((process.env.WORKERS_CI_COMMIT_SHA ?? "").slice(0, 7) || "locale"),
+    __BUILD_TIME__: JSON.stringify(new Date().toISOString()),
+  },
   plugins: [
     react(),
     tailwindcss(),
@@ -37,6 +46,8 @@ export default defineConfig({
         navigateFallback: "/index.html",
         navigateFallbackDenylist: [/^\/api\//],
         cleanupOutdatedCaches: true,
+        // Notifiche push: gestori "push" e "notificationclick".
+        importScripts: ["/push-sw.js"],
         clientsClaim: true,
         runtimeCaching: [
           {

@@ -7,6 +7,8 @@ import { countdown, timeAgo, useNow } from "../lib/time";
 import { AuraNumber } from "./AuraNumber";
 import { Avatar } from "./Avatar";
 import { ClockIcon, CommentIcon } from "./icons";
+import { PendingVoters } from "./PendingVoters";
+import { PostMedia } from "./PostMedia";
 import { ReactionBar } from "./ReactionBar";
 import { Button, Card, ErrorBox, cx } from "./ui";
 import { VoteInput, type VoteParse } from "./VoteInput";
@@ -47,15 +49,11 @@ export function PostCard({ post, detail = false }: { post: Post; detail?: boolea
         <Link to={link} className={cx("mt-3 block text-[15px] leading-relaxed whitespace-pre-wrap [overflow-wrap:anywhere]", !detail && "line-clamp-6")}>
           {post.body}
         </Link>
-        {post.imageUrl && (
-          <Link to={link} className="mt-3 block overflow-hidden rounded-2xl bg-ink-850">
-            <img src={post.imageUrl} alt="Foto del post" loading="lazy" className="max-h-96 w-full object-cover" />
-          </Link>
-        )}
+        <PostMedia post={post} />
       </div>
 
       <div className="border-t border-white/5 bg-ink-850/50 px-4 py-3">
-        {post.status === "open" ? <OpenState post={post} now={now} /> : <ClosedState post={post} />}
+        {post.status === "open" ? <OpenState post={post} now={now} detail={detail} /> : <ClosedState post={post} />}
       </div>
 
       <div className="flex items-center gap-2 border-t border-white/5 px-3 py-2">
@@ -70,8 +68,9 @@ export function PostCard({ post, detail = false }: { post: Post; detail?: boolea
   );
 }
 
-function OpenState({ post, now }: { post: Post; now: number }) {
+function OpenState({ post, now, detail }: { post: Post; now: number; detail: boolean }) {
   const [editing, setEditing] = useState(false);
+  const [showPending, setShowPending] = useState(detail);
   const pct = post.eligibleCount ? Math.round((post.votersCount / post.eligibleCount) * 100) : 0;
   return (
     <div className="space-y-3">
@@ -80,13 +79,21 @@ function OpenState({ post, now }: { post: Post; now: number }) {
           <ClockIcon className="size-4 text-aura-400" />
           Chiude tra {countdown(post.closesAt - now)}
         </span>
-        <span className="font-bold tabular-nums">
-          {post.votersCount}/{post.eligibleCount} <span className="font-normal text-ink-400">hanno votato</span>
-        </span>
+        <button
+          type="button"
+          onClick={() => setShowPending((s) => !s)}
+          aria-expanded={showPending}
+          className="-mr-1 rounded-lg px-1 font-bold tabular-nums hover:bg-ink-800"
+        >
+          {post.votersCount}/{post.eligibleCount} <span className="font-normal text-ink-400">hanno votato</span>{" "}
+          <span className="text-xs text-aura-400">{showPending ? "▴" : "▾"}</span>
+        </button>
       </div>
       <div className="h-1.5 overflow-hidden rounded-full bg-ink-700" role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100} aria-label="Voti raccolti">
         <div className="h-full rounded-full bg-gradient-to-r from-aura-500 to-gold-400 transition-all duration-500" style={{ width: `${pct}%` }} />
       </div>
+
+      {showPending && <PendingVoters post={post} />}
 
       {post.canVote &&
         (post.myVote === null || editing ? (

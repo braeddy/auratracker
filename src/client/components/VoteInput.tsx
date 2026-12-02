@@ -16,6 +16,14 @@ const QUICK: Array<[string, string]> = [
   ["100 Mld", "100mld"],
 ];
 
+/** Unità rapide: con la tastiera numerica non si possono scrivere lettere, quindi i suffissi sono tasti. */
+const UNITS: Array<[string, string]> = [
+  ["mila", "k"],
+  ["Mln", "M"],
+  ["Mld", "mld"],
+];
+const SUFFIX_RE = /\s*([a-zA-Z]+)\s*$/;
+
 export type VoteParse = { ok: true; value: string } | { ok: false; error: string | null };
 
 function evaluate(sign: 1 | -1, text: string): VoteParse {
@@ -64,6 +72,13 @@ export function VoteInput({
   }
 
   const positive = sign === 1;
+  const activeUnit = SUFFIX_RE.exec(text)?.[1]?.toLowerCase() ?? null;
+
+  function setUnit(suffix: string) {
+    const base = text.replace(SUFFIX_RE, "").trim();
+    const same = activeUnit === suffix.toLowerCase();
+    update({ text: same ? base : `${base || "1"}${suffix}` });
+  }
 
   return (
     <div className="space-y-3">
@@ -95,8 +110,9 @@ export function VoteInput({
           id={id}
           value={text}
           onChange={(e) => update({ text: e.target.value })}
-          placeholder="es. 5k, 2,5M, 3mld"
-          inputMode="text"
+          placeholder="es. 1500 o 2,5 + Mln"
+          inputMode="decimal"
+          enterKeyHint="done"
           autoComplete="off"
           autoCorrect="off"
           autoCapitalize="none"
@@ -109,6 +125,23 @@ export function VoteInput({
             positive ? "focus:ring-plus" : "focus:ring-minus",
           )}
         />
+      </div>
+
+      <div className="flex gap-1.5" role="group" aria-label="Unità">
+        {UNITS.map(([label, suffix]) => (
+          <button
+            key={label}
+            type="button"
+            aria-pressed={activeUnit === suffix.toLowerCase()}
+            onClick={() => setUnit(suffix)}
+            className={cx(
+              "min-h-10 flex-1 rounded-xl text-sm font-black ring-1 transition active:scale-95",
+              activeUnit === suffix.toLowerCase() ? "bg-aura-500 text-white ring-aura-400" : "bg-ink-850 text-ink-300 ring-ink-700",
+            )}
+          >
+            × {label}
+          </button>
+        ))}
       </div>
 
       <div className="-mx-1 flex flex-wrap gap-1.5">

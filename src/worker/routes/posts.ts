@@ -171,6 +171,26 @@ postRoutes.put("/:postId/vote", async (c) => {
   return c.json({ post: await getPost(db, me.id, postId) });
 });
 
+/** Chi deve ancora votare (solo i nomi, mai i valori). Vuoto se la votazione è conclusa. */
+postRoutes.get("/:postId/pending", async (c) => {
+  const me = c.get("user");
+  const postId = c.req.param("postId");
+  await loadAccessiblePost(c.env.DB, postId, me.id);
+  const { results } = await c.env.DB.prepare(
+    `SELECT u.id, u.username, u.display_name, u.avatar_key
+       FROM posts p
+       JOIN group_members gm ON gm.group_id = p.group_id
+       JOIN users u ON u.id = gm.user_id
+      WHERE p.id = ?1 AND p.status = 'open'
+        AND gm.joined_at <= p.created_at AND gm.user_id <> p.target_user_id
+        AND NOT EXISTS (SELECT 1 FROM votes v WHERE v.post_id = p.id AND v.user_id = gm.user_id)
+      ORDER BY u.display_name COLLATE NOCASE`,
+  )
+    .bind(postId)
+    .all<UserRow>();
+  return c.json({ users: results.map(toUserPublic) });
+});
+
 postRoutes.get("/:postId/votes", async (c) => {
   const me = c.get("user");
   const postId = c.req.param("postId");

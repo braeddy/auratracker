@@ -1,10 +1,11 @@
-import { useNavigate } from "react-router";
+import { Link, useNavigate } from "react-router";
 import type { AppNotification } from "../../shared/types";
 import { useMarkRead, useNotifications } from "../api/notifications";
 import { Avatar } from "../components/Avatar";
 import { LoadMore } from "../components/InfiniteList";
 import { EmptyState, ErrorBox, Spinner, TopBar, cx } from "../components/ui";
 import { timeAgo, useNow } from "../lib/time";
+import { usePushState } from "../lib/usePushState";
 
 function describe(n: AppNotification) {
   const who = n.actor?.displayName ?? "Qualcuno";
@@ -25,6 +26,7 @@ export function NotificationsPage() {
   const now = useNow();
   const items = list.data?.pages.flatMap((p) => p.items) ?? [];
   const hasUnread = items.some((n) => !n.read);
+  const push = usePushState();
 
   return (
     <>
@@ -39,6 +41,22 @@ export function NotificationsPage() {
         }
       />
       <main className="px-safe py-3">
+        {(push.state === "off" || push.state === "needs-install") && (
+          <div className="mb-3 flex items-center gap-3 rounded-2xl bg-aura-500/15 p-3 ring-1 ring-aura-500/30">
+            <span className="text-xl">🔔</span>
+            <p className="min-w-0 flex-1 text-sm">Vuoi saperlo anche ad app chiusa?</p>
+            {push.state === "off" ? (
+              <button onClick={() => void push.enable()} disabled={push.busy} className="shrink-0 rounded-xl bg-aura-500 px-3 py-2 text-sm font-bold text-white disabled:opacity-60">
+                {push.busy ? "…" : "Attiva"}
+              </button>
+            ) : (
+              <Link to="/impostazioni?tab=notifiche" className="shrink-0 rounded-xl bg-aura-500 px-3 py-2 text-sm font-bold text-white">
+                Come fare
+              </Link>
+            )}
+          </div>
+        )}
+        {push.error && <p className="mb-3 text-sm text-minus">{push.error}</p>}
         {list.isPending && (
           <div className="grid place-items-center py-10 text-aura-400">
             <Spinner />

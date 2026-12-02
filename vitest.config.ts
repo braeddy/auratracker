@@ -7,7 +7,11 @@ export default defineConfig({
     cloudflareTest(async () => ({
       wrangler: { configPath: "./wrangler.jsonc" },
       miniflare: {
-        bindings: { TEST_MIGRATIONS: await readD1Migrations(path.join(import.meta.dirname, "migrations")) },
+        bindings: {
+          TEST_MIGRATIONS: await readD1Migrations(path.join(import.meta.dirname, "migrations")),
+          // Nei test le push sono spente: i test che le provano passano una chiave propria.
+          VAPID_PRIVATE_KEY: "",
+        },
       },
     })),
   ],

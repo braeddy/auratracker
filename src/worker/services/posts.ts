@@ -1,6 +1,7 @@
 import { REACTIONS, type Reaction } from "../../shared/schemas";
 import type { Post, PostStatus, ReactionCount } from "../../shared/types";
 import { toUserPublic } from "../types";
+import { mediaTypeOfKey } from "./uploads";
 import { ELIGIBLE_SQL } from "./voting";
 
 interface PostRow {
@@ -61,6 +62,7 @@ function serialize(r: PostRow, meId: string, reactions: ReactionCount[], now: nu
     target: toUserPublic({ id: r.t_id, username: r.t_username, display_name: r.t_display_name, avatar_key: r.t_avatar_key }),
     body: r.body,
     imageUrl: r.image_key ? `/api/files/${r.image_key}` : null,
+    mediaType: mediaTypeOfKey(r.image_key),
     // Il voto proposto è il voto dell'autore: segreto fino alla chiusura (tranne che per l'autore stesso).
     proposedValue: open && !isAuthor ? null : r.proposed_value,
     status: r.status,

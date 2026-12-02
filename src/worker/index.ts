@@ -8,9 +8,11 @@ import { fileRoutes, uploadRoutes } from "./routes/files";
 import { groupRoutes, inviteRoutes } from "./routes/groups";
 import { meRoutes } from "./routes/me";
 import { notificationRoutes } from "./routes/notifications";
+import { pushRoutes, settingsRoutes } from "./routes/push";
 import { groupPostRoutes, postRoutes } from "./routes/posts";
 import { commentRoutes, postSocialRoutes } from "./routes/social";
 import { statsRoutes } from "./routes/stats";
+import { flushPush } from "./services/push";
 import { cleanupOrphanUploads } from "./services/uploads";
 import { closeExpiredPosts } from "./services/voting";
 import type { AppEnv } from "./types";
@@ -22,6 +24,10 @@ app.use(secureHeaders());
 app.use(csrf());
 app.use(async (c, next) => {
   await next();
+  // Le notifiche create da questa richiesta partono come push in background (non rallenta la risposta).
+  if (!c.req.path.startsWith("/api/files/")) {
+    c.executionCtx.waitUntil(flushPush(c.env).catch((err) => console.error("Invio push fallito", err)));
+  }
   // Dati personali: mai in cache. (I file in /api/files impostano la loro politica.)
   if (!c.res.headers.has("Cache-Control")) c.header("Cache-Control", "no-store");
 });
@@ -46,6 +52,8 @@ app.route("/notifications", notificationRoutes);
 app.route("/invites", inviteRoutes);
 app.route("/uploads", uploadRoutes);
 app.route("/files", fileRoutes);
+app.route("/push", pushRoutes);
+app.route("/me/settings", settingsRoutes);
 
 app.notFound((c) => c.json(errorBody("NOT_FOUND", "Endpoint non trovato."), 404));
 app.onError(handleError);
@@ -63,6 +71,7 @@ export default {
           env.DB.prepare("DELETE FROM login_attempts WHERE window_start <= ?").bind(now - 24 * 60 * 60 * 1000),
         ]);
         const orphans = await cleanupOrphanUploads(env.DB, env.BUCKET, now);
+        await flushPush(env, now);
         console.log(`Cron: ${result.closed} votazioni chiuse su ${result.checked} scadute, ${orphans} foto inutilizzate eliminate`);
       })(),
     );

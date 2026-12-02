@@ -40,9 +40,17 @@ export class Client {
     return { status: res.status, body: body as Record<string, unknown> & { key?: string; url?: string; user?: { avatarUrl: string | null } } };
   }
 
+  /** Invia un corpo binario grezzo (per i video). */
+  async uploadRaw(path: string, bytes: Uint8Array, type: string) {
+    const headers: Record<string, string> = { "cf-connecting-ip": this.ip, origin: "https://aura.test", "content-type": type, "content-length": String(bytes.byteLength) };
+    if (this.cookie) headers.cookie = this.cookie;
+    const res = await SELF.fetch(`https://aura.test/api${path}`, { method: "POST", headers, body: bytes });
+    return { status: res.status, body: (await res.json()) as { key?: string; error?: { message: string } } };
+  }
+
   /** GET grezzo (per i file binari). */
-  raw(path: string) {
-    const headers: Record<string, string> = { "cf-connecting-ip": this.ip };
+  raw(path: string, extra: Record<string, string> = {}) {
+    const headers: Record<string, string> = { "cf-connecting-ip": this.ip, ...extra };
     if (this.cookie) headers.cookie = this.cookie;
     return SELF.fetch(`https://aura.test${path}`, { headers });
   }

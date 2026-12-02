@@ -7,7 +7,7 @@ it("le migrazioni creano tutte le tabelle", async () => {
   ).all<{ name: string }>();
   expect(results.map((r) => r.name)).toEqual([
     "aura_history", "batch_guard", "comments", "group_members", "groups", "login_attempts",
-    "notifications", "posts", "reactions", "sessions", "uploads", "users", "votes",
+    "notifications", "posts", "push_subscriptions", "reactions", "sessions", "uploads", "users", "votes",
   ]);
 });
 

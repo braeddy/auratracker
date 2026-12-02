@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { formatCompact, formatFull } from "../../shared/aura";
+import { usePrefs } from "../lib/prefs";
 import { cx } from "./ui";
 
 /**
@@ -19,7 +20,10 @@ export function AuraNumber({
   className?: string;
   full?: boolean;
 }) {
-  const [showFull, setShowFull] = useState(alwaysFull);
+  const prefs = usePrefs();
+  // Tocco = passa all'altro formato rispetto a quello predefinito (impostazione "numeri per esteso").
+  const [toggled, setToggled] = useState(false);
+  const showFull = alwaysFull || prefs.fullNumbers !== toggled;
   const [display, setDisplay] = useState<string | null>(null);
   const [pop, setPop] = useState(false);
   const prev = useRef(value);
@@ -27,7 +31,7 @@ export function AuraNumber({
   useEffect(() => {
     const from = prev.current;
     prev.current = value;
-    if (from === value) return;
+    if (from === value || prefs.reduceMotion) return;
     const a = Number(from);
     const b = Number(value);
     const start = performance.now();
@@ -38,7 +42,7 @@ export function AuraNumber({
       if (k < 1) {
         // Durante l'animazione basta l'approssimazione; alla fine si torna al BigInt esatto.
         const approx = BigInt(Math.round(a + (b - a) * eased));
-        setDisplay(alwaysFull ? formatFull(approx, signed) : formatCompact(approx, signed));
+        setDisplay(showFull ? formatFull(approx, signed) : formatCompact(approx, signed));
         raf = requestAnimationFrame(tick);
       } else {
         setDisplay(null);
@@ -47,7 +51,7 @@ export function AuraNumber({
     };
     raf = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(raf);
-  }, [value, signed, alwaysFull]);
+  }, [value, signed, showFull, prefs.reduceMotion]);
 
   useEffect(() => {
     if (!pop) return;
@@ -65,7 +69,7 @@ export function AuraNumber({
       onClick={(e) => {
         e.stopPropagation();
         e.preventDefault();
-        if (!alwaysFull) setShowFull((s) => !s);
+        if (!alwaysFull) setToggled((s) => !s);
       }}
       title={formatFull(big, signed) + " aura"}
       aria-label={`${formatFull(big, signed)} aura`}

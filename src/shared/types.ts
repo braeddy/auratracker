@@ -67,6 +67,8 @@ export interface Post {
   target: UserPublic;
   body: string;
   imageUrl: string | null;
+  /** Tipo del file allegato (foto o video), se presente. */
+  mediaType: "image" | "video" | null;
   /** Visibile a tutti solo a votazione chiusa; mentre è aperta solo all'autore. */
   proposedValue: AuraString | null;
   status: PostStatus;

@@ -4,7 +4,8 @@ import { useLogout, useUpdateMe } from "../api/auth";
 import { useRemoveAvatar, useUploadAvatar } from "../api/uploads";
 import { useCurrentUser } from "../lib/currentUser";
 import { Avatar } from "../components/Avatar";
-import { CameraIcon } from "../components/icons";
+import { Link } from "react-router";
+import { CameraIcon, SettingsIcon } from "../components/icons";
 import { Button, Card, ErrorBox, Field, Spinner, TopBar } from "../components/ui";
 
 export function ProfilePage() {
@@ -26,7 +27,14 @@ export function ProfilePage() {
 
   return (
     <>
-      <TopBar title="Profilo" />
+      <TopBar
+        title="Profilo"
+        right={
+          <Link to="/impostazioni" aria-label="Impostazioni" className="grid size-10 place-items-center rounded-full text-ink-300 hover:bg-ink-800">
+            <SettingsIcon className="size-5" />
+          </Link>
+        }
+      />
       <main className="px-safe space-y-4 py-4">
         <Card className="flex flex-col items-center p-6 text-center">
           <label className="relative cursor-pointer rounded-full transition active:scale-95" aria-label="Cambia foto profilo">
@@ -68,6 +76,20 @@ export function ProfilePage() {
               {saved ? "Salvato ✓" : "Salva"}
             </Button>
           </form>
+        </Card>
+
+        <Card className="divide-y divide-white/5">
+          {[
+            { to: "/impostazioni?tab=generali", icon: "⚙️", label: "Impostazioni generali" },
+            { to: "/impostazioni?tab=notifiche", icon: "🔔", label: "Notifiche push" },
+            { to: "/impostazioni?tab=info", icon: "ℹ️", label: `Versione e novità · ${__APP_VERSION__}` },
+          ].map((r) => (
+            <Link key={r.to} to={r.to} className="flex items-center gap-3 px-4 py-3.5 font-semibold active:bg-ink-800">
+              <span className="text-lg">{r.icon}</span>
+              <span className="flex-1">{r.label}</span>
+              <span className="text-ink-400">›</span>
+            </Link>
+          ))}
         </Card>
 
         <Button variant="danger" className="w-full" loading={logout.isPending} onClick={() => logout.mutate()}>

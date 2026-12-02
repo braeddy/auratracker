@@ -88,7 +88,7 @@ npm run db:migrate:remote    # = npx wrangler d1 migrations apply auratracker-db
 npx wrangler d1 migrations list auratracker-db --remote
 ```
 
-Per crearne una nuova: `npx wrangler d1 migrations create auratracker-db descrizione_breve`. Ad oggi: `0001_init`, `0002_uploads` (registro dei file su R2) e `0003_vote_rev` (contatore usato per chiudere le votazioni senza perdere voti).
+Per crearne una nuova: `npx wrangler d1 migrations create auratracker-db descrizione_breve`. Ad oggi: `0001_init`, `0002_uploads` (registro dei file su R2) `0003_vote_rev` (contatore usato per chiudere le votazioni senza perdere voti) e `0004_push_settings` (abbonamenti push e impostazioni).
 
 ## Foto e avatar: bucket R2
 
@@ -100,6 +100,12 @@ Per crearne una nuova: `npx wrangler d1 migrations create auratracker-db descriz
 
 Per un gruppo di amici il piano gratuito basta e avanza: una foto pesa circa 0,2–0,4 MB dopo la compressione, quindi 10 GB sono decine di migliaia di foto. Il traffico in uscita da R2 è gratuito, e l'app limita i caricamenti per utente.
 
+**Video.** Si possono allegare video MP4, MOV o WebM fino a **50 MB**, cioè circa un minuto girato col telefono. I video vengono caricati così come sono e il Worker li passa a R2 in streaming, senza tenerli in memoria. Sono serviti con le richieste parziali (`Range`), che Safari su iPhone richiede per riprodurli.
+
+I video occupano molto più delle foto: 10 GB sono circa 200 video da 50 MB. Per un gruppo di amici resta comunque difficile superare il piano gratuito, e le foto e i video mai pubblicati vengono cancellati dopo 24 ore.
+
+> I video girati con iPhone in formato HEVC si vedono bene su iPhone e Mac, ma alcuni telefoni Android potrebbero non riprodurli. Per la massima compatibilità, imposta **Impostazioni → Fotocamera → Formati → «Più compatibile»**.
+
 Il nome è già impostato in `wrangler.jsonc` (`r2_buckets`, binding `BUCKET`). In locale R2 viene simulato e non serve nulla.
 
 Come vengono gestite le foto:
@@ -109,19 +115,42 @@ Come vengono gestite le foto:
 - **Chi le vede.** Le foto dei post le vedono solo i membri del gruppo. Gli avatar li vede solo chi ha fatto l'accesso.
 - **Pulizia.** Le foto caricate ma mai pubblicate vengono eliminate dal cron dopo 24 ore.
 
-## Segreti
+## Segreti e notifiche push
 
-L'app **non usa segreti**: non ci sono chiavi API, e le sessioni sono token casuali salvati come hash nel database. Nel repository non c'è e non deve esserci alcun segreto.
+L'unico segreto dell'app è la **chiave VAPID**, che serve a firmare le notifiche push. Le sessioni sono token casuali salvati come hash nel database, e il login non richiede chiavi. Nel repository non c'è e non deve esserci alcun segreto.
 
-Se in futuro ne servisse uno:
+Senza la chiave l'app funziona lo stesso, solo senza notifiche push: nelle impostazioni compare l'avviso che non sono attive.
+
+### Attivare le notifiche push in produzione (una sola volta)
+
+1. **Genera la coppia di chiavi:**
+   ```bash
+   npx @pushforge/builder vapid
+   ```
+   Il comando stampa una chiave pubblica e una **chiave privata in formato JWK** (una riga di JSON che inizia con `{"kty":"EC"`). La pubblica non va copiata da nessuna parte: l'app la ricava da sola.
+2. **Salva la privata come segreto del Worker:**
+   ```bash
+   npx wrangler secret put VAPID_PRIVATE_KEY
+   ```
+   Quando il comando lo chiede, incolla la riga JSON e premi Invio. Il segreto viene cifrato su Cloudflare e vale anche per i deploy automatici.
+3. **(Facoltativo) Contatto per i servizi push.** Apple, Google e Mozilla possono usarlo per segnalare problemi:
+   ```bash
+   npx wrangler secret put VAPID_SUBJECT   # es. mailto:tuo@indirizzo.it oppure https://il-tuo-sito
+   ```
+
+**Non cambiare la chiave dopo il primo uso.** Se la cambi, gli abbonamenti esistenti smettono di funzionare e ognuno deve riattivare le notifiche dalle impostazioni.
+
+In locale la chiave sta in `.dev.vars`, che git ignora. Crealo partendo dall'esempio:
 
 ```bash
-# In produzione: segreto del Worker, cifrato su Cloudflare
-npx wrangler secret put NOME_SEGRETO
-
-# In locale: file .dev.vars (escluso da git), partendo dall'esempio
-cp .dev.vars.example .dev.vars
+cp .dev.vars.example .dev.vars   # poi incolla la chiave privata dopo VAPID_PRIVATE_KEY=
 ```
+
+Come funzionano:
+
+- **Attivazione.** Ognuno le attiva da **Profilo → Notifiche push** e sceglie quali ricevere: post su di sé, nuove votazioni, risultati.
+- **iPhone.** Le push arrivano solo se AuraTracker è stato **aggiunto alla schermata Home** (iOS 16.4 o successivo).
+- **Invio.** Le notifiche partono subito dopo l'azione che le genera, con un ripasso ogni 5 minuti dal cron. Ogni notifica viene inviata una volta sola.
 
 ## Sviluppo in locale
 
@@ -249,6 +278,17 @@ Se una versione pubblicata ha un problema:
 Il rollback è immediato e riguarda **solo il codice**. Il database resta com'è: per questo le migrazioni sono sempre retrocompatibili. Poi correggi il problema e fai un nuovo push.
 
 Da terminale: `npx wrangler rollback`. Elenco delle versioni: `npx wrangler deployments list`.
+
+### Versione e novità
+
+La versione mostrata nell'app (**Profilo → Versione e novità**) viene dal campo `version` di `package.json`. Le novità stanno in `src/client/changelog.ts`.
+
+Per una nuova versione:
+
+1. alza `version`, per esempio da `0.2.0` a `0.3.0`;
+2. aggiungi in cima a `CHANGELOG` le novità, in italiano.
+
+Sulle build di Cloudflare l'app mostra anche il commit da cui è stata costruita.
 
 ### 5. Il lavoro di tutti i giorni
 

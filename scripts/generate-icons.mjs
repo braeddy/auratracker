@@ -39,5 +39,9 @@ for (const [name, svg, size] of jobs) {
   await sharp(Buffer.from(svg)).resize(size, size).flatten({ background: "#0b0712" }).png().toFile(path.join(out, name));
   console.log("✓", name);
 }
+// Badge monocromatico per la barra di stato di Android (solo forma, colore applicato dal sistema).
+const badge = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 96"><circle cx="48" cy="48" r="30" fill="none" stroke="#fff" stroke-width="10"/><circle cx="48" cy="48" r="12" fill="#fff"/></svg>`;
+await sharp(Buffer.from(badge)).resize(96, 96).png().toFile(path.join(out, "badge-96.png"));
+console.log("✓ badge-96.png");
 await writeFile(path.join(out, "icon.svg"), logo(true));
 console.log("✓ icon.svg");

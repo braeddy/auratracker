@@ -1,3 +1,8 @@
 # Copia questo file in .dev.vars (ignorato da git) per i segreti locali.
-# Al momento AuraTracker non richiede segreti: autenticazione e sessioni usano solo D1.
-# In produzione i segreti si impostano con: npx wrangler secret put NOME
+#
+# VAPID_PRIVATE_KEY: chiave per le notifiche push (JSON in formato JWK, curva P-256).
+# Si genera con:  npx @pushforge/builder vapid   (usa la riga "Private key (JWK)")
+# Senza questa chiave l'app funziona lo stesso, solo senza notifiche push.
+# In produzione NON va qui ma nei segreti del Worker:
+#   npx wrangler secret put VAPID_PRIVATE_KEY
+VAPID_PRIVATE_KEY=

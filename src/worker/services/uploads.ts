@@ -2,6 +2,8 @@
 import { ApiError } from "../lib/errors";
 
 export const MAX_UPLOAD_BYTES = 5 * 1024 * 1024;
+/** Video: caricati così come sono (niente ricompressione nel browser), quindi limite più alto. */
+export const MAX_VIDEO_BYTES = 50 * 1024 * 1024;
 /** Caricamenti non usati da più di così vengono eliminati dal cron. */
 export const ORPHAN_TTL_MS = 24 * 60 * 60 * 1000;
 
@@ -17,7 +19,75 @@ const TYPES = [
 ] as const;
 
 /** Chiavi ammesse: avatars/<userId>/<uuid>.<ext> oppure posts/<groupId>/<uuid>.<ext> */
-export const KEY_RE = /^(avatars|posts)\/([0-9a-f-]{36})\/[0-9a-f-]{36}\.(jpg|png|gif|webp)$/;
+export const KEY_RE = /^(avatars|posts)\/([0-9a-f-]{36})\/[0-9a-f-]{36}\.(jpg|png|gif|webp|mp4|mov|webm)$/;
+
+const VIDEO_EXT = new Set(["mp4", "mov", "webm"]);
+export function mediaTypeOfKey(key: string | null): "image" | "video" | null {
+  if (!key) return null;
+  return VIDEO_EXT.has(key.slice(key.lastIndexOf(".") + 1)) ? "video" : "image";
+}
+
+const ascii = (b: Uint8Array, from: number, to: number) => String.fromCharCode(...b.slice(from, to));
+
+/** Riconosce il formato video dai primi byte: MP4/MOV ("ftyp" al byte 4) o WebM (EBML). */
+function detectVideo(head: Uint8Array): { mime: string; ext: string } | null {
+  if (head.length >= 12 && ascii(head, 4, 8) === "ftyp") {
+    return ascii(head, 8, 12) === "qt  " ? { mime: "video/quicktime", ext: "mov" } : { mime: "video/mp4", ext: "mp4" };
+  }
+  if (head[0] === 0x1a && head[1] === 0x45 && head[2] === 0xdf && head[3] === 0xa3) return { mime: "video/webm", ext: "webm" };
+  return null;
+}
+
+/**
+ * Carica su R2 un video inviato come corpo grezzo della richiesta, in streaming:
+ * il Worker non lo tiene mai tutto in memoria. Il formato si verifica sui primi byte.
+ */
+export async function putVideoStream(bucket: R2Bucket, req: Request, keyFor: (ext: string) => string, userId: string) {
+  const len = Number(req.headers.get("content-length") ?? 0);
+  if (!len || !req.body) throw new ApiError("VALIDATION", "Nessun video ricevuto.");
+  if (len > MAX_VIDEO_BYTES) throw new ApiError("VALIDATION", "Video troppo grande (massimo 50 MB). Prova con una clip più corta.");
+
+  const reader = req.body.getReader();
+  const first: Uint8Array[] = [];
+  let have = 0;
+  while (have < 12) {
+    const { value, done } = await reader.read();
+    if (done) break;
+    first.push(value);
+    have += value.byteLength;
+  }
+  const head = new Uint8Array(have);
+  let off = 0;
+  for (const c of first) {
+    head.set(c, off);
+    off += c.byteLength;
+  }
+  const type = detectVideo(head);
+  if (!type) {
+    await reader.cancel();
+    throw new ApiError("VALIDATION", "Formato video non supportato: usa MP4, MOV o WebM.");
+  }
+
+  const key = keyFor(type.ext);
+  const { readable, writable } = new FixedLengthStream(len);
+  const writer = writable.getWriter();
+  const pump = (async () => {
+    for (const c of first) await writer.write(c);
+    for (;;) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      await writer.write(value);
+    }
+    await writer.close();
+  })();
+  try {
+    await Promise.all([bucket.put(key, readable, { httpMetadata: { contentType: type.mime }, customMetadata: { uploader: userId } }), pump]);
+  } catch {
+    await writer.abort().catch(() => {});
+    throw new ApiError("VALIDATION", "Caricamento del video interrotto o incompleto. Riprova.");
+  }
+  return key;
+}
 
 /** Legge il campo "file" da un multipart e ne verifica dimensione e formato (dai byte, non dal nome). */
 export async function readImage(req: Request): Promise<{ bytes: ArrayBuffer; mime: string; ext: string }> {
