@@ -1,0 +1,318 @@
+# AuraTracker ✨
+
+Il gioco dell'aura tra amici. Nel gruppo qualcuno racconta cosa ha fatto un membro e propone quanta **aura** gli spetta (positiva o negativa, fino a ±1.000 miliardi). Gli altri votano in segreto. Quando la votazione si chiude, il membro riceve la **media dei voti** e la classifica si aggiorna.
+
+È un'app web installabile (PWA), pensata per il telefono e tutta in italiano. Gira interamente su Cloudflare:
+
+| Parte | Tecnologia |
+|---|---|
+| Frontend | React + TypeScript + Vite, Tailwind, TanStack Query, React Router |
+| Backend | un unico Cloudflare Worker con [Hono](https://hono.dev) su `/api/*` (stesso Worker che serve il frontend) |
+| Database | Cloudflare D1 (SQLite) con migrazioni versionate in `migrations/` |
+| Foto e avatar | Cloudflare R2 |
+| Chiusura votazioni | Cron Trigger ogni 5 minuti, più chiusura "pigra" quando qualcuno apre il feed |
+| Validazione | Zod, con gli stessi schemi sul client e sul server (`src/shared/`) |
+
+---
+
+## Regole del gioco
+
+- **Post.** Un membro sceglie chi riguarda il post (anche sé stesso), scrive cosa è successo e propone un voto. Se il post riguarda un altro membro, la proposta conta come il **voto dell'autore**. Se riguarda l'autore stesso, lui non vota.
+- **Chi vota.** Votano i membri che erano già nel gruppo quando il post è stato pubblicato, tranne il membro interessato. Servono almeno 2 votanti possibili.
+- **Segretezza.** Finché la votazione è aperta il server non invia a nessuno né i voti altrui né la media. Si vedono solo quanti hanno votato e il proprio voto, che si può modificare.
+- **Chiusura.** La votazione si chiude dopo 24 ore oppure appena hanno votato tutti. Con meno di 2 voti è **non valida** e non assegna aura.
+- **Calcolo.** Si usa la media aritmetica con interi esatti (BigInt: nessuna perdita di precisione oltre 2⁵³). Si arrotonda all'intero più vicino e i casi a metà vanno lontano da zero (2,5 → 3; −2,5 → −3).
+- **Inserimento del voto.** Si possono usare scorciatoie: `5k`, `2,5M`, `3mld`, `1.500.000`. L'app mostra sempre l'anteprima del numero per esteso.
+
+---
+
+## Prerequisiti
+
+- **Node.js 22.12 o superiore** (`node -v`) e npm
+- Un account **Cloudflare** (il piano gratuito basta). Per le foto serve R2, che va attivato dalla dashboard: vedi sotto.
+- **Git**, e l'accesso al repository GitHub `braeddy/auratracker`
+
+```bash
+git clone https://github.com/braeddy/auratracker.git
+cd auratracker
+npm ci
+```
+
+## Accesso a Cloudflare con Wrangler
+
+[Wrangler](https://developers.cloudflare.com/workers/wrangler/) è la riga di comando di Cloudflare ed è già tra le dipendenze del progetto: si usa con `npx`.
+
+```bash
+npx wrangler login    # apre il browser per autorizzare l'accesso
+npx wrangler whoami   # mostra l'account collegato e il suo Account ID
+npx wrangler logout   # scollega questo computer
+```
+
+> In `wrangler.jsonc` il campo `account_id` fissa l'account su cui si lavora, così non si rischia di creare risorse o pubblicare sull'account sbagliato. Se usi un altro account, sostituiscilo con l'Account ID che mostra `npx wrangler whoami`.
+
+## Database D1
+
+### Creazione (una sola volta)
+
+```bash
+npx wrangler d1 create auratracker-db
+```
+
+Il comando stampa un `database_id`. Copialo in `wrangler.jsonc`, dentro `d1_databases`:
+
+```jsonc
+"d1_databases": [
+  {
+    "binding": "DB",
+    "database_name": "auratracker-db",
+    "database_id": "<incolla-qui-l'id>",
+    "migrations_dir": "migrations"
+  }
+]
+```
+
+> Per questo progetto il database esiste già: l'ID è già in `wrangler.jsonc`.
+
+### Migrazioni
+
+Le migrazioni sono file SQL numerati in `migrations/`. Wrangler tiene traccia di quelle già applicate e applica solo le nuove. Regola del progetto: **le migrazioni sono solo additive e retrocompatibili**. Si aggiungono tabelle, colonne e indici, ma non si usano mai `DROP` né rinomine. Così una versione vecchia del Worker funziona ancora con lo schema nuovo, e un rollback non rompe nulla.
+
+```bash
+# Database locale (file SQLite in .wrangler/, usato da npm run dev)
+npm run db:migrate:local     # = npx wrangler d1 migrations apply auratracker-db --local
+
+# Database in produzione su Cloudflare
+npm run db:migrate:remote    # = npx wrangler d1 migrations apply auratracker-db --remote
+
+# Elenco delle migrazioni e del loro stato
+npx wrangler d1 migrations list auratracker-db --remote
+```
+
+Per crearne una nuova: `npx wrangler d1 migrations create auratracker-db descrizione_breve`.
+
+## Foto e avatar: bucket R2
+
+1. **Attiva R2** sull'account. Nella [dashboard Cloudflare](https://dash.cloudflare.com) apri **Storage & databases → R2 Object Storage** e segui la procedura di attivazione. Cloudflare può chiedere un metodo di pagamento anche per il piano gratuito, che comprende 10 GB.
+2. **Crea il bucket**, una volta sola:
+   ```bash
+   npx wrangler r2 bucket create auratracker-media
+   ```
+
+Il nome è già impostato in `wrangler.jsonc` (`r2_buckets`, binding `BUCKET`). In locale R2 viene simulato e non serve nulla.
+
+Come vengono gestite le foto:
+
+- **Sul telefono, prima dell'invio.** Il browser ridimensiona la foto (massimo 1600 px; gli avatar 512 px, ritagliati quadrati) e la ricomprime in JPEG. In questo passaggio spariscono anche i metadati EXIF, compresa la posizione GPS.
+- **Sul server.** Il formato si riconosce dai byte del file, non dal nome. Sono ammessi JPG, PNG, WebP e GIF, fino a 5 MB; gli SVG sono esclusi.
+- **Chi le vede.** Le foto dei post le vedono solo i membri del gruppo. Gli avatar li vede solo chi ha fatto l'accesso.
+- **Pulizia.** Le foto caricate ma mai pubblicate vengono eliminate dal cron dopo 24 ore.
+
+## Segreti
+
+L'app **non usa segreti**: non ci sono chiavi API, e le sessioni sono token casuali salvati come hash nel database. Nel repository non c'è e non deve esserci alcun segreto.
+
+Se in futuro ne servisse uno:
+
+```bash
+# In produzione: segreto del Worker, cifrato su Cloudflare
+npx wrangler secret put NOME_SEGRETO
+
+# In locale: file .dev.vars (escluso da git), partendo dall'esempio
+cp .dev.vars.example .dev.vars
+```
+
+## Sviluppo in locale
+
+```bash
+npm ci
+npm run db:migrate:local
+npm run dev
+```
+
+Apri <http://localhost:5173>. Il server di Vite esegue **anche il Worker vero**, dentro il runtime `workerd` di Cloudflare, con D1 e R2 simulati in locale. Frontend e API rispondono sulla stessa porta.
+
+Per provare l'app dal telefono sulla stessa rete Wi-Fi: `npm run dev -- --host`, poi apri l'indirizzo `Network` che compare nel terminale. Il service worker è attivo solo nella build di produzione.
+
+Per far scattare a mano il cron (chiusura delle votazioni scadute) mentre `npm run dev` è attivo:
+
+```bash
+curl -X POST "http://localhost:5173/cdn-cgi/local/explorer/api/local/scheduled?worker=auratracker" \
+  -H "content-type: application/json" -d '{"cron":"*/5 * * * *"}'
+```
+
+### Controlli e test
+
+```bash
+npm run typecheck   # TypeScript, frontend e Worker
+npm run lint        # ESLint (vieta anche dangerouslySetInnerHTML)
+npm test            # Vitest: i test girano dentro workerd con D1 e R2 veri (simulati)
+npm run build       # tutti e tre i controlli + build: se uno fallisce, niente build
+```
+
+> I test usano `@cloudflare/vitest-plugin`, il successore del vecchio `@cloudflare/vitest-pool-workers`, ormai deprecato. La configurazione è in `vitest.config.ts`. Le migrazioni vengono applicate al database di test in `test/apply-migrations.ts`.
+
+Tra i test più importanti:
+
+- il calcolo dell'aura con numeri oltre 2⁵³;
+- l'arrotondamento a metà, che va lontano da zero;
+- la segretezza dei voti mentre la votazione è aperta;
+- la chiusura **idempotente**, cioè fatta una volta sola anche se cron, voto e feed provano a chiudere insieme;
+- gli aggiornamenti concorrenti dell'aura;
+- i controlli sul formato dei file caricati.
+
+Per una prova della versione di produzione in locale, con il service worker attivo: `npm run preview`.
+
+## Pubblicazione manuale
+
+```bash
+npm run deploy
+```
+
+Il comando esegue controlli e build, applica le migrazioni al D1 remoto e pubblica il Worker. Alla fine Wrangler stampa l'indirizzo, per esempio:
+
+```
+https://auratracker.<tuo-sottodominio>.workers.dev
+```
+
+Il sottodominio `*.workers.dev` dell'account si vede e si cambia nella dashboard: **Workers & Pages → Panoramica** (colonna a destra, "Sottodominio").
+
+### Dominio personalizzato (facoltativo)
+
+Il dominio deve essere gestito su Cloudflare, cioè avere i DNS su Cloudflare.
+
+1. Nella dashboard apri **Workers & Pages → auratracker → Impostazioni → Domini e route → Aggiungi → Dominio personalizzato**.
+2. Inserisci per esempio `aura.tuodominio.it`. Cloudflare crea da solo il record DNS e il certificato HTTPS.
+
+In alternativa, aggiungi a `wrangler.jsonc`:
+
+```jsonc
+"routes": [{ "pattern": "aura.tuodominio.it", "custom_domain": true }]
+```
+
+---
+
+## Deploy automatico (GitHub → Cloudflare Workers Builds)
+
+Con **Workers Builds** ogni `git push` su GitHub fa partire da solo build, test e pubblicazione su Cloudflare. Non serve installare nulla sul computer per pubblicare.
+
+### 1. Prima pubblicazione
+
+Il Worker deve esistere su Cloudflare prima di poter collegare GitHub. La strada più semplice è pubblicarlo una volta a mano, dopo aver creato il bucket R2:
+
+```bash
+npm run deploy
+```
+
+In alternativa, nella dashboard: **Workers & Pages → Crea → Importa un repository** e scegli `braeddy/auratracker`. Il nome del Worker deve essere `auratracker`, come in `wrangler.jsonc`.
+
+### 2. Collega il repository GitHub (da fare nella dashboard)
+
+1. Apri la [dashboard Cloudflare](https://dash.cloudflare.com) → **Workers & Pages** → Worker **auratracker**.
+2. Vai su **Impostazioni (Settings) → Build → Connetti (Connect)**.
+3. Autorizza l'app GitHub di Cloudflare. Se chiede quali repository, scegli `braeddy/auratracker`.
+4. Imposta:
+
+   | Campo | Valore |
+   |---|---|
+   | Repository | `braeddy/auratracker` |
+   | Branch di produzione | `main` |
+   | Comando di build | `npm ci && npm run build` |
+   | Comando di deploy | `npx wrangler d1 migrations apply auratracker-db --remote && npx wrangler deploy` |
+   | Directory principale | `/` (lascia vuoto) |
+   | Build per i branch diversi da main | **attivo** (crea le anteprime) |
+
+5. Salva. Da questo momento:
+   - un push su **`main`** pubblica in **produzione**;
+   - un push su **qualsiasi altro branch** crea una **versione di anteprima** con un suo URL, del tipo `https://<branch>-auratracker.<sottodominio>.workers.dev`. La produzione resta com'è. Utile per provare una modifica dal telefono prima di unirla a `main`.
+
+> Attenzione: le anteprime usano lo **stesso database D1 di produzione**. Per questo le migrazioni devono restare solo additive: una migrazione su un branch di prova non deve rompere la produzione.
+
+Il comando di build esegue `npm run build`, cioè typecheck, lint, test e build. **Se un test fallisce, non viene pubblicato nulla.**
+
+Se il passo delle migrazioni fallisce con un errore di permessi, modifica il token API usato dalla build: **Impostazioni → Build → Token API**, aggiungi il permesso **D1: Modifica** (e **R2: Modifica** se richiesto).
+
+### 3. Log delle build e stato della pubblicazione
+
+- **Workers & Pages → auratracker → Deployments (Distribuzioni)**: l'elenco delle build, ognuna con il suo stato (in corso, riuscita, fallita) e il commit che l'ha fatta partire. Cliccandone una si vede il **log completo**: installazione, test, build, migrazioni e deploy.
+- Su **GitHub** ogni commit mostra il **segno di spunta** (✓/✗) dello stato della build di Cloudflare, con il link al log.
+- Per i log dell'app in funzione: **auratracker → Osservabilità (Observability) / Log**, oppure in tempo reale da terminale con `npx wrangler tail`.
+
+### 4. Tornare indietro (rollback)
+
+Se una versione pubblicata ha un problema:
+
+1. **Workers & Pages → auratracker → Deployments**.
+2. Nella lista delle versioni precedenti, apri il menu **⋯** di quella buona → **Rollback / Esegui il rollback a questa versione**.
+
+Il rollback è immediato e riguarda **solo il codice**. Il database resta com'è: per questo le migrazioni sono sempre retrocompatibili. Poi correggi il problema e fai un nuovo push.
+
+Da terminale: `npx wrangler rollback`. Elenco delle versioni: `npx wrangler deployments list`.
+
+### 5. Il lavoro di tutti i giorni
+
+```bash
+# 1. modifica il codice e prova in locale
+npm run dev
+
+# 2. (facoltativo) controlla che sia tutto verde
+npm run build
+
+# 3. salva e invia
+git add -A
+git commit -m "Descrizione della modifica"
+git push
+```
+
+**Cloudflare fa il resto**: build, test, migrazioni e pubblicazione. In 1–2 minuti la nuova versione è online, e le app installate sui telefoni si aggiornano da sole alla riapertura successiva.
+
+Per provare una modifica senza toccare la produzione:
+
+```bash
+git switch -c prova-nuova-funzione
+# ...modifiche e commit...
+git push -u origin prova-nuova-funzione   # → URL di anteprima nei log di Cloudflare
+```
+
+---
+
+## Installare l'app sul telefono
+
+### iPhone (Safari)
+
+1. Apri l'indirizzo dell'app in **Safari**: su iOS l'installazione si fa da Safari.
+2. Tocca **Condividi** (il quadrato con la freccia in su), nella barra in basso.
+3. Scorri e tocca **«Aggiungi alla schermata Home»**, poi **Aggiungi**.
+4. Apri AuraTracker dall'icona sulla Home: si avvia a schermo intero, come un'app.
+
+L'app stessa mostra un banner con queste istruzioni la prima volta che la apri da Safari.
+
+### Android (Chrome)
+
+1. Apri l'indirizzo dell'app in **Chrome**.
+2. Tocca **Installa** nel banner dell'app, oppure apri il menu **⋮** → **Installa app** (o **Aggiungi a schermata Home**).
+3. L'icona compare tra le app e sulla Home.
+
+---
+
+## Struttura del progetto
+
+```
+migrations/          migrazioni D1 (solo additive)
+public/              favicon e icone PWA (rigenerabili con npm run icons)
+scripts/             generazione delle icone PNG da SVG
+src/shared/          codice comune a client e server: aura (BigInt), schemi Zod, tipi
+src/worker/          Worker Hono: rotte /api, servizi (voti, post, upload), cron
+src/client/          app React: pagine, componenti, hook delle API
+test/                test Vitest eseguiti in workerd
+wrangler.jsonc       configurazione del Worker: D1, R2, cron, asset
+```
+
+## Sicurezza in breve
+
+- **Password**: PBKDF2-SHA256, 100.000 iterazioni, con salt casuale.
+- **Tentativi di accesso**: massimo 5 per utente o 20 per IP ogni 15 minuti.
+- **Sessioni**: cookie `HttpOnly`, `Secure` e `SameSite=Lax`. Nel database c'è solo l'hash del token.
+- **Richieste da altri siti**: le scritture provenienti da altre origini vengono bloccate (CSRF).
+- **Header di sicurezza** su tutte le risposte. Le risposte delle API non vanno mai in cache, né nel browser né nel service worker.
+- **Contenuti degli utenti**: lunghezze massime su ogni testo, e i testi vengono mostrati sempre come testo semplice (mai HTML).
+- **Errori**: messaggi uniformi, in italiano.
