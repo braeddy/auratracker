@@ -11,16 +11,16 @@ export function PendingVoters({ post }: { post: Post }) {
     queryKey: ["post", post.id, "pending", post.votersCount],
     queryFn: ({ signal }) => get<{ users: UserPublic[] }>(`/posts/${post.id}/pending`, signal).then((r) => r.users),
   });
-  if (q.isPending) return <Spinner className="text-aura-400" />;
-  if (q.isError) return <p className="text-xs text-minus">Impossibile caricare l'elenco.</p>;
-  if (q.data.length === 0) return <p className="text-xs text-ink-400">Hanno votato tutti 🎉</p>;
+  if (q.isPending) return <Spinner className="text-brand-ink" />;
+  if (q.isError) return <p className="text-sm text-bad-ink">Non riesco a caricare l'elenco. Riprova tra poco.</p>;
+  if (q.data.length === 0) return <p className="text-sm text-muted">Hanno votato tutti 🎉</p>;
   return (
     <div>
-      <p className="mb-1.5 text-xs font-bold text-ink-400">Devono ancora votare:</p>
+      <p className="mb-2 text-sm text-muted">Devono ancora votare:</p>
       <ul className="flex flex-wrap gap-1.5">
         {q.data.map((u) => (
-          <li key={u.id} className="flex items-center gap-1.5 rounded-full bg-ink-800 py-1 pr-2.5 pl-1 text-xs font-semibold">
-            <Avatar user={u} size={20} />
+          <li key={u.id} className="flex h-9 items-center gap-2 rounded-full bg-ink/[.07] pr-3 pl-1 text-sm font-semibold">
+            <Avatar user={u} size={28} />
             {u.displayName}
           </li>
         ))}

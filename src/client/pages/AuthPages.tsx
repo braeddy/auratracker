@@ -3,6 +3,7 @@ import { Link, useSearchParams } from "react-router";
 import { loginSchema, registerSchema } from "../../shared/schemas";
 import { useLogin, useRegister } from "../api/auth";
 import { ApiError } from "../api/client";
+import { Wordmark } from "../components/Wordmark";
 import { Button, ErrorBox, Field } from "../components/ui";
 
 function fieldErrors(err: { issues: Array<{ path: PropertyKey[]; message: string }> }) {
@@ -13,15 +14,13 @@ function fieldErrors(err: { issues: Array<{ path: PropertyKey[]; message: string
 
 function AuthFrame({ title, subtitle, children }: { title: string; subtitle: string; children: React.ReactNode }) {
   return (
-    <main className="pt-safe px-safe mx-auto flex min-h-dvh max-w-sm flex-col justify-center py-10">
-      <div className="animate-rise mb-8 text-center">
-        <div className="mx-auto mb-4 grid size-20 place-items-center rounded-[28px] bg-gradient-to-br from-aura-500 to-aura-600 text-4xl shadow-2xl shadow-aura-500/40">
-          ✨
-        </div>
-        <h1 className="text-3xl font-black tracking-tight">
-          Aura<span className="text-gold-400">Tracker</span>
+    <main className="pt-safe mx-auto flex min-h-dvh w-full max-w-md flex-col justify-center px-4 py-10">
+      <div className="animate-rise-in mb-8 text-center">
+        <img src="/icons/icon-192.png" alt="" className="mx-auto mb-4 size-20 rounded-[1.4rem]" />
+        <h1>
+          <Wordmark className="text-[2.5rem]" />
         </h1>
-        <p className="mt-1 text-ink-300">{subtitle}</p>
+        <p className="mt-2 text-base text-muted">{subtitle}</p>
       </div>
       <h2 className="sr-only">{title}</h2>
       {children}
@@ -51,7 +50,7 @@ export function LoginPage() {
 
   return (
     <AuthFrame title="Accedi" subtitle="Chi ha più aura nel gruppo?">
-      <form onSubmit={onSubmit} className="space-y-4" noValidate>
+      <form onSubmit={onSubmit} className="space-y-4 rounded-2xl bg-card p-4" noValidate>
         <Field label="Username" name="username" autoComplete="username" autoCapitalize="none" autoCorrect="off" error={errors.username} />
         <Field label="Password" name="password" type="password" autoComplete="current-password" error={errors.password} />
         {login.error && <ErrorBox error={login.error} />}
@@ -59,9 +58,9 @@ export function LoginPage() {
           Accedi
         </Button>
       </form>
-      <p className="mt-6 text-center text-sm text-ink-300">
+      <p className="mt-6 text-center text-base text-muted">
         Non hai un account?{" "}
-        <Link to={`/registrati${nextQs}`} className="font-bold text-aura-400">
+        <Link to={`/registrati${nextQs}`} className="font-semibold text-brand-ink">
           Registrati
         </Link>
       </p>
@@ -86,7 +85,7 @@ export function RegisterPage() {
 
   return (
     <AuthFrame title="Registrati" subtitle="Crea il tuo account e inizia a farmare aura.">
-      <form onSubmit={onSubmit} className="space-y-4" noValidate>
+      <form onSubmit={onSubmit} className="space-y-4 rounded-2xl bg-card p-4" noValidate>
         <Field
           label="Username"
           name="username"
@@ -103,9 +102,9 @@ export function RegisterPage() {
           Crea account
         </Button>
       </form>
-      <p className="mt-6 text-center text-sm text-ink-300">
+      <p className="mt-6 text-center text-base text-muted">
         Hai già un account?{" "}
-        <Link to={`/login${nextQs}`} className="font-bold text-aura-400">
+        <Link to={`/login${nextQs}`} className="font-semibold text-brand-ink">
           Accedi
         </Link>
       </p>

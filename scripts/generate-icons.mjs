@@ -1,47 +1,48 @@
 // Genera le icone PWA (PNG) a partire da SVG. Uso: npm run icons
+// Stile Aura: quadrato scuro (colore del riquadro scuro), anello di luce nel colore brand-light,
+// e il simbolo dell'app nel colore scuro. Qui il simbolo è un anello d'aura con un nucleo.
 import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import sharp from "sharp";
 
+const HERO = "#1d1830"; // = colore del riquadro scuro (viola 18% su quasi nero)
+const LIGHT = "#b5a4ff"; // = --color-brand-light
+
 const out = path.join(import.meta.dirname, "..", "public", "icons");
 await mkdir(out, { recursive: true });
 
-// Icona "any": logo con angoli arrotondati.
-const logo = (rounded) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
-  <defs>
-    <radialGradient id="bg" cx="50%" cy="35%" r="75%">
-      <stop offset="0%" stop-color="#2a1745"/><stop offset="100%" stop-color="#0b0712"/>
-    </radialGradient>
-    <linearGradient id="ring" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0%" stop-color="#c084fc"/><stop offset="100%" stop-color="#7c3aed"/>
-    </linearGradient>
-  </defs>
-  <rect width="512" height="512" rx="${rounded ? 112 : 0}" fill="url(#bg)"/>
-  <circle cx="256" cy="256" r="150" fill="none" stroke="url(#ring)" stroke-width="44"/>
-  <circle cx="256" cy="256" r="62" fill="#facc15"/>
-  <circle cx="256" cy="256" r="100" fill="none" stroke="#facc15" stroke-opacity="0.25" stroke-width="8"/>
+// Il simbolo: disco di luce, foro scuro e nucleo di luce (l'«aura» intorno a una persona).
+const symbol = (scale = 1) => `
+  <g transform="translate(256 256) scale(${scale}) translate(-256 -256)">
+    <circle cx="256" cy="256" r="150" fill="${LIGHT}"/>
+    <circle cx="256" cy="256" r="104" fill="${HERO}"/>
+    <circle cx="256" cy="256" r="58" fill="${LIGHT}"/>
+  </g>`;
+
+const icon = ({ rounded, scale }) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <rect width="512" height="512" rx="${rounded ? 116 : 0}" fill="${HERO}"/>
+  ${symbol(scale)}
 </svg>`;
 
-// Maskable: sfondo pieno e logo nella "safe zone" (80% centrale).
-// (sfondo a tutta pagina, solo il simbolo rimpicciolito)
-const maskable = logo(false).replace(
-  /(<circle[\s\S]*)<\/svg>$/,
-  '<g transform="translate(256 256) scale(0.72) translate(-256 -256)">$1</g></svg>',
-);
-
 const jobs = [
-  ["icon-192.png", logo(true), 192],
-  ["icon-512.png", logo(true), 512],
-  ["maskable-512.png", maskable, 512],
-  ["apple-touch-icon-180.png", logo(false), 180], // iOS arrotonda da solo e non vuole trasparenza
+  ["icon-192.png", icon({ rounded: true, scale: 1 }), 192],
+  ["icon-512.png", icon({ rounded: true, scale: 1 }), 512],
+  // maskable: senza angoli e con il simbolo nella zona sicura (80%)
+  ["maskable-512.png", icon({ rounded: false, scale: 0.78 }), 512],
+  // iOS arrotonda da solo e non vuole trasparenza
+  ["apple-touch-icon-180.png", icon({ rounded: false, scale: 1 }), 180],
 ];
 for (const [name, svg, size] of jobs) {
-  await sharp(Buffer.from(svg)).resize(size, size).flatten({ background: "#0b0712" }).png().toFile(path.join(out, name));
+  await sharp(Buffer.from(svg)).resize(size, size).flatten({ background: HERO }).png().toFile(path.join(out, name));
   console.log("✓", name);
 }
+
 // Badge monocromatico per la barra di stato di Android (solo forma, colore applicato dal sistema).
-const badge = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 96"><circle cx="48" cy="48" r="30" fill="none" stroke="#fff" stroke-width="10"/><circle cx="48" cy="48" r="12" fill="#fff"/></svg>`;
+const badge = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 96"><circle cx="48" cy="48" r="30" fill="none" stroke="#fff" stroke-width="10"/><circle cx="48" cy="48" r="11" fill="#fff"/></svg>`;
 await sharp(Buffer.from(badge)).resize(96, 96).png().toFile(path.join(out, "badge-96.png"));
 console.log("✓ badge-96.png");
-await writeFile(path.join(out, "icon.svg"), logo(true));
-console.log("✓ icon.svg");
+
+const svgIcon = icon({ rounded: true, scale: 1 });
+await writeFile(path.join(out, "icon.svg"), svgIcon);
+await writeFile(path.join(import.meta.dirname, "..", "public", "favicon.svg"), svgIcon);
+console.log("✓ icon.svg, favicon.svg");

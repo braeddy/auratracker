@@ -1,6 +1,19 @@
 /** Novità dell'app, dalla più recente. Aggiornare insieme alla "version" in package.json. */
 export const CHANGELOG: Array<{ version: string; date: string; items: string[] }> = [
   {
+    version: "0.3.0",
+    date: "2026-12-02",
+    items: [
+      "🪟 Nuovo aspetto in stile iOS 26: vetro sulle barre e sui pulsanti, riquadri chiari e calmi, una sola cosa importante per pagina.",
+      "🌗 Tema chiaro, scuro o automatico (segue il telefono).",
+      "🔠 Grandezza del testo regolabile e «Effetto vetro» che si può spegnere (su Android parte spento).",
+      "🔵🟠 Aura guadagnata in azzurro e aura persa in arancione, sempre con il segno: si distinguono anche con il daltonismo.",
+      "➕ Il pulsante + in basso apre subito un nuovo post.",
+      "↩️ Eliminando un commento compare «Annulla» invece della conferma.",
+      "✨ Nuova icona dell'app.",
+    ],
+  },
+  {
     version: "0.2.0",
     date: "2026-12-02",
     items: [

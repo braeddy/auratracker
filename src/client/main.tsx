@@ -7,6 +7,8 @@ import { meKey } from "./api/auth";
 import { registerServiceWorker } from "./pwa";
 import { router } from "./router";
 import "./styles/index.css";
+// tema, vetro e grandezza del testo: applicati prima del primo disegno
+import "./lib/prefs";
 
 const queryClient = new QueryClient({
   defaultOptions: {

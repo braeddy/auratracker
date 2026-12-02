@@ -43,16 +43,21 @@ export function InstallBanner() {
   };
 
   return (
-    <div className="animate-rise fixed inset-x-0 bottom-[calc(4.75rem+env(safe-area-inset-bottom))] z-40 mx-auto max-w-lg px-3" role="dialog" aria-label="Installa l'app">
-      <div className="relative flex items-start gap-3 rounded-3xl bg-ink-800/95 p-4 shadow-2xl ring-1 ring-aura-500/40 backdrop-blur">
-        <img src="/icons/icon-192.png" alt="" className="size-12 shrink-0 rounded-2xl" />
-        <div className="min-w-0 flex-1 pr-6 text-sm">
-          <p className="font-black">Aggiungi AuraTracker alla Home</p>
+    <div
+      className="fixed inset-x-3 bottom-[calc(64px+var(--tabbar-bottom)+.75rem)] z-30 mx-auto max-w-md animate-pop-in lg:right-6 lg:bottom-6 lg:left-auto lg:w-96"
+      role="dialog"
+      aria-label="Installa l'app"
+    >
+      <div className="glass-strong relative flex items-start gap-3 rounded-3xl p-4 pr-12">
+        <img src="/icons/icon-192.png" alt="" className="size-12 shrink-0 rounded-[0.75rem]" />
+        <div className="min-w-0 flex-1">
+          <p className="font-bold">Aggiungi AuraTracker alla Home</p>
           {prompt ? (
             <>
-              <p className="mt-0.5 text-ink-300">Aprila come un'app vera, a schermo intero.</p>
+              <p className="mt-0.5 text-muted">Si apre a schermo intero, come un'app.</p>
               <Button
-                className="mt-3 min-h-10 px-4 text-sm"
+                size="sm"
+                className="mt-3"
                 onClick={async () => {
                   await prompt.prompt();
                   await prompt.userChoice;
@@ -64,14 +69,14 @@ export function InstallBanner() {
               </Button>
             </>
           ) : (
-            <p className="mt-0.5 leading-relaxed text-ink-300">
-              In Safari tocca <ShareIcon className="inline size-4 -translate-y-0.5 text-aura-300" /> <b>Condividi</b>, poi{" "}
-              <b>«Aggiungi alla schermata Home»</b>.
+            <p className="mt-0.5 leading-snug text-muted">
+              In Safari tocca <ShareIcon className="inline size-[1.1em] -translate-y-0.5 text-brand-ink" /> <b className="text-ink">Condividi</b>, poi{" "}
+              <b className="text-ink">«Aggiungi alla schermata Home»</b>.
             </p>
           )}
         </div>
-        <button onClick={dismiss} aria-label="Chiudi" className="absolute top-2 right-2 p-2 text-ink-400 hover:text-ink-100">
-          <CloseIcon className="size-4" />
+        <button onClick={dismiss} aria-label="Chiudi" className="absolute top-2 right-2 grid size-11 place-items-center rounded-full text-muted active:bg-ink/[.07]">
+          <CloseIcon className="size-5" />
         </button>
       </div>
     </div>

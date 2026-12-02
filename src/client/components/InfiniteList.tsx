@@ -16,7 +16,7 @@ export function LoadMore({ hasMore, loading, onLoad }: { hasMore: boolean; loadi
   }, [hasMore]);
   if (!hasMore) return null;
   return (
-    <div ref={ref} className="grid place-items-center py-6 text-aura-400">
+    <div ref={ref} className="grid place-items-center py-6 text-brand-ink">
       {loading && <Spinner />}
     </div>
   );

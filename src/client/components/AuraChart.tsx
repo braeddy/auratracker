@@ -12,7 +12,7 @@ export function AuraChart({ points }: { points: AuraPoint[] }) {
   const H = 140;
   const PAD = 8;
   if (points.length < 2) {
-    return <p className="py-8 text-center text-sm text-ink-400">Ancora nessuna variazione d'aura da mostrare.</p>;
+    return <p className="py-8 text-center text-base text-muted">Ancora nessuna variazione d'aura.</p>;
   }
   const values = points.map((p) => Number(p.total));
   const t0 = points[0]!.t;
@@ -43,16 +43,16 @@ export function AuraChart({ points }: { points: AuraPoint[] }) {
       <svg viewBox={`0 0 ${W} ${H}`} className="h-36 w-full" role="img" aria-label="Andamento dell'aura nel tempo">
         <defs>
           <linearGradient id="aura-fill" x1="0" x2="0" y1="0" y2="1">
-            <stop offset="0%" stopColor={up ? "#a855f7" : "#f87171"} stopOpacity="0.45" />
-            <stop offset="100%" stopColor={up ? "#a855f7" : "#f87171"} stopOpacity="0" />
+            <stop offset="0%" stopColor={up ? "var(--color-up)" : "var(--color-down)"} stopOpacity="0.3" />
+            <stop offset="100%" stopColor={up ? "var(--color-up)" : "var(--color-down)"} stopOpacity="0" />
           </linearGradient>
         </defs>
-        <line x1={PAD} x2={W - PAD} y1={y(0)} y2={y(0)} stroke="#3d2f55" strokeDasharray="4 4" />
+        <line x1={PAD} x2={W - PAD} y1={y(0)} y2={y(0)} stroke="var(--color-fill-strong)" strokeDasharray="4 4" />
         <path d={area} fill="url(#aura-fill)" />
-        <path d={d} fill="none" stroke={up ? "#c084fc" : "#f87171"} strokeWidth="2.5" strokeLinejoin="round" />
-        <circle cx={x(t1)} cy={y(last)} r="4" fill="#facc15" />
+        <path d={d} fill="none" stroke={up ? "var(--color-up)" : "var(--color-down)"} strokeWidth="2.5" strokeLinejoin="round" />
+        <circle cx={x(t1)} cy={y(last)} r="4.5" fill={up ? "var(--color-up)" : "var(--color-down)"} stroke="var(--color-card)" strokeWidth="2" />
       </svg>
-      <figcaption className="mt-1 flex justify-between text-[11px] text-ink-400">
+      <figcaption className="mt-1 flex justify-between text-sm text-muted tabular-nums">
         <span>min {formatCompact(minBig, true)}</span>
         <span>max {formatCompact(maxBig, true)}</span>
       </figcaption>

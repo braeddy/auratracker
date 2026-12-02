@@ -6,11 +6,11 @@ import { cx } from "./ui";
 
 export function ReactionBar({ post }: { post: Post }) {
   const toggle = useToggleReaction(post);
-  const [popping, setPopping] = useState<Reaction | null>(null);
+  const [bumping, setBumping] = useState<Reaction | null>(null);
   const counts = new Map(post.reactions.map((r) => [r.emoji, r]));
 
   return (
-    <div className="flex flex-wrap gap-1" role="group" aria-label="Reazioni">
+    <div className="no-scrollbar -my-1 -ml-1 flex min-w-0 gap-0.5 overflow-x-auto py-1 pl-1" role="group" aria-label="Reazioni">
       {REACTIONS.map((emoji) => {
         const r = counts.get(emoji);
         return (
@@ -20,17 +20,17 @@ export function ReactionBar({ post }: { post: Post }) {
             aria-pressed={!!r?.mine}
             aria-label={`Reazione ${emoji}${r ? `, ${r.count}` : ""}`}
             onClick={() => {
-              setPopping(emoji);
+              setBumping(emoji);
               toggle.mutate(emoji);
             }}
-            onAnimationEnd={() => setPopping(null)}
+            onAnimationEnd={() => setBumping(null)}
             className={cx(
-              "flex h-8 items-center gap-1 rounded-full px-2 text-sm transition active:scale-90",
-              r?.mine ? "bg-aura-500/20 ring-1 ring-aura-400/60" : r ? "bg-ink-800" : "opacity-60 grayscale-[40%] hover:opacity-100",
+              "inline-flex h-11 min-w-11 shrink-0 items-center justify-center gap-1 rounded-full px-2 text-[1.125rem] transition active:scale-90",
+              r?.mine ? "bg-brand-soft ring-2 ring-brand" : r ? "bg-ink/[.07]" : "hover:bg-ink/[.05]",
             )}
           >
-            <span className={cx("inline-block", popping === emoji && "animate-pop")}>{emoji}</span>
-            {r && <span className="text-xs font-bold tabular-nums">{r.count}</span>}
+            <span className={cx("inline-block", bumping === emoji && "animate-bump")}>{emoji}</span>
+            {r && <span className={cx("text-sm font-semibold tabular-nums", r.mine && "text-brand-ink")}>{r.count}</span>}
           </button>
         );
       })}

@@ -3,7 +3,7 @@ import type { AppNotification } from "../../shared/types";
 import { useMarkRead, useNotifications } from "../api/notifications";
 import { Avatar } from "../components/Avatar";
 import { LoadMore } from "../components/InfiniteList";
-import { EmptyState, ErrorBox, Spinner, TopBar, cx } from "../components/ui";
+import { EmptyState, ErrorBox, Notice, Page, Spinner, TopBar, cx } from "../components/ui";
 import { timeAgo, useNow } from "../lib/time";
 import { usePushState } from "../lib/usePushState";
 
@@ -11,9 +11,9 @@ function describe(n: AppNotification) {
   const who = n.actor?.displayName ?? "Qualcuno";
   switch (n.type) {
     case "post_about_you":
-      return { icon: "👀", text: <><b>{who}</b> ha pubblicato un post su di te. Scopri quanta aura rischi!</> };
+      return { icon: "👀", text: <><b className="font-semibold">{who}</b> ha pubblicato un post su di te. Scopri quanta aura rischi!</> };
     case "vote_needed":
-      return { icon: "🗳️", text: <><b>{who}</b> ha aperto una votazione: manca il tuo voto.</> };
+      return { icon: "🗳️", text: <><b className="font-semibold">{who}</b> ha aperto una votazione: manca il tuo voto.</> };
     case "vote_closed":
       return { icon: "🏁", text: <>Votazione chiusa: guarda il risultato.</> };
   }
@@ -31,74 +31,89 @@ export function NotificationsPage() {
   return (
     <>
       <TopBar
+        large
         title="Notifiche"
         right={
           hasUnread && (
-            <button onClick={() => mark.mutate(undefined)} className="rounded-xl px-3 py-1.5 text-sm font-bold text-aura-400 hover:bg-ink-800">
-              Segna tutte lette
+            <button onClick={() => mark.mutate(undefined)} className="glass min-h-11 rounded-full px-4 text-[0.9375rem] font-semibold text-brand-ink transition-transform duration-300 ease-spring active:scale-95">
+              Segna lette
             </button>
           )
         }
       />
-      <main className="px-safe py-3">
+      <Page className="pt-0">
         {(push.state === "off" || push.state === "needs-install") && (
-          <div className="mb-3 flex items-center gap-3 rounded-2xl bg-aura-500/15 p-3 ring-1 ring-aura-500/30">
-            <span className="text-xl">🔔</span>
-            <p className="min-w-0 flex-1 text-sm">Vuoi saperlo anche ad app chiusa?</p>
-            {push.state === "off" ? (
-              <button onClick={() => void push.enable()} disabled={push.busy} className="shrink-0 rounded-xl bg-aura-500 px-3 py-2 text-sm font-bold text-white disabled:opacity-60">
-                {push.busy ? "…" : "Attiva"}
-              </button>
-            ) : (
-              <Link to="/impostazioni?tab=notifiche" className="shrink-0 rounded-xl bg-aura-500 px-3 py-2 text-sm font-bold text-white">
-                Come fare
-              </Link>
-            )}
+          <div className="mb-6">
+            <Notice icon={<span className="text-[1.25rem] leading-none">🔔</span>}>
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                <span className="min-w-0 flex-1">Vuoi saperlo anche ad app chiusa?</span>
+                {push.state === "off" ? (
+                  <button onClick={() => void push.enable()} disabled={push.busy} className="min-h-11 shrink-0 font-semibold text-brand-ink disabled:opacity-60">
+                    {push.busy ? "Attivazione…" : "Attiva le notifiche"}
+                  </button>
+                ) : (
+                  <Link to="/impostazioni?tab=notifiche" className="flex min-h-11 shrink-0 items-center font-semibold text-brand-ink">
+                    Come fare
+                  </Link>
+                )}
+              </div>
+            </Notice>
           </div>
         )}
-        {push.error && push.state !== "denied" && <p className="mb-3 text-sm text-minus">{push.error}</p>}
+        {push.error && push.state !== "denied" && (
+          <div className="mb-6">
+            <ErrorBox error={new Error(push.error)} />
+          </div>
+        )}
         {list.isPending && (
-          <div className="grid place-items-center py-10 text-aura-400">
+          <div className="grid place-items-center py-10 text-brand-ink">
             <Spinner />
           </div>
         )}
         {list.isError && <ErrorBox error={list.error} onRetry={() => void list.refetch()} />}
-        {list.isSuccess && items.length === 0 && <EmptyState emoji="🔔" title="Nessuna notifica">Qui vedrai i post che ti riguardano e le votazioni da fare.</EmptyState>}
-        <ul className="space-y-2">
-          {items.map((n) => {
-            const d = describe(n);
-            return (
-              <li key={n.id}>
-                <button
-                  className={cx(
-                    "flex w-full items-start gap-3 rounded-2xl p-3 text-left transition active:scale-[0.98]",
-                    n.read ? "bg-transparent" : "bg-ink-900 ring-1 ring-aura-500/30",
-                  )}
-                  onClick={() => {
-                    if (!n.read) mark.mutate([n.id]);
-                    if (n.group && n.postId) navigate(`/g/${n.group.id}/p/${n.postId}`);
-                    else if (n.group) navigate(`/g/${n.group.id}`);
-                  }}
-                >
-                  <span className="relative shrink-0">
-                    {n.actor ? <Avatar user={n.actor} size={40} /> : <span className="grid size-10 place-items-center rounded-full bg-ink-800 text-xl">{n.group?.emoji ?? "✨"}</span>}
-                    <span className="absolute -right-1 -bottom-1 text-base">{d.icon}</span>
-                  </span>
-                  <span className="min-w-0 flex-1">
-                    <span className="block text-sm leading-snug">{d.text}</span>
-                    <span className="mt-0.5 block text-xs text-ink-400">
-                      {n.group && `${n.group.emoji} ${n.group.name} · `}
-                      {timeAgo(n.createdAt, now)}
+        {list.isSuccess && items.length === 0 && (
+          <EmptyState emoji="🔔" title="Nessuna notifica">
+            Qui vedrai i post che ti riguardano e le votazioni da fare.
+          </EmptyState>
+        )}
+        {items.length > 0 && (
+          <ul className="divide-y divide-line overflow-hidden rounded-2xl bg-card">
+            {items.map((n) => {
+              const d = describe(n);
+              return (
+                <li key={n.id}>
+                  <button
+                    className="flex min-h-16 w-full items-start gap-3 px-4 py-3 text-left hover:bg-fill/60 active:bg-fill"
+                    onClick={() => {
+                      if (!n.read) mark.mutate([n.id]);
+                      if (n.group && n.postId) navigate(`/g/${n.group.id}/p/${n.postId}`);
+                      else if (n.group) navigate(`/g/${n.group.id}`);
+                    }}
+                  >
+                    <span className="relative shrink-0">
+                      {n.actor ? <Avatar user={n.actor} size={44} /> : <span className="grid size-11 place-items-center rounded-full bg-fill text-[1.375rem]">{n.group?.emoji ?? "✨"}</span>}
+                      <span className="absolute -right-1.5 -bottom-1 text-[1rem]">{d.icon}</span>
                     </span>
-                  </span>
-                  {!n.read && <span className="mt-1.5 size-2.5 shrink-0 rounded-full bg-aura-400" aria-label="Non letta" />}
-                </button>
-              </li>
-            );
-          })}
-        </ul>
+                    <span className="min-w-0 flex-1">
+                      <span className={cx("block text-base leading-snug", !n.read && "font-semibold")}>{d.text}</span>
+                      <span className="mt-0.5 block text-sm text-muted">
+                        {n.group && `${n.group.emoji} ${n.group.name} · `}
+                        {timeAgo(n.createdAt, now)}
+                      </span>
+                    </span>
+                    {!n.read && (
+                      <span className="mt-2 flex shrink-0 items-center" aria-label="Non letta">
+                        <span className="size-2.5 rounded-full bg-brand" />
+                      </span>
+                    )}
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        )}
         <LoadMore hasMore={!!list.hasNextPage} loading={list.isFetchingNextPage} onLoad={() => void list.fetchNextPage()} />
-      </main>
+      </Page>
     </>
   );
 }

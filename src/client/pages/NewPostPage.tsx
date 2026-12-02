@@ -6,7 +6,7 @@ import { useCreatePost } from "../api/posts";
 import { MAX_VIDEO_MB, useUploadPostMedia, type UploadedMedia } from "../api/uploads";
 import { Avatar } from "../components/Avatar";
 import { CameraIcon, CloseIcon } from "../components/icons";
-import { Button, ErrorBox, Spinner, TextArea, TopBar, cx } from "../components/ui";
+import { ErrorBox, Page, Section, Spinner, TopBar, chipClass, cx, inputClass } from "../components/ui";
 import { VoteInput, type VoteParse } from "../components/VoteInput";
 import { useCurrentUser } from "../lib/currentUser";
 import { useGroupContext } from "./GroupLayout";
@@ -35,10 +35,25 @@ export function NewPostPage() {
 
   return (
     <>
-      <TopBar title="Nuovo post" subtitle={`${group.emoji} ${group.name}`} back={`/g/${group.id}`} />
-      <main className="px-safe py-4">
+      <TopBar
+        title="Nuovo post"
+        subtitle={`${group.emoji} ${group.name}`}
+        back={`/g/${group.id}`}
+        right={
+          <button
+            type="submit"
+            form="new-post"
+            disabled={create.isPending || upload.isPending}
+            className="glass-tint inline-flex min-h-11 items-center gap-2 rounded-full px-5 text-base font-semibold transition-transform duration-300 ease-spring active:scale-95 disabled:opacity-50"
+          >
+            {create.isPending && <Spinner className="size-5" />}
+            Pubblica
+          </button>
+        }
+      />
+      <Page>
         <form
-          className="space-y-6"
+          id="new-post"
           noValidate
           onSubmit={(e) => {
             e.preventDefault();
@@ -50,50 +65,49 @@ export function NewPostPage() {
             );
           }}
         >
-          <section>
-            <h2 className="mb-2 text-sm font-semibold text-ink-300">Chi riguarda?</h2>
+          <Section title="Chi riguarda?">
             {members.isPending ? (
-              <Spinner className="text-aura-400" />
+              <Spinner className="text-brand-ink" />
             ) : members.isError ? (
               <ErrorBox error={members.error} />
             ) : (
-              <div className="-mx-1 flex snap-x gap-2 overflow-x-auto px-1 py-1">
+              <div className="no-scrollbar -mx-4 flex gap-1.5 overflow-x-auto px-4 py-0.5" role="radiogroup" aria-label="Membro interessato">
                 {members.data.map((m) => (
                   <button
                     key={m.user.id}
                     type="button"
+                    role="radio"
+                    aria-checked={target === m.user.id}
                     onClick={() => setTarget(m.user.id)}
-                    aria-pressed={target === m.user.id}
-                    className={cx(
-                      "flex w-20 shrink-0 snap-start flex-col items-center gap-1 rounded-2xl p-2 transition active:scale-95",
-                      target === m.user.id ? "bg-aura-500/20 ring-2 ring-aura-400" : "bg-ink-850 ring-1 ring-ink-700",
-                    )}
+                    className={cx(chipClass(target === m.user.id), "pl-1.5")}
                   >
-                    <Avatar user={m.user} size={44} />
-                    <span className="w-full truncate text-center text-xs font-bold">{m.user.id === me.id ? "Io" : m.user.displayName.split(" ")[0]}</span>
+                    <Avatar user={m.user} size={32} />
+                    {m.user.id === me.id ? "Io" : m.user.displayName.split(" ")[0]}
                   </button>
                 ))}
               </div>
             )}
-            {touched && errors.target && <p className="mt-1 text-sm text-minus">{errors.target}</p>}
-            {target === me.id && <p className="mt-1 text-xs text-ink-400">Post su te stesso: non puoi votarlo, decideranno gli altri.</p>}
-          </section>
+            {touched && errors.target && <p className="mt-2 px-1 text-sm font-semibold text-bad-ink">{errors.target}</p>}
+            {target === me.id && <p className="mt-2 px-1 text-sm text-muted">È su di te: non puoi votarlo, decideranno gli altri.</p>}
+          </Section>
 
-          <TextArea
-            label="Cosa è successo?"
-            value={body}
-            onChange={(e) => setBody(e.target.value)}
-            maxLength={LIMITS.postBodyMax}
-            counter={`${body.length}/${LIMITS.postBodyMax}`}
-            placeholder="Es. Ha offerto da bere a tutto il locale 🍻"
-            error={touched ? errors.body : undefined}
-            rows={4}
-          />
+          <Section title="Cosa è successo?" action={<span className="text-sm text-muted tabular-nums">{body.length}/{LIMITS.postBodyMax}</span>}>
+            <textarea
+              aria-label="Cosa è successo?"
+              value={body}
+              onChange={(e) => setBody(e.target.value)}
+              maxLength={LIMITS.postBodyMax}
+              placeholder="Es. Ha offerto da bere a tutto il locale 🍻"
+              rows={4}
+              aria-invalid={touched && !!errors.body}
+              className={cx(inputClass, "block h-auto min-h-32 resize-none rounded-2xl border-transparent bg-card py-3 leading-relaxed", touched && errors.body && "border-bad")}
+            />
+            {touched && errors.body && <p className="mt-2 px-1 text-sm font-semibold text-bad-ink">{errors.body}</p>}
+          </Section>
 
-          <section>
-            <h2 className="mb-2 text-sm font-semibold text-ink-300">Foto o video (facoltativo)</h2>
+          <Section title="Foto o video">
             {photo ? (
-              <div className="relative overflow-hidden rounded-2xl bg-ink-850">
+              <div className="relative overflow-hidden rounded-2xl bg-card">
                 {photo.type === "video" ? (
                   <video src={`${photo.url}#t=0.1`} controls playsInline preload="metadata" className="max-h-72 w-full bg-black" />
                 ) : (
@@ -103,23 +117,21 @@ export function NewPostPage() {
                   type="button"
                   onClick={() => setPhoto(null)}
                   aria-label={photo.type === "video" ? "Rimuovi il video" : "Rimuovi la foto"}
-                  className="absolute top-2 right-2 grid size-9 place-items-center rounded-full bg-ink-950/80 text-white backdrop-blur"
+                  className="glass absolute top-2 right-2 grid size-11 place-items-center rounded-full text-ink transition-transform duration-300 ease-spring active:scale-90"
                 >
-                  <CloseIcon className="size-4" />
+                  <CloseIcon className="size-5" />
                 </button>
               </div>
             ) : (
               <label
                 className={cx(
-                  "relative flex min-h-14 cursor-pointer items-center justify-center gap-2 overflow-hidden rounded-2xl border border-dashed border-ink-600 text-sm font-bold text-ink-300 transition active:scale-[0.98]",
-                  upload.isPending && "pointer-events-none opacity-60",
+                  "relative flex min-h-16 cursor-pointer items-center justify-center gap-2 overflow-hidden rounded-2xl bg-card px-4 text-base font-semibold text-brand-ink transition active:scale-[.98]",
+                  upload.isPending && "pointer-events-none",
                 )}
               >
-                {upload.isPending ? <Spinner className="text-aura-400" /> : <CameraIcon className="size-5 text-aura-400" />}
+                {upload.isPending ? <Spinner className="size-5" /> : <CameraIcon className="size-5" />}
                 {upload.isPending ? `Caricamento… ${Math.round(progress * 100)}%` : "Aggiungi una foto o un video"}
-                {upload.isPending && (
-                  <span className="absolute inset-x-0 bottom-0 h-1 bg-aura-500 transition-all" style={{ width: `${Math.round(progress * 100)}%` }} />
-                )}
+                {upload.isPending && <span className="absolute inset-x-0 bottom-0 h-1 bg-brand transition-all" style={{ width: `${Math.round(progress * 100)}%` }} />}
                 <input
                   type="file"
                   accept="image/*,video/mp4,video/quicktime,video/webm"
@@ -137,22 +149,20 @@ export function NewPostPage() {
                 <ErrorBox error={upload.error} />
               </div>
             )}
-            {!photo && !upload.isPending && <p className="mt-1 text-xs text-ink-400">Video fino a {MAX_VIDEO_MB} MB (circa un minuto girato col telefono).</p>}
-          </section>
+            {!photo && !upload.isPending && <p className="mt-2 px-1 text-sm text-muted">Facoltativa. Video fino a {MAX_VIDEO_MB} MB (circa un minuto).</p>}
+          </Section>
 
-          <section>
-            <h2 className="mb-2 text-sm font-semibold text-ink-300">{target === me.id ? "Quanta aura proponi?" : "Il tuo voto (quanta aura?)"}</h2>
-            <VoteInput onChange={setVote} />
-            {touched && !vote.ok && !vote.error && <p className="text-sm text-minus">{errors.vote}</p>}
-          </section>
+          <Section title={target === me.id ? "Quanta aura proponi?" : "Il tuo voto"}>
+            <div className="rounded-2xl bg-card p-4">
+              <VoteInput onChange={setVote} />
+            </div>
+            {touched && !vote.ok && !vote.error && <p className="mt-2 px-1 text-sm font-semibold text-bad-ink">{errors.vote}</p>}
+            <p className="mt-2 px-1 text-sm text-muted">La votazione resta aperta 24 ore o finché non votano tutti.</p>
+          </Section>
 
           {create.error && <ErrorBox error={create.error} />}
-          <Button type="submit" className="w-full" loading={create.isPending} disabled={upload.isPending}>
-            Pubblica e apri la votazione
-          </Button>
-          <p className="text-center text-xs text-ink-400">La votazione resta aperta 24 ore o finché non votano tutti.</p>
         </form>
-      </main>
+      </Page>
     </>
   );
 }

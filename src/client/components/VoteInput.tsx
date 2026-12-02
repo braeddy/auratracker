@@ -1,7 +1,7 @@
 import { useId, useState } from "react";
 import { formatFull, parseShorthand, VOTE_LIMIT } from "../../shared/aura";
 import { MinusIcon, PlusIcon } from "./icons";
-import { cx } from "./ui";
+import { chipClass, cx } from "./ui";
 
 const QUICK: Array<[string, string]> = [
   ["100", "100"],
@@ -83,24 +83,24 @@ export function VoteInput({
   return (
     <div className="space-y-3">
       <div className="flex items-stretch gap-2">
-        <div className="flex shrink-0 overflow-hidden rounded-2xl ring-1 ring-ink-700" role="group" aria-label="Segno del voto">
+        <div className="flex shrink-0 rounded-full bg-ink/[.07] p-1" role="group" aria-label="Segno del voto">
           <button
             type="button"
-            aria-label="Aura positiva"
+            aria-label="Aura guadagnata (positiva)"
             aria-pressed={positive}
             onClick={() => update({ sign: 1 })}
-            className={cx("grid w-12 place-items-center transition", positive ? "bg-plus text-ink-950" : "bg-ink-850 text-ink-400")}
+            className={cx("grid w-12 place-items-center rounded-full transition-colors duration-300", positive ? "bg-up text-white" : "text-muted")}
           >
-            <PlusIcon className="size-5" strokeWidth={3} />
+            <PlusIcon className="size-6" strokeWidth={2.6} />
           </button>
           <button
             type="button"
-            aria-label="Aura negativa"
+            aria-label="Aura persa (negativa)"
             aria-pressed={!positive}
             onClick={() => update({ sign: -1 })}
-            className={cx("grid w-12 place-items-center transition", !positive ? "bg-minus text-ink-950" : "bg-ink-850 text-ink-400")}
+            className={cx("grid w-12 place-items-center rounded-full transition-colors duration-300", !positive ? "bg-down text-white" : "text-muted")}
           >
-            <MinusIcon className="size-5" strokeWidth={3} />
+            <MinusIcon className="size-6" strokeWidth={2.6} />
           </button>
         </div>
         <label htmlFor={id} className="sr-only">
@@ -110,7 +110,7 @@ export function VoteInput({
           id={id}
           value={text}
           onChange={(e) => update({ text: e.target.value })}
-          placeholder="es. 1500 o 2,5 + Mln"
+          placeholder="0"
           inputMode="decimal"
           enterKeyHint="done"
           autoComplete="off"
@@ -120,53 +120,36 @@ export function VoteInput({
           autoFocus={autoFocus}
           aria-invalid={!!(!parsed.ok && parsed.error)}
           aria-describedby={`${id}-preview`}
-          className={cx(
-            "min-h-12 w-full min-w-0 rounded-2xl bg-ink-850 px-4 text-lg font-black tabular-nums ring-1 ring-ink-700 outline-none focus:ring-2",
-            positive ? "focus:ring-plus" : "focus:ring-minus",
-          )}
+          className="h-16 w-full min-w-0 rounded-2xl border border-line bg-field px-4 text-center text-[2rem] font-extrabold tracking-[-0.025em] tabular-nums outline-none placeholder:text-muted/50 focus:border-brand focus:ring-2 focus:ring-brand/30"
         />
       </div>
 
-      <div className="flex gap-1.5" role="group" aria-label="Unità">
+      <div className="grid grid-cols-3 gap-2" role="group" aria-label="Unità">
         {UNITS.map(([label, suffix]) => (
-          <button
-            key={label}
-            type="button"
-            aria-pressed={activeUnit === suffix.toLowerCase()}
-            onClick={() => setUnit(suffix)}
-            className={cx(
-              "min-h-10 flex-1 rounded-xl text-sm font-black ring-1 transition active:scale-95",
-              activeUnit === suffix.toLowerCase() ? "bg-aura-500 text-white ring-aura-400" : "bg-ink-850 text-ink-300 ring-ink-700",
-            )}
-          >
+          <button key={label} type="button" aria-pressed={activeUnit === suffix.toLowerCase()} onClick={() => setUnit(suffix)} className={cx(chipClass(activeUnit === suffix.toLowerCase()), "justify-center font-semibold")}>
             × {label}
           </button>
         ))}
       </div>
 
-      <div className="-mx-1 flex flex-wrap gap-1.5">
+      <div className="no-scrollbar -mx-4 flex gap-1.5 overflow-x-auto px-4" role="group" aria-label="Valori rapidi">
         {QUICK.map(([label, value]) => (
-          <button
-            key={label}
-            type="button"
-            onClick={() => update({ text: value })}
-            className="rounded-xl bg-ink-800 px-2.5 py-1.5 text-xs font-bold text-ink-300 ring-1 ring-ink-700 transition active:scale-95 active:bg-ink-700"
-          >
+          <button key={label} type="button" onClick={() => update({ text: value })} className={chipClass(false)}>
             {positive ? "+" : "−"}
             {label}
           </button>
         ))}
       </div>
 
-      <p id={`${id}-preview`} aria-live="polite" className="min-h-6 text-sm [overflow-wrap:anywhere]">
+      <p id={`${id}-preview`} aria-live="polite" className="min-h-6 text-base [overflow-wrap:anywhere]">
         {parsed.ok ? (
-          <span className={cx("font-black tabular-nums", BigInt(parsed.value) > 0n ? "text-plus" : BigInt(parsed.value) < 0n ? "text-minus" : "text-ink-300")}>
+          <span className={cx("font-bold tabular-nums", BigInt(parsed.value) > 0n ? "text-up-ink" : BigInt(parsed.value) < 0n ? "text-down-ink" : "text-muted")}>
             {formatFull(parsed.value, true)} aura
           </span>
         ) : parsed.error ? (
-          <span className="text-minus">{parsed.error}</span>
+          <span className="font-semibold text-bad-ink">{parsed.error}</span>
         ) : (
-          <span className="text-ink-400">Scegli il segno e scrivi quanta aura.</span>
+          <span className="text-muted">Scegli + o − e scrivi quanta aura. Per i numeri grandi usa × mila, × Mln o × Mld.</span>
         )}
       </p>
     </div>

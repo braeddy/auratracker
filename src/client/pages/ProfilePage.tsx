@@ -2,18 +2,18 @@ import { useState, type FormEvent } from "react";
 import { displayNameSchema } from "../../shared/schemas";
 import { useLogout, useUpdateMe } from "../api/auth";
 import { useRemoveAvatar, useUploadAvatar } from "../api/uploads";
-import { useCurrentUser } from "../lib/currentUser";
 import { Avatar } from "../components/Avatar";
-import { Link } from "react-router";
-import { CameraIcon, SettingsIcon } from "../components/icons";
-import { Button, Card, ErrorBox, Field, Spinner, TopBar } from "../components/ui";
+import { CameraIcon } from "../components/icons";
+import { Button, ErrorBox, Field, Page, RowButton, RowLink, RowList, Section, Spinner, TopBar } from "../components/ui";
+import { useCurrentUser } from "../lib/currentUser";
+import { useToast } from "../lib/toast";
 
 export function ProfilePage() {
   const me = useCurrentUser();
   const update = useUpdateMe();
   const logout = useLogout();
+  const toast = useToast();
   const [error, setError] = useState<string>();
-  const [saved, setSaved] = useState(false);
   const uploadAvatar = useUploadAvatar();
   const removeAvatar = useRemoveAvatar();
 
@@ -22,24 +22,18 @@ export function ProfilePage() {
     const parsed = displayNameSchema.safeParse(new FormData(e.currentTarget).get("displayName"));
     if (!parsed.success) return setError(parsed.error.issues[0]?.message);
     setError(undefined);
-    update.mutate(parsed.data, { onSuccess: () => setSaved(true) });
+    update.mutate(parsed.data, { onSuccess: () => toast({ message: "Nome salvato" }) });
   }
 
   return (
     <>
-      <TopBar
-        title="Profilo"
-        right={
-          <Link to="/impostazioni" aria-label="Impostazioni" className="grid size-10 place-items-center rounded-full text-ink-300 hover:bg-ink-800">
-            <SettingsIcon className="size-5" />
-          </Link>
-        }
-      />
-      <main className="px-safe space-y-4 py-4">
-        <Card className="flex flex-col items-center p-6 text-center">
-          <label className="relative cursor-pointer rounded-full transition active:scale-95" aria-label="Cambia foto profilo">
-            <Avatar user={me} size={88} />
-            <span className="absolute -right-1 -bottom-1 grid size-8 place-items-center rounded-full bg-aura-500 text-white ring-4 ring-ink-900">
+      <TopBar large title="Profilo" />
+      <Page className="pt-0">
+        {/* La tua scheda */}
+        <section className="mb-6 flex items-center gap-4 rounded-2xl bg-card p-4">
+          <label className="relative shrink-0 cursor-pointer rounded-full transition-transform duration-300 ease-spring active:scale-95" aria-label="Cambia foto profilo">
+            <Avatar user={me} size={72} />
+            <span className="glass-tint absolute -right-1 -bottom-1 grid size-8 place-items-center rounded-full">
               {uploadAvatar.isPending ? <Spinner className="size-4" /> : <CameraIcon className="size-4" />}
             </span>
             <input
@@ -54,48 +48,46 @@ export function ProfilePage() {
               }}
             />
           </label>
-          <h2 className="mt-3 text-xl font-black">{me.displayName}</h2>
-          <p className="text-sm text-ink-400">@{me.username}</p>
-          {me.avatarUrl && (
-            <button className="mt-2 text-xs font-bold text-ink-400 hover:text-minus" disabled={removeAvatar.isPending} onClick={() => removeAvatar.mutate()}>
-              Rimuovi foto
-            </button>
-          )}
-          {(uploadAvatar.error || removeAvatar.error) && (
-            <div className="mt-3 w-full">
-              <ErrorBox error={uploadAvatar.error ?? removeAvatar.error} />
-            </div>
-          )}
-        </Card>
+          <div className="min-w-0 flex-1">
+            <p className="text-[1.25rem] leading-tight font-bold break-words">{me.displayName}</p>
+            <p className="text-base text-muted">@{me.username}</p>
+            {me.avatarUrl && (
+              <button className="mt-1 min-h-11 text-[0.9375rem] font-semibold text-brand-ink disabled:opacity-50" disabled={removeAvatar.isPending} onClick={() => removeAvatar.mutate()}>
+                Rimuovi foto
+              </button>
+            )}
+          </div>
+        </section>
+        {(uploadAvatar.error || removeAvatar.error) && (
+          <div className="-mt-3 mb-6">
+            <ErrorBox error={uploadAvatar.error ?? removeAvatar.error} />
+          </div>
+        )}
 
-        <Card className="p-5">
-          <form onSubmit={onSubmit} className="space-y-3" noValidate>
-            <Field label="Nome visualizzato" name="displayName" defaultValue={me.displayName} error={error} onChange={() => setSaved(false)} />
+        <Section title="Il tuo nome">
+          <form onSubmit={onSubmit} className="space-y-4 rounded-2xl bg-card p-4" noValidate>
+            <Field label="Nome visualizzato" name="displayName" defaultValue={me.displayName} hint="È il nome che vedono gli amici." error={error} />
             {update.error && <ErrorBox error={update.error} />}
             <Button type="submit" variant="secondary" className="w-full" loading={update.isPending}>
-              {saved ? "Salvato ✓" : "Salva"}
+              Salva
             </Button>
           </form>
-        </Card>
+        </Section>
 
-        <Card className="divide-y divide-white/5">
-          {[
-            { to: "/impostazioni?tab=generali", icon: "⚙️", label: "Impostazioni generali" },
-            { to: "/impostazioni?tab=notifiche", icon: "🔔", label: "Notifiche push" },
-            { to: "/impostazioni?tab=info", icon: "ℹ️", label: `Versione e novità · ${__APP_VERSION__}` },
-          ].map((r) => (
-            <Link key={r.to} to={r.to} className="flex items-center gap-3 px-4 py-3.5 font-semibold active:bg-ink-800">
-              <span className="text-lg">{r.icon}</span>
-              <span className="flex-1">{r.label}</span>
-              <span className="text-ink-400">›</span>
-            </Link>
-          ))}
-        </Card>
+        <Section title="App">
+          <RowList>
+            <RowLink to="/impostazioni?tab=generali" icon="🎨" title="Aspetto e preferenze" detail="Tema, grandezza del testo, effetto vetro" />
+            <RowLink to="/impostazioni?tab=notifiche" icon="🔔" title="Notifiche" />
+            <RowLink to="/impostazioni?tab=info" icon="ℹ️" title="Versione e novità" value={__APP_VERSION__} />
+          </RowList>
+        </Section>
 
-        <Button variant="danger" className="w-full" loading={logout.isPending} onClick={() => logout.mutate()}>
-          Esci
-        </Button>
-      </main>
+        <Section title="Account">
+          <RowList>
+            <RowButton onClick={() => logout.mutate()} disabled={logout.isPending} danger icon="🚪" title={logout.isPending ? "Uscita…" : "Esci"} />
+          </RowList>
+        </Section>
+      </Page>
     </>
   );
 }

@@ -1,67 +1,76 @@
 import { Link } from "react-router";
 import { useGroups } from "../api/groups";
 import { AuraNumber } from "../components/AuraNumber";
-import { PlusIcon } from "../components/icons";
-import { Card, EmptyState, ErrorBox, Spinner, TopBar } from "../components/ui";
+import { Hero, HeroLabel, HeroShortcuts, heroNumberClass } from "../components/Hero";
+import { ChevronRightIcon, LinkIcon, PlusIcon } from "../components/icons";
+import { EmptyState, ErrorBox, Page, Section, Spinner, TopBar } from "../components/ui";
 import { useCurrentUser } from "../lib/currentUser";
 
 export function HomePage() {
   const me = useCurrentUser();
   const groups = useGroups();
+  const pending = groups.data?.reduce((n, g) => n + g.pendingVotes, 0) ?? 0;
+  const groupsWithPending = groups.data?.filter((g) => g.pendingVotes > 0).length ?? 0;
 
   return (
     <>
-      <TopBar title={`Ciao, ${me.displayName.split(" ")[0]} 👋`} subtitle="I tuoi gruppi" />
-      <main className="px-safe space-y-3 py-4">
-        <div className="grid grid-cols-2 gap-3">
-          <Link to="/gruppi/nuovo" className="flex min-h-12 items-center justify-center gap-2 rounded-2xl bg-aura-500 font-bold text-white shadow-lg shadow-aura-500/25 active:scale-[0.97]">
-            <PlusIcon className="size-5" /> Crea gruppo
-          </Link>
-          <Link to="/unisciti" className="flex min-h-12 items-center justify-center rounded-2xl bg-ink-800 font-bold ring-1 ring-ink-700 active:scale-[0.97]">
-            Unisciti
-          </Link>
-        </div>
+      <TopBar large title={`Ciao, ${me.displayName.split(" ")[0]}`} />
+      <Page className="pt-0">
+        <Hero>
+          <HeroLabel>Votazioni che ti aspettano</HeroLabel>
+          <p className={`${heroNumberClass} mt-1`}>{groups.isPending ? "…" : pending}</p>
+          <p className="mt-3 text-white/75">
+            {pending === 0 ? (
+              "Sei in pari: nessun voto da dare."
+            ) : (
+              <>
+                in <span className="font-semibold text-white">{groupsWithPending}</span> {groupsWithPending === 1 ? "gruppo" : "gruppi"}
+              </>
+            )}
+          </p>
+          <HeroShortcuts
+            items={[
+              { to: "/gruppi/nuovo", icon: <PlusIcon className="size-6" strokeWidth={2.6} />, label: "Crea gruppo" },
+              { to: "/unisciti", icon: <LinkIcon className="size-6" />, label: "Unisciti con un codice" },
+            ]}
+          />
+        </Hero>
 
-        {groups.isPending && (
-          <div className="grid place-items-center py-10 text-aura-400">
-            <Spinner />
-          </div>
-        )}
-        {groups.isError && <ErrorBox error={groups.error} onRetry={() => void groups.refetch()} />}
-        {groups.data?.length === 0 && (
-          <EmptyState emoji="🫥" title="Ancora nessun gruppo">
-            Crea un gruppo e invita i tuoi amici con il codice, oppure unisciti con il codice che ti hanno mandato.
-          </EmptyState>
-        )}
-
-        <ul className="space-y-3">
-          {groups.data?.map((g, i) => (
-            <li key={g.id} className="animate-rise" style={{ animationDelay: `${i * 40}ms`, animationFillMode: "backwards" }}>
-              <Link to={`/g/${g.id}`} className="block active:scale-[0.98] transition">
-                <Card className="flex items-center gap-3 p-4">
-                  <span className="grid size-14 shrink-0 place-items-center rounded-2xl bg-ink-800 text-3xl">{g.emoji}</span>
-                  <div className="min-w-0 flex-1">
-                    <h2 className="truncate font-black">{g.name}</h2>
-                    <p className="text-xs text-ink-400">
+        <Section title="I tuoi gruppi">
+          {groups.isPending && (
+            <div className="grid place-items-center py-10 text-brand-ink">
+              <Spinner />
+            </div>
+          )}
+          {groups.isError && <ErrorBox error={groups.error} onRetry={() => void groups.refetch()} />}
+          {groups.data?.length === 0 && (
+            <EmptyState emoji="🫥" title="Ancora nessun gruppo">
+              Crea un gruppo e manda il codice ai tuoi amici, oppure unisciti con il codice che ti hanno mandato.
+            </EmptyState>
+          )}
+          {groups.data && groups.data.length > 0 && (
+            <div className="divide-y divide-line overflow-hidden rounded-2xl bg-card">
+              {groups.data.map((g) => (
+                <Link key={g.id} to={`/g/${g.id}`} className="flex min-h-16 items-center gap-3 px-4 py-3 hover:bg-fill/60 active:bg-fill">
+                  <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-fill text-[1.5rem]">{g.emoji}</span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block font-semibold break-words">{g.name}</span>
+                    <span className="block text-sm text-muted">
                       {g.memberCount} {g.memberCount === 1 ? "membro" : "membri"}
-                      {g.role === "admin" && " · admin"}
-                    </p>
-                    {g.pendingVotes > 0 && (
-                      <span className="mt-1.5 inline-block rounded-full bg-gold-400/15 px-2 py-0.5 text-xs font-bold text-gold-400 ring-1 ring-gold-400/30">
-                        {g.pendingVotes === 1 ? "1 votazione ti aspetta" : `${g.pendingVotes} votazioni ti aspettano`}
-                      </span>
-                    )}
-                  </div>
-                  <div className="max-w-[40%] text-right">
-                    <AuraNumber value={g.myAura} colored className="text-xl" />
-                    <p className="text-[10px] font-bold tracking-wider text-ink-400 uppercase">la tua aura</p>
-                  </div>
-                </Card>
-              </Link>
-            </li>
-          ))}
-        </ul>
-      </main>
+                      {g.pendingVotes > 0 && <span className="font-semibold text-warn-ink"> · {g.pendingVotes} da votare</span>}
+                    </span>
+                  </span>
+                  <span className="max-w-[40%] text-right">
+                    <AuraNumber value={g.myAura} colored className="text-lg" />
+                    <span className="block text-sm text-muted">la tua aura</span>
+                  </span>
+                  <ChevronRightIcon className="size-5 shrink-0 text-muted" />
+                </Link>
+              ))}
+            </div>
+          )}
+        </Section>
+      </Page>
     </>
   );
 }

@@ -1,5 +1,6 @@
 import { createBrowserRouter } from "react-router";
 import { AppShell, GuestOnly, RequireAuth } from "./components/Layout";
+import { ChooseGroupPage } from "./pages/ChooseGroupPage";
 import { LoginPage, RegisterPage } from "./pages/AuthPages";
 import { ErrorPage } from "./pages/ErrorPage";
 import { FeedPage } from "./pages/FeedPage";
@@ -31,6 +32,7 @@ export const router = createBrowserRouter([
           { path: "notifiche", element: <NotificationsPage /> },
           { path: "profilo", element: <ProfilePage /> },
           { path: "impostazioni", element: <SettingsPage /> },
+          { path: "nuovo", element: <ChooseGroupPage /> },
           { path: "gruppi/nuovo", element: <CreateGroupPage /> },
           { path: "unisciti", element: <JoinWithCodePage /> },
           { path: "join/:code", element: <InvitePage /> },

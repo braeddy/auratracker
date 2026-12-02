@@ -3,8 +3,13 @@ import { usePost, useVotes } from "../api/posts";
 import { AuraNumber } from "../components/AuraNumber";
 import { Avatar } from "../components/Avatar";
 import { Comments } from "../components/Comments";
-import { PostCard } from "../components/PostCard";
-import { Card, ErrorBox, FullScreenSpinner, Spinner, TopBar } from "../components/ui";
+import { Hero, HeroBar, HeroLabel, heroNumberClass } from "../components/Hero";
+import { PendingVoters } from "../components/PendingVoters";
+import { ClosedSummary, PostHeader, VoteArea } from "../components/PostCard";
+import { PostMedia } from "../components/PostMedia";
+import { ReactionBar } from "../components/ReactionBar";
+import { ErrorBox, FullScreenSpinner, Page, Section, Spinner, TopBar, cx } from "../components/ui";
+import { countdown, useNow } from "../lib/time";
 import { useGroupContext } from "./GroupLayout";
 
 export function PostPage() {
@@ -13,40 +18,103 @@ export function PostPage() {
   const post = usePost(postId);
   const closed = post.data ? post.data.status !== "open" : false;
   const votes = useVotes(postId, closed);
+  const now = useNow();
 
   if (post.isPending) return <FullScreenSpinner />;
+  if (post.isError)
+    return (
+      <>
+        <TopBar title="Post" back={`/g/${group.id}`} />
+        <Page>
+          <ErrorBox error={post.error} />
+        </Page>
+      </>
+    );
+
+  const p = post.data;
+  const pct = p.eligibleCount ? (p.votersCount / p.eligibleCount) * 100 : 0;
+  const result = p.status === "closed" && p.result ? BigInt(p.result.avg) : null;
+
   return (
     <>
       <TopBar title="Post" subtitle={`${group.emoji} ${group.name}`} back={`/g/${group.id}`} />
-      <main className="px-safe space-y-4 py-4">
-        {post.isError ? (
-          <ErrorBox error={post.error} />
-        ) : (
-          <>
-            <PostCard post={post.data} detail />
-            {closed && (
-              <Card className="p-4">
-                <h2 className="mb-2 text-sm font-bold text-ink-300">Chi ha votato cosa</h2>
-                {votes.isPending && <Spinner className="text-aura-400" />}
-                {votes.isError && <ErrorBox error={votes.error} />}
-                {votes.data?.length === 0 && <p className="text-sm text-ink-400">Nessun voto.</p>}
-                <ul className="divide-y divide-white/5">
-                  {votes.data?.map((v) => (
-                    <li key={v.user.id} className="flex items-center gap-3 py-2.5">
-                      <Link to={`/g/${group.id}/m/${v.user.id}`} className="flex min-w-0 flex-1 items-center gap-3">
-                        <Avatar user={v.user} size={32} />
-                        <span className="truncate font-semibold">{v.user.displayName}</span>
-                      </Link>
-                      <AuraNumber value={v.value} signed colored className="max-w-[55%] text-right" />
-                    </li>
-                  ))}
-                </ul>
-              </Card>
+      <Page>
+        <Hero>
+          <PostHeader post={p} onDark />
+          <div className="mt-5">
+            {p.status === "open" ? (
+              <>
+                <HeroLabel>Si chiude tra</HeroLabel>
+                <p className={cx(heroNumberClass, "mt-1")}>{countdown(p.closesAt - now)}</p>
+                <p className="mt-3 text-white/75">
+                  <span className="font-semibold text-white tabular-nums">
+                    {p.votersCount} su {p.eligibleCount}
+                  </span>{" "}
+                  hanno votato · i voti restano segreti fino alla fine
+                </p>
+                <HeroBar pct={pct} label="Voti raccolti" />
+              </>
+            ) : result !== null ? (
+              <>
+                <HeroLabel>{result >= 0n ? "Aura guadagnata" : "Aura persa"}</HeroLabel>
+                <AuraNumber value={p.result!.avg} signed colored className={cx(heroNumberClass, "mt-1")} />
+                <p className="mt-3 text-white/75">
+                  media di <span className="font-semibold text-white">{p.result!.voters} voti</span> · da{" "}
+                  <AuraNumber value={p.result!.min} signed className="text-base font-semibold text-white" /> a{" "}
+                  <AuraNumber value={p.result!.max} signed className="text-base font-semibold text-white" />
+                </p>
+              </>
+            ) : (
+              <>
+                <HeroLabel>Votazione non valida</HeroLabel>
+                <p className={cx(heroNumberClass, "mt-1")}>🫠</p>
+                <p className="mt-3 text-white/75">Nessuna aura assegnata.</p>
+              </>
             )}
-            <Comments post={post.data} isAdmin={group.role === "admin"} />
-          </>
+          </div>
+        </Hero>
+
+        <Section>
+          <div className="space-y-4 rounded-2xl bg-card p-4">
+            <p className="text-base leading-relaxed whitespace-pre-wrap [overflow-wrap:anywhere]">{p.body}</p>
+            <PostMedia post={p} />
+            {p.status === "open" ? (
+              <>
+                <VoteArea post={p} primary />
+                <div className="border-t border-line pt-4">
+                  <PendingVoters post={p} />
+                </div>
+              </>
+            ) : (
+              p.status === "invalid" && <ClosedSummary post={p} />
+            )}
+            <div className="border-t border-line pt-3">
+              <ReactionBar post={p} />
+            </div>
+          </div>
+        </Section>
+
+        {closed && (
+          <Section title="Chi ha votato cosa">
+            {votes.isPending && <Spinner className="text-brand-ink" />}
+            {votes.isError && <ErrorBox error={votes.error} />}
+            {votes.data?.length === 0 && <p className="px-1 text-base text-muted">Nessun voto.</p>}
+            {votes.data && votes.data.length > 0 && (
+              <div className="divide-y divide-line overflow-hidden rounded-2xl bg-card">
+                {votes.data.map((v) => (
+                  <Link key={v.user.id} to={`/g/${group.id}/m/${v.user.id}`} className="flex min-h-14 items-center gap-3 px-4 py-3 hover:bg-fill/60 active:bg-fill">
+                    <Avatar user={v.user} size={36} />
+                    <span className="min-w-0 flex-1 font-semibold break-words">{v.user.displayName}</span>
+                    <AuraNumber value={v.value} signed colored className="max-w-[55%] text-right text-lg" />
+                  </Link>
+                ))}
+              </div>
+            )}
+          </Section>
         )}
-      </main>
+
+        <Comments post={p} isAdmin={group.role === "admin"} />
+      </Page>
     </>
   );
 }

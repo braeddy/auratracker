@@ -2,7 +2,7 @@ import { useState, type FormEvent } from "react";
 import { useNavigate, useParams } from "react-router";
 import { groupSchema, inviteCodeSchema, LIMITS } from "../../shared/schemas";
 import { useCreateGroup, useInvitePreview, useJoinGroup } from "../api/groups";
-import { Button, Card, ErrorBox, Field, FullScreenSpinner, TextArea, TopBar, cx } from "../components/ui";
+import { Button, ErrorBox, Field, FullScreenSpinner, Page, TextArea, TopBar, cx } from "../components/ui";
 
 const EMOJIS = ["✨", "🔥", "👑", "💀", "😂", "🤡", "🍕", "🍻", "⚽", "🎮", "🎉", "🏖️", "🎓", "💼", "🏠", "🚀", "🦄", "🐐"];
 
@@ -29,11 +29,12 @@ export function CreateGroupPage() {
   return (
     <>
       <TopBar title="Nuovo gruppo" back="/" />
-      <main className="px-safe py-4">
-        <form onSubmit={onSubmit} className="space-y-5" noValidate>
+      <Page>
+        <form onSubmit={onSubmit} className="space-y-4" noValidate>
+          <div className="space-y-4 rounded-2xl bg-card p-4">
           <div>
-            <span className="mb-2 block text-sm font-semibold text-ink-300">Emoji del gruppo</span>
-            <div className="grid grid-cols-6 gap-2">
+            <span className="mb-1.5 block text-base font-semibold">Emoji del gruppo</span>
+            <div className="flex flex-wrap gap-1.5">
               {EMOJIS.map((em) => (
                 <button
                   key={em}
@@ -42,8 +43,8 @@ export function CreateGroupPage() {
                   aria-pressed={emoji === em}
                   aria-label={`Emoji ${em}`}
                   className={cx(
-                    "grid aspect-square place-items-center rounded-2xl text-2xl transition active:scale-90",
-                    emoji === em ? "bg-aura-500/25 ring-2 ring-aura-400" : "bg-ink-850 ring-1 ring-ink-700",
+                    "grid size-11 place-items-center rounded-full text-[1.375rem] transition active:scale-90",
+                    emoji === em ? "bg-brand-soft ring-2 ring-brand" : "bg-ink/[.07]",
                   )}
                 >
                   {em}
@@ -60,12 +61,13 @@ export function CreateGroupPage() {
             counter={`${desc.length}/${LIMITS.groupDescriptionMax}`}
             error={errors.description}
           />
+          </div>
           {create.error && <ErrorBox error={create.error} />}
           <Button type="submit" className="w-full" loading={create.isPending}>
             Crea gruppo
           </Button>
         </form>
-      </main>
+      </Page>
     </>
   );
 }
@@ -84,8 +86,9 @@ export function JoinWithCodePage() {
   return (
     <>
       <TopBar title="Unisciti a un gruppo" back="/" />
-      <main className="px-safe py-6">
+      <Page>
         <form onSubmit={onSubmit} className="space-y-4" noValidate>
+          <div className="rounded-2xl bg-card p-4">
           <Field
             label="Codice invito"
             name="code"
@@ -94,14 +97,16 @@ export function JoinWithCodePage() {
             autoCapitalize="characters"
             autoComplete="off"
             autoCorrect="off"
-            className="[&_input]:text-center [&_input]:font-mono [&_input]:text-2xl [&_input]:tracking-[0.3em] [&_input]:uppercase"
+            hint="Te l'ha mandato chi ti ha invitato: 8 lettere e numeri."
+            className="[&_input]:h-16 [&_input]:text-center [&_input]:text-[1.75rem] [&_input]:font-extrabold [&_input]:tracking-[0.2em] [&_input]:uppercase"
             error={error}
           />
+          </div>
           <Button type="submit" className="w-full">
             Continua
           </Button>
         </form>
-      </main>
+      </Page>
     </>
   );
 }
@@ -117,16 +122,16 @@ export function InvitePage() {
   return (
     <>
       <TopBar title="Invito" back="/" />
-      <main className="px-safe py-6">
+      <Page>
         {preview.isError ? (
           <ErrorBox error={preview.error} />
         ) : (
-          <Card className="animate-rise p-6 text-center">
-            <div className="mx-auto mb-3 grid size-20 place-items-center rounded-3xl bg-ink-800 text-5xl">{preview.data.group.emoji}</div>
-            <p className="text-sm text-ink-400">Sei stato invitato in</p>
-            <h2 className="text-2xl font-black">{preview.data.group.name}</h2>
-            {preview.data.group.description && <p className="mt-2 text-sm text-ink-300">{preview.data.group.description}</p>}
-            <p className="mt-2 text-xs text-ink-400">
+          <section className="hero-surface animate-rise-in rounded-3xl p-5 pt-6 text-center">
+            <div className="mx-auto mb-3 grid size-20 place-items-center rounded-3xl bg-white/10 text-[2.75rem]">{preview.data.group.emoji}</div>
+            <p className="text-base text-white/75">Ti hanno invitato in</p>
+            <h2 className="text-[1.75rem] leading-tight font-extrabold tracking-[-0.025em] text-balance">{preview.data.group.name}</h2>
+            {preview.data.group.description && <p className="mt-2 text-base text-white/75">{preview.data.group.description}</p>}
+            <p className="mt-2 text-sm text-white/75">
               {preview.data.group.memberCount} {preview.data.group.memberCount === 1 ? "membro" : "membri"}
             </p>
             {join.error && (
@@ -141,16 +146,15 @@ export function InvitePage() {
             ) : (
               <Button
                 className="mt-6 w-full"
-                variant="gold"
                 loading={join.isPending}
                 onClick={() => join.mutate(code.toUpperCase(), { onSuccess: (g) => navigate(`/g/${g.id}`, { replace: true }) })}
               >
                 Entra nel gruppo
               </Button>
             )}
-          </Card>
+          </section>
         )}
-      </main>
+      </Page>
     </>
   );
 }

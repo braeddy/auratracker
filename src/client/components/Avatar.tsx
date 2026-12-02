@@ -1,7 +1,8 @@
 import type { UserPublic } from "../../shared/types";
 import { cx } from "./ui";
 
-const COLORS = ["bg-aura-600", "bg-pink-600", "bg-sky-600", "bg-emerald-600", "bg-amber-600", "bg-rose-600", "bg-indigo-600", "bg-teal-600"];
+// Persone: 6 colori a rotazione, sempre insieme all'iniziale e al nome.
+const COLORS = ["#6250d6", "#2a78d6", "#0f8a6a", "#c2410c", "#b0367a", "#55606e"];
 
 function colorFor(id: string) {
   let h = 0;
@@ -9,6 +10,7 @@ function colorFor(id: string) {
   return COLORS[h % COLORS.length];
 }
 
+/** size in px al 100% del testo: si scala con la «Grandezza del testo» (rem). */
 export function Avatar({ user, size = 40, className }: { user: Pick<UserPublic, "id" | "displayName" | "avatarUrl">; size?: number; className?: string }) {
   const initials = user.displayName
     .split(/\s+/)
@@ -16,10 +18,11 @@ export function Avatar({ user, size = 40, className }: { user: Pick<UserPublic, 
     .join("")
     .slice(0, 2)
     .toUpperCase();
+  const rem = size / 16;
   return (
     <span
-      className={cx("relative inline-grid shrink-0 place-items-center overflow-hidden rounded-full font-black text-white", colorFor(user.id), className)}
-      style={{ width: size, height: size, fontSize: size * 0.38 }}
+      className={cx("relative inline-grid shrink-0 place-items-center overflow-hidden rounded-full font-bold text-white", className)}
+      style={{ width: `${rem}rem`, height: `${rem}rem`, fontSize: `${rem * 0.4}rem`, background: colorFor(user.id) }}
       aria-hidden
     >
       {user.avatarUrl ? <img src={user.avatarUrl} alt="" className="size-full object-cover" loading="lazy" /> : initials}

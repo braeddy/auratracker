@@ -3,18 +3,32 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-    <meta name="theme-color" content="#0b0712" />
-    <meta name="color-scheme" content="dark" />
+    <!-- = --wall-base; lo aggiorna lo script del tema -->
+    <meta name="theme-color" content="#eceef0" />
     <meta name="description" content="Il gioco dell'aura tra amici: proponi, vota, scala la classifica." />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <!-- iOS: app a schermo intero dalla Home -->
     <link rel="apple-touch-icon" sizes="180x180" href="/icons/apple-touch-icon-180.png" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="mobile-web-app-capable" content="yes" />
-    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-    <meta name="apple-mobile-web-app-title" content="Aura" />
+    <!-- non black-translucent: farebbe le scritte della barra sempre bianche -->
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+    <meta name="apple-mobile-web-app-title" content="AuraTracker" />
     <meta name="format-detection" content="telephone=no" />
     <title>AuraTracker</title>
+    <script>
+      // Tema, vetro e grandezza del testo prima del primo disegno (niente lampo di colori sbagliati).
+      (function () {
+        var p = {};
+        try { p = JSON.parse(localStorage.getItem("aura:prefs") || "{}"); } catch (e) {}
+        var h = document.documentElement;
+        var t = p.theme || "auto";
+        if (t === "auto") t = matchMedia("(prefers-color-scheme: dark)").matches ? "scuro" : "chiaro";
+        h.dataset.tema = t;
+        h.dataset.vetro = (p.glass !== undefined ? p.glass : !/Android/i.test(navigator.userAgent)) ? "si" : "no";
+        if (p.textSize && p.textSize !== 100) h.style.fontSize = p.textSize + "%";
+      })();
+    </script>
   </head>
   <body>
     <div id="root"></div>

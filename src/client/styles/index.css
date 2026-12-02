@@ -1,41 +1,156 @@
 @import "tailwindcss";
 
-@theme {
-  --color-ink-950: #07040d;
-  --color-ink-900: #0d0817;
-  --color-ink-850: #130c20;
-  --color-ink-800: #1a1229;
-  --color-ink-700: #2a1f3d;
-  --color-ink-600: #3d2f55;
-  --color-ink-400: #8b7fa3;
-  --color-ink-300: #b3a8c9;
-  --color-aura-300: #d8b4fe;
-  --color-aura-400: #c084fc;
-  --color-aura-500: #a855f7;
-  --color-aura-600: #9333ea;
-  --color-gold-300: #fde68a;
-  --color-gold-400: #facc15;
-  --color-gold-500: #eab308;
-  --color-plus: #4ade80;
-  --color-minus: #f87171;
-  --font-sans: ui-rounded, "SF Pro Rounded", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-  --animate-pop: pop 0.35s cubic-bezier(0.3, 1.6, 0.5, 1);
-  --animate-rise: rise 0.5s ease-out;
-  --animate-fade-in: fade-in 0.25s ease-out;
+/* Il tema scuro si attiva con data-tema="scuro" su <html> (vedi src/client/lib/prefs.ts). */
+@custom-variant dark (&:where([data-tema='scuro'], [data-tema='scuro'] *));
 
-  @keyframes pop {
-    0% { transform: scale(1); }
-    40% { transform: scale(1.35); }
-    100% { transform: scale(1); }
+/*
+ * Stile Aura — Liquid Glass, calmo e semplice.
+ * Il COLORE PRIMARIO si cambia solo qui (tre righe) e nelle tre del tema scuro più sotto.
+ */
+@theme {
+  /* un carattere solo: San Francisco arrotondato su iPhone e Mac, altrove il sans del sistema */
+  --font-sans: ui-rounded, "SF Pro Rounded", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+
+  --radius-xl: 1rem; /* campi, avvisi */
+  --radius-2xl: 1.5rem; /* riquadri */
+  --radius-3xl: 2rem; /* riquadro scuro, fogli, barra laterale */
+
+  /* ===== COLORE PRIMARIO (Viola) ===== */
+  --color-brand: #6b4fd8;
+  --color-brand-ink: #5338b8;
+  --color-brand-light: #b5a4ff;
+  --color-brand-strong: color-mix(in oklab, var(--color-brand) 84%, black);
+  --color-brand-soft: color-mix(in oklab, var(--color-brand) 14%, white);
+
+  /* neutri, con un filo del primario dentro */
+  --color-canvas: color-mix(in oklab, var(--color-brand) 4%, #eef0ef);
+  --color-card: #ffffff;
+  --color-field: #ffffff;
+  --color-ink: color-mix(in oklab, var(--color-brand) 10%, #14121a);
+  --color-muted: #4f4b5a; /* 7:1 sul bianco: non schiarirlo */
+  --color-line: #e7e6ec;
+  --color-fill: #efeef3;
+  --color-fill-strong: #e0dee8;
+  --color-thumb: #ffffff;
+
+  /* il riquadro scuro */
+  --color-hero: color-mix(in oklab, var(--color-brand) 18%, #100e17);
+  --color-hero-accent: var(--color-brand-light);
+  --color-hero-warn: #ff7a45;
+
+  /* stati: sempre con icona e parola, mai solo il colore */
+  --color-good: #0ca30c;
+  --color-good-ink: #006300;
+  --color-good-soft: #e7f5ea;
+  --color-warn: #fab219;
+  --color-warn-ink: #8a5a00;
+  --color-warn-soft: #fdf4e3;
+  --color-bad: #d03b3b;
+  --color-bad-ink: #a32020;
+  --color-bad-soft: #fdeaea;
+  --color-info-soft: #e7f2fb;
+  --color-info-ink: #0b5c8a;
+
+  /* linguaggio dei colori dell'aura: azzurro = guadagnata, arancione = persa (mai verde/rosso) */
+  --color-up: #2a78d6;
+  --color-up-ink: #1c5aa8;
+  --color-up-soft: #e7f0fb;
+  --color-down: #eb6834;
+  --color-down-ink: #b3401e;
+  --color-down-soft: #fcece6;
+
+  --ease-spring: cubic-bezier(0.32, 1.15, 0.52, 1); /* supera di poco e torna */
+  --ease-soft: cubic-bezier(0.22, 1, 0.36, 1);
+
+  --animate-pop-in: pop-in 0.45s var(--ease-spring);
+  --animate-rise-in: rise-in 0.4s var(--ease-soft);
+  --animate-fade-in: fade-in 0.25s var(--ease-soft);
+  --animate-fill-in: fill-in 1s var(--ease-spring);
+  --animate-bump: bump 0.35s var(--ease-spring);
+
+  @keyframes pop-in {
+    from { opacity: 0; transform: translateY(0.75rem) scale(0.96); }
   }
-  @keyframes rise {
-    0% { opacity: 0; transform: translateY(8px); }
-    100% { opacity: 1; transform: translateY(0); }
+  @keyframes rise-in {
+    from { opacity: 0; transform: translateY(0.5rem); }
   }
   @keyframes fade-in {
     from { opacity: 0; }
-    to { opacity: 1; }
   }
+  @keyframes fill-in {
+    from { transform: scaleX(0); }
+  }
+  /* reazione toccata / numero aggiornato: un piccolo rimbalzo */
+  @keyframes bump {
+    40% { transform: scale(1.18); }
+  }
+}
+
+/* ingredienti di sfondo e vetro (non sono classi) */
+:root {
+  --wall-base: var(--color-canvas);
+  --wall-a: color-mix(in srgb, var(--color-brand-light) 30%, transparent);
+  --wall-b: rgba(42, 120, 214, 0.17);
+  --wall-c: rgba(222, 214, 186, 0.38);
+
+  --glass-bg: rgba(255, 255, 255, 0.7);
+  --glass-bg-strong: rgba(255, 255, 255, 0.82);
+  --glass-sheen: rgba(255, 255, 255, 0.28);
+  --glass-edge: rgba(255, 255, 255, 0.85);
+  --glass-rim: rgba(255, 255, 255, 0.45);
+  --glass-line: rgba(24, 18, 40, 0.07);
+  --glass-shadow: 0 12px 32px -12px rgba(28, 20, 60, 0.28), 0 2px 8px -2px rgba(28, 20, 60, 0.08);
+  --glass-blur: blur(24px) saturate(1.8);
+  --edge-tint: color-mix(in srgb, var(--wall-base) 92%, transparent);
+
+  --tabbar-bottom: max(0.75rem, calc(env(safe-area-inset-bottom) - 0.5rem));
+  --tabbar-space: calc(64px + var(--tabbar-bottom) + 0.5rem);
+}
+
+[data-tema='scuro'] {
+  --color-brand-ink: var(--color-brand-light);
+  --color-brand-soft: color-mix(in oklab, var(--color-brand) 28%, #0d0b12);
+
+  --color-canvas: color-mix(in oklab, var(--color-brand) 4%, #0c0b0f);
+  --color-card: #1a1820;
+  --color-field: #1b1922;
+  --color-ink: #eeecf3;
+  --color-muted: #b0abbd;
+  --color-line: #2e2b36;
+  --color-fill: #22202a;
+  --color-fill-strong: #2f2c38;
+  --color-thumb: #403c4b;
+
+  --color-good: #34c759;
+  --color-good-ink: #5fd97f;
+  --color-good-soft: #15301f;
+  --color-warn-ink: #f5bd4a;
+  --color-warn-soft: #322713;
+  --color-bad: #e05c5c;
+  --color-bad-ink: #ff938b;
+  --color-bad-soft: #3a1e1e;
+  --color-info-soft: #112a3b;
+  --color-info-ink: #7cc7ee;
+
+  --color-up: #4a93ee;
+  --color-up-ink: #8cbcff;
+  --color-up-soft: #142538;
+  --color-down: #f07a47;
+  --color-down-ink: #ffa47c;
+  --color-down-soft: #3a2116;
+
+  --wall-a: color-mix(in srgb, var(--color-brand) 22%, transparent);
+  --wall-b: rgba(40, 100, 200, 0.16);
+  --wall-c: transparent;
+
+  --glass-bg: rgba(42, 39, 50, 0.66);
+  --glass-bg-strong: rgba(40, 37, 48, 0.84);
+  --glass-sheen: rgba(255, 255, 255, 0.07);
+  --glass-edge: rgba(255, 255, 255, 0.17);
+  --glass-rim: rgba(255, 255, 255, 0.07);
+  --glass-line: rgba(0, 0, 0, 0.35);
+  --glass-shadow: 0 14px 36px -12px rgba(0, 0, 0, 0.7), 0 2px 8px -2px rgba(0, 0, 0, 0.4);
+  color-scheme: dark;
 }
 
 @utility pt-safe {
@@ -44,37 +159,250 @@
 @utility pb-safe {
   padding-bottom: env(safe-area-inset-bottom);
 }
-@utility px-safe {
-  padding-left: max(1rem, env(safe-area-inset-left));
-  padding-right: max(1rem, env(safe-area-inset-right));
+@utility no-scrollbar {
+  scrollbar-width: none;
+  &::-webkit-scrollbar {
+    display: none;
+  }
 }
 
 @layer base {
   html {
-    color-scheme: dark;
-    background: var(--color-ink-950);
-    -webkit-tap-highlight-color: transparent;
+    background: var(--wall-base);
     -webkit-text-size-adjust: 100%;
+    color-scheme: light;
   }
+  [data-tema='scuro'] {
+    color-scheme: dark;
+  }
+  /* il body resta trasparente, altrimenti coprirebbe la sfumatura */
   body {
-    min-height: 100dvh;
-    background:
-      radial-gradient(120% 60% at 50% -10%, rgb(168 85 247 / 0.18), transparent 60%),
-      var(--color-ink-950);
-    background-attachment: fixed;
-    color: #f4f0fa;
+    background: transparent;
+    color: var(--color-ink);
     font-family: var(--font-sans);
+    caret-color: var(--color-brand);
+    -webkit-tap-highlight-color: transparent;
     overscroll-behavior-y: none;
     -webkit-font-smoothing: antialiased;
   }
-  button, a { -webkit-user-select: none; user-select: none; touch-action: manipulation; }
-  input, textarea, select { font-size: 16px; } /* evita lo zoom automatico su iOS */
-  :focus-visible { outline: 2px solid var(--color-aura-400); outline-offset: 2px; }
+  body::before {
+    content: "";
+    position: fixed;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+    background:
+      radial-gradient(70% 45% at 0% 0%, var(--wall-a), transparent 70%),
+      radial-gradient(65% 40% at 100% 4%, var(--wall-b), transparent 72%),
+      radial-gradient(80% 45% at 50% 100%, var(--wall-c), transparent 70%),
+      var(--wall-base);
+  }
+  /* app installata su iPhone: nessuno stacco sotto la striscia dell'ora */
+  @media (display-mode: standalone) {
+    body::before {
+      background:
+        linear-gradient(to bottom, var(--wall-base), transparent 9rem),
+        radial-gradient(70% 45% at 0% 0%, var(--wall-a), transparent 70%),
+        radial-gradient(65% 40% at 100% 4%, var(--wall-b), transparent 72%),
+        radial-gradient(80% 45% at 50% 100%, var(--wall-c), transparent 70%),
+        var(--wall-base);
+    }
+  }
+  ::selection {
+    background: color-mix(in srgb, var(--color-brand) 24%, transparent);
+  }
+  :focus-visible {
+    outline: 2.5px solid var(--color-brand-ink);
+    outline-offset: 2px;
+  }
+  input,
+  textarea,
+  select {
+    font-size: max(1rem, 16px); /* sotto i 16px iPhone ingrandisce la pagina */
+    font-variant-numeric: tabular-nums;
+  }
+  button,
+  a {
+    touch-action: manipulation;
+  }
 }
 
-/* "Riduci animazioni" nelle impostazioni */
-.reduce-motion *, .reduce-motion *::before, .reduce-motion *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
+#root {
+  display: flex;
+  min-height: 100dvh;
+  flex-direction: column;
+  isolation: isolate;
+}
 
+@layer components {
+  /* vetro: SOLO su ciò che galleggia (barre, pulsanti tondi, capsula, avvisi) */
+  .glass,
+  .glass-strong {
+    background: linear-gradient(180deg, var(--glass-sheen), transparent 55%), var(--glass-bg);
+    -webkit-backdrop-filter: var(--glass-blur);
+    backdrop-filter: var(--glass-blur);
+    box-shadow:
+      inset 0 1px 0 var(--glass-edge),
+      inset 0 0 0 1px var(--glass-rim),
+      0 0 0 0.5px var(--glass-line),
+      var(--glass-shadow);
+  }
+  .glass-strong {
+    background: linear-gradient(180deg, var(--glass-sheen), transparent 40%), var(--glass-bg-strong);
+  }
+
+  /* vetro colorato del primario: SOLO per le azioni principali */
+  .glass-tint {
+    color: #fff;
+    background: linear-gradient(180deg, color-mix(in oklab, var(--color-brand) 86%, white) 0%, var(--color-brand) 50%, var(--color-brand-strong) 100%);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.42),
+      inset 0 -1px 0 rgba(0, 0, 0, 0.14),
+      0 10px 22px -10px color-mix(in srgb, var(--color-brand-strong) 70%, transparent),
+      0 2px 6px -2px color-mix(in srgb, var(--color-brand-strong) 35%, transparent);
+  }
+
+  /* velo sotto le barre: i contenuti sfumano invece di tagliarsi */
+  .edge-top,
+  .edge-bottom {
+    isolation: isolate;
+  }
+  .edge-top::before,
+  .edge-bottom::before {
+    content: "";
+    position: absolute;
+    z-index: -1;
+    pointer-events: none;
+    -webkit-backdrop-filter: blur(14px);
+    backdrop-filter: blur(14px);
+  }
+  .edge-top::before {
+    inset: 0 0 -1.5rem 0;
+    opacity: 0;
+    transition: opacity 0.25s var(--ease-soft);
+    background: linear-gradient(to bottom, var(--edge-tint) 55%, transparent);
+    -webkit-mask-image: linear-gradient(to bottom, #000 65%, transparent);
+    mask-image: linear-gradient(to bottom, #000 65%, transparent);
+  }
+  .edge-top[data-scrolled]::before {
+    opacity: 1;
+  }
+  .edge-bottom::before {
+    inset: -1.5rem 0 0 0;
+    background: linear-gradient(to top, var(--edge-tint) 25%, transparent);
+    -webkit-mask-image: linear-gradient(to top, #000 40%, transparent);
+    mask-image: linear-gradient(to top, #000 40%, transparent);
+  }
+
+  /* il riquadro scuro: uno solo per pagina, scuro in entrambi i temi */
+  .hero-surface {
+    --glow-a: color-mix(in srgb, var(--color-brand-light) 34%, transparent);
+    --glow-b: rgba(42, 120, 214, 0.22);
+    --hero-from: color-mix(in oklab, var(--color-brand) 22%, #14111c);
+    --hero-to: color-mix(in oklab, var(--color-brand) 10%, #0d0b13);
+    color: #fff;
+    background:
+      radial-gradient(110% 85% at 100% 0%, var(--glow-a), transparent 58%),
+      radial-gradient(90% 75% at 0% 100%, var(--glow-b), transparent 62%),
+      linear-gradient(160deg, var(--hero-from), var(--hero-to));
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.16),
+      inset 0 0 0 1px rgba(255, 255, 255, 0.06),
+      0 3px 8px -4px rgba(20, 10, 50, 0.35);
+  }
+  /* colori dell'aura dentro il riquadro scuro (più chiari, si leggono sul nero) */
+  .hero-surface .text-up-ink {
+    color: #8cbcff;
+  }
+  .hero-surface .text-down-ink {
+    color: #ffa47c;
+  }
+  .hero-surface .text-muted {
+    color: rgb(255 255 255 / 0.75);
+  }
+
+  /* vetro spento (interruttore «Effetto vetro», Android di partenza) */
+  [data-vetro='no'] :is(.glass, .glass-strong) {
+    background: var(--color-card);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    box-shadow:
+      0 0 0 1px var(--color-line),
+      0 6px 18px -10px rgba(0, 0, 0, 0.25);
+  }
+  [data-vetro='no'] :is(.edge-top, .edge-bottom)::before {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    -webkit-mask-image: none;
+    mask-image: none;
+    background: var(--wall-base);
+  }
+  [data-vetro='no'] .edge-bottom::before {
+    background: transparent;
+  }
+  [data-vetro='no'] .edge-top::before {
+    inset: 0;
+  }
+
+  @media (prefers-reduced-transparency: reduce) {
+    :is(.glass, .glass-strong) {
+      background: var(--color-card);
+      -webkit-backdrop-filter: none;
+      backdrop-filter: none;
+      box-shadow:
+        0 0 0 1px var(--color-line),
+        0 6px 18px -10px rgba(0, 0, 0, 0.25);
+    }
+    :is(.edge-top, .edge-bottom)::before {
+      -webkit-backdrop-filter: none;
+      backdrop-filter: none;
+      -webkit-mask-image: none;
+      mask-image: none;
+      background: var(--wall-base);
+    }
+    .edge-bottom::before {
+      background: transparent;
+    }
+    .edge-top::before {
+      inset: 0;
+    }
+  }
+
+  @media (prefers-contrast: more) {
+    :is(.glass, .glass-strong) {
+      background: var(--color-card);
+      -webkit-backdrop-filter: none;
+      backdrop-filter: none;
+      box-shadow: 0 0 0 1.5px color-mix(in srgb, var(--color-ink) 45%, transparent);
+    }
+  }
+
+  @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+    :is(.glass, .glass-strong) {
+      background: var(--color-card);
+    }
+    .edge-top::before {
+      background: var(--color-canvas);
+    }
+  }
+}
+
+/* «Riduci animazioni» nelle impostazioni e del sistema */
+.reduce-motion *,
+.reduce-motion *::before,
+.reduce-motion *::after {
+  animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.01ms !important;
+  scroll-behavior: auto !important;
+}
 @media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }

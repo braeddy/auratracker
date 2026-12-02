@@ -64,7 +64,7 @@ export function AuraNumber({
 
   const big = BigInt(value);
   const text = display ?? (showFull ? formatFull(big, signed) : formatCompact(big, signed));
-  const color = colored ? (big > 0n ? "text-plus" : big < 0n ? "text-minus" : "text-ink-300") : undefined;
+  const color = colored ? (big > 0n ? "text-up-ink" : big < 0n ? "text-down-ink" : "text-muted") : undefined;
 
   return (
     <button
@@ -77,8 +77,8 @@ export function AuraNumber({
       title={formatFull(big, signed) + " aura"}
       aria-label={`${formatFull(big, signed)} aura`}
       className={cx(
-        "inline-block max-w-full font-black tabular-nums [overflow-wrap:anywhere] transition-transform",
-        pop && "animate-pop",
+        "inline-block max-w-full font-extrabold tabular-nums [overflow-wrap:anywhere] transition-transform",
+        pop && "animate-bump",
         color,
         className,
       )}
