@@ -1,0 +1,28 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  // Deve corrispondere al nome del Worker collegato a Workers Builds su Cloudflare.
+  "name": "auratracker",
+  // Account Cloudflare "Fredduzinthahouse@gmail.com's Account": evita deploy sull'account sbagliato.
+  "account_id": "6b36563b890350474abe2ec7bb3ec593",
+  "main": "src/worker/index.ts",
+  "compatibility_date": "2026-11-20",
+  "assets": {
+    // SPA: le rotte del frontend tornano index.html; /api/* va sempre al Worker.
+    "not_found_handling": "single-page-application",
+    "run_worker_first": ["/api/*"]
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "auratracker-db",
+      "database_id": "1897398e-022b-4dfe-82e8-dfa5e575b592",
+      "migrations_dir": "migrations"
+    }
+  ],
+  "triggers": {
+    // Chiude le votazioni scadute ogni 5 minuti.
+    "crons": ["*/5 * * * *"]
+  },
+  "observability": { "enabled": true },
+  "preview_urls": true
+}
