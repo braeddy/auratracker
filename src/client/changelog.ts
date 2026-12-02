@@ -1,6 +1,11 @@
 /** Novità dell'app, dalla più recente. Aggiornare insieme alla "version" in package.json. */
 export const CHANGELOG: Array<{ version: string; date: string; items: string[] }> = [
   {
+    version: "1.0.3",
+    date: "2026-12-02",
+    items: ["🏁 Quando hanno votato tutti, il risultato compare subito nel feed, senza aspettare qualche minuto."],
+  },
+  {
     version: "1.0.2",
     date: "2026-12-02",
     items: ["🏠 Tocca «Home» in basso per tornare in cima e ricaricare il feed."],

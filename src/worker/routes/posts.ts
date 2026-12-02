@@ -37,9 +37,9 @@ feedRoutes.get("/", async (c) => {
   }
   let rows = await queryPosts(db, me.id, where.join(" AND "), binds, `ORDER BY p.created_at DESC, p.id DESC LIMIT ${PAGE_SIZE + 1}`);
 
-  // Chiusura «pigra»: se nella pagina c'è un post scaduto, lo chiudiamo subito (senza aspettare il cron).
+  // Chiusura «pigra»: se nella pagina c'è un post scaduto o già votato da tutti, lo chiudiamo subito (senza aspettare il cron).
   const now = Date.now();
-  const due = rows.filter((p) => p.status === "open" && p.closesAt <= now).map((p) => p.id);
+  const due = rows.filter((p) => p.status === "open" && (p.closesAt <= now || (p.eligibleCount > 0 && p.votersCount >= p.eligibleCount))).map((p) => p.id);
   if (due.length) {
     await closeExpiredPosts(db, { ids: due, now });
     rows = await queryPosts(db, me.id, where.join(" AND "), binds, `ORDER BY p.created_at DESC, p.id DESC LIMIT ${PAGE_SIZE + 1}`);
