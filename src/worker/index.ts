@@ -6,6 +6,8 @@ import { requireAuth } from "./middleware/auth";
 import { authRoutes } from "./routes/auth";
 import { groupRoutes, inviteRoutes } from "./routes/groups";
 import { meRoutes } from "./routes/me";
+import { groupPostRoutes, postRoutes } from "./routes/posts";
+import { closeExpiredPosts } from "./services/voting";
 import type { AppEnv } from "./types";
 
 const app = new Hono<AppEnv>().basePath("/api");
@@ -28,7 +30,9 @@ app.route("/auth", authRoutes);
 // Da qui in poi serve una sessione valida.
 app.use("*", requireAuth);
 app.route("/me", meRoutes);
+app.route("/groups/:groupId/posts", groupPostRoutes);
 app.route("/groups", groupRoutes);
+app.route("/posts", postRoutes);
 app.route("/invites", inviteRoutes);
 
 app.notFound((c) => c.json(errorBody("NOT_FOUND", "Endpoint non trovato."), 404));
@@ -36,4 +40,18 @@ app.onError(handleError);
 
 export default {
   fetch: app.fetch,
+  // Cron Trigger (ogni 5 minuti): chiude le votazioni scadute e pulisce le sessioni vecchie.
+  async scheduled(_controller, env, ctx) {
+    ctx.waitUntil(
+      (async () => {
+        const now = Date.now();
+        const result = await closeExpiredPosts(env.DB, { now, limit: 500 });
+        await env.DB.batch([
+          env.DB.prepare("DELETE FROM sessions WHERE expires_at <= ?").bind(now),
+          env.DB.prepare("DELETE FROM login_attempts WHERE window_start <= ?").bind(now - 24 * 60 * 60 * 1000),
+        ]);
+        console.log(`Cron: ${result.closed} votazioni chiuse su ${result.checked} scadute`);
+      })(),
+    );
+  },
 } satisfies ExportedHandler<Env>;

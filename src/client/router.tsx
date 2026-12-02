@@ -6,6 +6,8 @@ import { FeedPage } from "./pages/FeedPage";
 import { CreateGroupPage, InvitePage, JoinWithCodePage } from "./pages/GroupFormPages";
 import { GroupLayout } from "./pages/GroupLayout";
 import { GroupSettingsPage } from "./pages/GroupSettingsPage";
+import { NewPostPage } from "./pages/NewPostPage";
+import { PostPage } from "./pages/PostPage";
 import { HomePage } from "./pages/HomePage";
 import { NotificationsPage } from "./pages/NotificationsPage";
 import { ProfilePage } from "./pages/ProfilePage";
@@ -34,6 +36,8 @@ export const router = createBrowserRouter([
             children: [
               { index: true, element: <FeedPage /> },
               { path: "impostazioni", element: <GroupSettingsPage /> },
+              { path: "nuovo", element: <NewPostPage /> },
+              { path: "p/:postId", element: <PostPage /> },
             ],
           },
         ],

@@ -1,0 +1,180 @@
+import { Hono } from "hono";
+import { createPostSchema, voteSchema } from "../../shared/schemas";
+import type { Page, Post, VoteEntry } from "../../shared/types";
+import { ApiError } from "../lib/errors";
+import { requireMember } from "../lib/membership";
+import { readJson } from "../lib/validate";
+import { notificationStmts } from "../services/notifications";
+import { decodeCursor, encodeCursor, getPost, queryPosts } from "../services/posts";
+import { closeExpiredPosts, closePostIfDue, guard, QUORUM, VOTING_WINDOW_MS } from "../services/voting";
+import { toUserPublic, type AppEnv, type UserRow } from "../types";
+
+const PAGE_SIZE = 20;
+
+/** Rotte annidate sotto /groups/:groupId/posts */
+export const groupPostRoutes = new Hono<AppEnv>();
+
+groupPostRoutes.get("/", async (c) => {
+  const me = c.get("user");
+  const groupId = c.req.param("groupId")!;
+  await requireMember(c.env.DB, groupId, me.id);
+  // Chiusura "pigra": chi apre il feed chiude le votazioni scadute senza aspettare il cron.
+  await closeExpiredPosts(c.env.DB, { groupId, limit: 25 });
+
+  const cursorParam = c.req.query("cursor");
+  const cursor = cursorParam ? decodeCursor(cursorParam) : null;
+  if (cursorParam && !cursor) throw new ApiError("BAD_REQUEST", "Cursore di paginazione non valido.");
+  const targetFilter = c.req.query("target");
+
+  const where = ["p.group_id = ?2"];
+  const binds: unknown[] = [groupId];
+  if (cursor) {
+    where.push(`(p.created_at < ?${binds.length + 2} OR (p.created_at = ?${binds.length + 2} AND p.id < ?${binds.length + 3}))`);
+    binds.push(cursor.createdAt, cursor.id);
+  }
+  if (targetFilter) {
+    where.push(`p.target_user_id = ?${binds.length + 2}`);
+    binds.push(targetFilter);
+  }
+  const rows = await queryPosts(c.env.DB, me.id, where.join(" AND "), binds, `ORDER BY p.created_at DESC, p.id DESC LIMIT ${PAGE_SIZE + 1}`);
+  const items = rows.slice(0, PAGE_SIZE);
+  const last = items.at(-1);
+  const page: Page<Post> = {
+    items,
+    nextCursor: rows.length > PAGE_SIZE && last ? encodeCursor(last.createdAt, last.id) : null,
+  };
+  return c.json(page);
+});
+
+groupPostRoutes.post("/", async (c) => {
+  const me = c.get("user");
+  const groupId = c.req.param("groupId")!;
+  const db = c.env.DB;
+  await requireMember(db, groupId, me.id);
+  const input = await readJson(c, createPostSchema);
+
+  const target = await db.prepare("SELECT 1 FROM group_members WHERE group_id = ? AND user_id = ?").bind(groupId, input.targetUserId).first();
+  if (!target) throw new ApiError("VALIDATION", "Il membro scelto non fa parte del gruppo.", { targetUserId: "Membro non valido." });
+
+  const { results: voters } = await db
+    .prepare("SELECT user_id FROM group_members WHERE group_id = ? AND user_id <> ?")
+    .bind(groupId, input.targetUserId)
+    .all<{ user_id: string }>();
+  if (voters.length < QUORUM) {
+    throw new ApiError(
+      "CONFLICT",
+      `Servono almeno ${QUORUM} membri che possano votare (escluso il membro interessato). Invita altri amici nel gruppo!`,
+    );
+  }
+  if (input.imageKey && !input.imageKey.startsWith(`posts/${groupId}/`)) {
+    throw new ApiError("VALIDATION", "Immagine non valida.", { imageKey: "Immagine non valida." });
+  }
+
+  const id = crypto.randomUUID();
+  const now = Date.now();
+  const stmts: D1PreparedStatement[] = [
+    db
+      .prepare(
+        `INSERT INTO posts (id, group_id, author_id, target_user_id, body, image_key, proposed_value, status, created_at, closes_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, 'open', ?, ?)`,
+      )
+      .bind(id, groupId, me.id, input.targetUserId, input.body, input.imageKey ?? null, input.proposedValue, now, now + VOTING_WINDOW_MS),
+  ];
+  // Il voto proposto dall'autore conta come il suo voto (se non sta parlando di sé stesso).
+  if (input.targetUserId !== me.id) {
+    stmts.push(
+      db.prepare("INSERT INTO votes (post_id, user_id, value, created_at, updated_at) VALUES (?, ?, ?, ?, ?)").bind(id, me.id, input.proposedValue, now, now),
+    );
+  }
+  stmts.push(
+    ...notificationStmts(
+      db,
+      [
+        ...(input.targetUserId !== me.id ? [{ userId: input.targetUserId, type: "post_about_you" as const, groupId, postId: id, actorId: me.id }] : []),
+        ...voters
+          .filter((v) => v.user_id !== me.id)
+          .map((v) => ({ userId: v.user_id, type: "vote_needed" as const, groupId, postId: id, actorId: me.id })),
+      ],
+      now,
+    ),
+  );
+  await db.batch(stmts);
+  return c.json({ post: await getPost(db, me.id, id) }, 201);
+});
+
+/** Rotte sotto /posts/:postId */
+export const postRoutes = new Hono<AppEnv>();
+
+async function loadAccessiblePost(db: D1Database, postId: string, userId: string) {
+  const row = await db.prepare("SELECT group_id FROM posts WHERE id = ?").bind(postId).first<{ group_id: string }>();
+  if (!row) throw new ApiError("NOT_FOUND", "Post non trovato.");
+  const membership = await requireMember(db, row.group_id, userId);
+  return { groupId: row.group_id, membership };
+}
+
+postRoutes.get("/:postId", async (c) => {
+  const me = c.get("user");
+  const postId = c.req.param("postId");
+  await loadAccessiblePost(c.env.DB, postId, me.id);
+  await closePostIfDue(c.env.DB, postId); // chiusura pigra
+  return c.json({ post: await getPost(c.env.DB, me.id, postId) });
+});
+
+postRoutes.put("/:postId/vote", async (c) => {
+  const me = c.get("user");
+  const postId = c.req.param("postId");
+  const db = c.env.DB;
+  const { membership } = await loadAccessiblePost(db, postId, me.id);
+  const { value } = await readJson(c, voteSchema);
+
+  const post = await db
+    .prepare("SELECT target_user_id, status, created_at, closes_at FROM posts WHERE id = ?")
+    .bind(postId)
+    .first<{ target_user_id: string; status: string; created_at: number; closes_at: number }>();
+  if (!post) throw new ApiError("NOT_FOUND", "Post non trovato.");
+  if (post.target_user_id === me.id) throw new ApiError("FORBIDDEN", "Non puoi votare un post che ti riguarda.");
+  if (membership.joined_at > post.created_at) throw new ApiError("FORBIDDEN", "Sei entrato nel gruppo dopo la pubblicazione di questo post.");
+  const now = Date.now();
+  if (post.status !== "open" || post.closes_at <= now) {
+    await closePostIfDue(db, postId, now);
+    throw new ApiError("CONFLICT", "La votazione è chiusa.");
+  }
+
+  try {
+    await db.batch([
+      // Il post deve essere ancora aperto nel momento esatto in cui il voto viene scritto.
+      guard(db, "EXISTS (SELECT 1 FROM posts WHERE id = ? AND status = 'open' AND closes_at > ?)", postId, now),
+      db
+        .prepare(
+          `INSERT INTO votes (post_id, user_id, value, created_at, updated_at) VALUES (?1, ?2, ?3, ?4, ?4)
+           ON CONFLICT (post_id, user_id) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at`,
+        )
+        .bind(postId, me.id, value, now),
+    ]);
+  } catch (err) {
+    if (String(err).includes("batch_guard")) throw new ApiError("CONFLICT", "La votazione è chiusa.");
+    throw err;
+  }
+  // Se hanno votato tutti, la votazione si chiude subito.
+  await closePostIfDue(db, postId);
+  return c.json({ post: await getPost(db, me.id, postId) });
+});
+
+postRoutes.get("/:postId/votes", async (c) => {
+  const me = c.get("user");
+  const postId = c.req.param("postId");
+  await loadAccessiblePost(c.env.DB, postId, me.id);
+  await closePostIfDue(c.env.DB, postId);
+  const post = await c.env.DB.prepare("SELECT status FROM posts WHERE id = ?").bind(postId).first<{ status: string }>();
+  if (post?.status === "open") throw new ApiError("FORBIDDEN", "I voti sono visibili solo a votazione chiusa.");
+  const { results } = await c.env.DB.prepare(
+    `SELECT u.id, u.username, u.display_name, u.avatar_key, v.value
+       FROM votes v JOIN users u ON u.id = v.user_id
+      WHERE v.post_id = ?
+      ORDER BY CAST(v.value AS REAL) DESC`,
+  )
+    .bind(postId)
+    .all<UserRow & { value: string }>();
+  const votes: VoteEntry[] = results.map((r) => ({ user: toUserPublic(r), value: r.value }));
+  return c.json({ votes });
+});
