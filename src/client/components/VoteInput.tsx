@@ -49,10 +49,16 @@ export function VoteInput({
   initial,
   onChange,
   autoFocus,
+  big = false,
+  subject,
 }: {
   initial?: string | null;
   onChange: (parsed: VoteParse) => void;
   autoFocus?: boolean;
+  /** Versione in evidenza (pagina del nuovo post): numero e anteprima più grandi. */
+  big?: boolean;
+  /** Nome di chi riceve l'aura, mostrato nell'anteprima. */
+  subject?: string;
 }) {
   const id = useId();
   const [{ sign, text }, setState] = useState(() => splitInitial(initial));
@@ -89,7 +95,7 @@ export function VoteInput({
             aria-label="Aura guadagnata (positiva)"
             aria-pressed={positive}
             onClick={() => update({ sign: 1 })}
-            className={cx("grid w-12 place-items-center rounded-full transition-colors duration-300", positive ? "bg-up text-white" : "text-muted")}
+            className={cx("grid place-items-center rounded-full transition-colors duration-300", big ? "w-16" : "w-12", positive ? "bg-up text-white" : "text-muted")}
           >
             <PlusIcon className="size-6" strokeWidth={2.6} />
           </button>
@@ -98,7 +104,7 @@ export function VoteInput({
             aria-label="Aura persa (negativa)"
             aria-pressed={!positive}
             onClick={() => update({ sign: -1 })}
-            className={cx("grid w-12 place-items-center rounded-full transition-colors duration-300", !positive ? "bg-down text-white" : "text-muted")}
+            className={cx("grid place-items-center rounded-full transition-colors duration-300", big ? "w-16" : "w-12", !positive ? "bg-down text-white" : "text-muted")}
           >
             <MinusIcon className="size-6" strokeWidth={2.6} />
           </button>
@@ -120,7 +126,11 @@ export function VoteInput({
           autoFocus={autoFocus}
           aria-invalid={!!(!parsed.ok && parsed.error)}
           aria-describedby={`${id}-preview`}
-          className="h-16 w-full min-w-0 rounded-2xl border border-line bg-field px-4 text-center text-[2rem] font-extrabold tracking-[-0.025em] tabular-nums outline-none placeholder:text-muted/50 focus:border-brand focus:ring-2 focus:ring-brand/30"
+          className={cx(
+            "w-full min-w-0 rounded-2xl border border-line bg-field px-4 text-center font-extrabold tracking-[-0.025em] tabular-nums outline-none placeholder:text-muted/50 focus:ring-2",
+            big ? "h-20 text-[2.75rem]" : "h-16 text-[2rem]",
+            positive ? "focus:border-up focus:ring-up/25" : "focus:border-down focus:ring-down/25",
+          )}
         />
       </div>
 
@@ -141,11 +151,20 @@ export function VoteInput({
         ))}
       </div>
 
-      <p id={`${id}-preview`} aria-live="polite" className="min-h-6 text-base [overflow-wrap:anywhere]">
+      <p id={`${id}-preview`} aria-live="polite" className={cx("min-h-6 [overflow-wrap:anywhere]", big ? "text-center" : "text-base")}>
         {parsed.ok ? (
-          <span className={cx("font-bold tabular-nums", BigInt(parsed.value) > 0n ? "text-up-ink" : BigInt(parsed.value) < 0n ? "text-down-ink" : "text-muted")}>
-            {formatFull(parsed.value, true)} aura
-          </span>
+          <>
+            {big && subject && <span className="block text-base text-muted">{positive ? "Aura che dai a" : "Aura che togli a"} {subject}</span>}
+            <span
+              className={cx(
+                "font-extrabold tabular-nums",
+                big ? "block text-[1.75rem] leading-tight tracking-[-0.025em]" : "font-bold",
+                BigInt(parsed.value) > 0n ? "text-up-ink" : BigInt(parsed.value) < 0n ? "text-down-ink" : "text-muted",
+              )}
+            >
+              {formatFull(parsed.value, true)} aura
+            </span>
+          </>
         ) : parsed.error ? (
           <span className="font-semibold text-bad-ink">{parsed.error}</span>
         ) : (

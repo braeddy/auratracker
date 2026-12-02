@@ -23,7 +23,7 @@ export function PostHeader({ post, onDark = false }: { post: Post; onDark?: bool
   return (
     <header className="flex items-center gap-3">
       <Link to={`/g/${post.groupId}/m/${post.target.id}`} className="shrink-0">
-        <Avatar user={post.target} size={44} />
+        <Avatar user={post.target} size={52} />
       </Link>
       <div className="min-w-0 flex-1">
         <Link to={`/g/${post.groupId}/m/${post.target.id}`} className="block font-semibold break-words">

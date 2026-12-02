@@ -5,8 +5,8 @@ import { useMembers } from "../api/groups";
 import { useCreatePost } from "../api/posts";
 import { MAX_VIDEO_MB, useUploadPostMedia, type UploadedMedia } from "../api/uploads";
 import { Avatar } from "../components/Avatar";
-import { CameraIcon, CloseIcon } from "../components/icons";
-import { ErrorBox, Page, Section, Spinner, TopBar, chipClass, cx, inputClass } from "../components/ui";
+import { CameraIcon, CheckIcon, CloseIcon } from "../components/icons";
+import { ErrorBox, Page, Section, Spinner, TopBar, cx, inputClass } from "../components/ui";
 import { VoteInput, type VoteParse } from "../components/VoteInput";
 import { useCurrentUser } from "../lib/currentUser";
 import { useGroupContext } from "./GroupLayout";
@@ -32,6 +32,7 @@ export function NewPostPage() {
     vote: !vote.ok ? (vote.error ?? "Inserisci il tuo voto.") : undefined,
   };
   const valid = !errors.target && !errors.body && !errors.vote;
+  const selected = members.data?.find((m) => m.user.id === target);
 
   return (
     <>
@@ -65,46 +66,60 @@ export function NewPostPage() {
             );
           }}
         >
-          <Section title="Chi riguarda?">
-            {members.isPending ? (
-              <Spinner className="text-brand-ink" />
-            ) : members.isError ? (
-              <ErrorBox error={members.error} />
-            ) : (
-              <div className="no-scrollbar -mx-4 flex gap-1.5 overflow-x-auto px-4 py-0.5" role="radiogroup" aria-label="Membro interessato">
-                {members.data.map((m) => (
-                  <button
-                    key={m.user.id}
-                    type="button"
-                    role="radio"
-                    aria-checked={target === m.user.id}
-                    onClick={() => setTarget(m.user.id)}
-                    className={cx(chipClass(target === m.user.id), "pl-1.5")}
-                  >
-                    <Avatar user={m.user} size={32} />
-                    {m.user.id === me.id ? "Io" : m.user.displayName.split(" ")[0]}
-                  </button>
-                ))}
+          {/* 1. Chi e quanta aura: le due scelte che contano, insieme */}
+          <Section title={target === me.id ? "Su chi e quanta aura proponi" : "Chi e quanta aura"}>
+            <div className="rounded-2xl bg-card p-4">
+              {members.isPending ? (
+                <Spinner className="text-brand-ink" />
+              ) : members.isError ? (
+                <ErrorBox error={members.error} />
+              ) : (
+                <div className="no-scrollbar -mx-4 flex gap-2 overflow-x-auto px-4 pt-1 pb-2" role="radiogroup" aria-label="Chi riguarda il post">
+                  {members.data.map((m) => {
+                    const on = target === m.user.id;
+                    return (
+                      <button
+                        key={m.user.id}
+                        type="button"
+                        role="radio"
+                        aria-checked={on}
+                        onClick={() => setTarget(m.user.id)}
+                        className="flex w-[5.25rem] shrink-0 flex-col items-center gap-1.5 rounded-2xl py-1 transition-transform duration-300 ease-spring active:scale-95"
+                      >
+                        <span className="relative block leading-none">
+                          <Avatar
+                            user={m.user}
+                            size={68}
+                            className={cx("ring-offset-2 ring-offset-card transition-shadow", on ? "ring-4 ring-brand" : "ring-0 opacity-80")}
+                          />
+                          {on && (
+                            <span className="absolute -right-1 -bottom-1 grid size-7 place-items-center rounded-full bg-brand text-white ring-2 ring-card">
+                              <CheckIcon className="size-4" strokeWidth={3} />
+                            </span>
+                          )}
+                        </span>
+                        <span className={cx("w-full truncate text-center text-sm", on ? "font-bold text-brand-ink" : "font-semibold text-muted")}>
+                          {m.user.id === me.id ? "Io" : m.user.displayName.split(" ")[0]}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+              {touched && errors.target && <p className="px-1 text-sm font-semibold text-bad-ink">{errors.target}</p>}
+              {target === me.id && <p className="px-1 text-sm text-muted">È su di te: non puoi votarlo, decideranno gli altri.</p>}
+
+              <div className="mt-3 border-t border-line pt-4">
+                <VoteInput big onChange={setVote} subject={selected ? (selected.user.id === me.id ? "te" : selected.user.displayName.split(" ")[0]) : undefined} />
               </div>
-            )}
-            {touched && errors.target && <p className="mt-2 px-1 text-sm font-semibold text-bad-ink">{errors.target}</p>}
-            {target === me.id && <p className="mt-2 px-1 text-sm text-muted">È su di te: non puoi votarlo, decideranno gli altri.</p>}
+              {touched && !vote.ok && !vote.error && <p className="mt-2 text-center text-sm font-semibold text-bad-ink">{errors.vote}</p>}
+            </div>
+            <p className="mt-2 px-1 text-sm text-muted">
+              {target === me.id ? "Decidono gli altri." : "È il tuo voto: gli altri votano in segreto."} La votazione resta aperta 24 ore o finché non votano tutti.
+            </p>
           </Section>
 
-          <Section title="Cosa è successo?" action={<span className="text-sm text-muted tabular-nums">{body.length}/{LIMITS.postBodyMax}</span>}>
-            <textarea
-              aria-label="Cosa è successo?"
-              value={body}
-              onChange={(e) => setBody(e.target.value)}
-              maxLength={LIMITS.postBodyMax}
-              placeholder="Es. Ha offerto da bere a tutto il locale 🍻"
-              rows={4}
-              aria-invalid={touched && !!errors.body}
-              className={cx(inputClass, "block h-auto min-h-32 resize-none rounded-2xl border-transparent bg-card py-3 leading-relaxed", touched && errors.body && "border-bad")}
-            />
-            {touched && errors.body && <p className="mt-2 px-1 text-sm font-semibold text-bad-ink">{errors.body}</p>}
-          </Section>
-
+          {/* 2. Foto o video */}
           <Section title="Foto o video">
             {photo ? (
               <div className="relative overflow-hidden rounded-2xl bg-card">
@@ -152,12 +167,19 @@ export function NewPostPage() {
             {!photo && !upload.isPending && <p className="mt-2 px-1 text-sm text-muted">Facoltativa. Video fino a {MAX_VIDEO_MB} MB (circa un minuto).</p>}
           </Section>
 
-          <Section title={target === me.id ? "Quanta aura proponi?" : "Il tuo voto"}>
-            <div className="rounded-2xl bg-card p-4">
-              <VoteInput onChange={setVote} />
-            </div>
-            {touched && !vote.ok && !vote.error && <p className="mt-2 px-1 text-sm font-semibold text-bad-ink">{errors.vote}</p>}
-            <p className="mt-2 px-1 text-sm text-muted">La votazione resta aperta 24 ore o finché non votano tutti.</p>
+          {/* 3. Cosa è successo */}
+          <Section title="Cosa è successo?" action={<span className="text-sm text-muted tabular-nums">{body.length}/{LIMITS.postBodyMax}</span>}>
+            <textarea
+              aria-label="Cosa è successo?"
+              value={body}
+              onChange={(e) => setBody(e.target.value)}
+              maxLength={LIMITS.postBodyMax}
+              placeholder="Es. Ha offerto da bere a tutto il locale 🍻"
+              rows={4}
+              aria-invalid={touched && !!errors.body}
+              className={cx(inputClass, "block h-auto min-h-32 resize-none rounded-2xl border-transparent bg-card py-3 leading-relaxed", touched && errors.body && "border-bad")}
+            />
+            {touched && errors.body && <p className="mt-2 px-1 text-sm font-semibold text-bad-ink">{errors.body}</p>}
           </Section>
 
           {create.error && <ErrorBox error={create.error} />}

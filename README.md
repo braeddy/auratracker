@@ -354,7 +354,7 @@ wrangler.jsonc       configurazione del Worker: D1, R2, cron, asset
 L'interfaccia segue lo stile «Aura»: vetro come in iOS 26 solo su ciò che galleggia (barre, capsula in basso, pulsanti tondi), riquadri pieni per i contenuti e un solo riquadro scuro per pagina. Sono disponibili il tema chiaro, quello scuro e quello automatico, la grandezza del testo regolabile e l'«Effetto vetro», che si spegne da solo con «Riduci trasparenza» ed è spento di partenza su Android.
 
 - **Colore primario:** si cambia in un punto solo, le tre righe `--color-brand*` in `src/client/styles/index.css`, più le tre del tema scuro. Pulsanti, sfondo, riquadro scuro e focus si adeguano da soli.
-- **Colori dell'aura:** azzurro per quella guadagnata, arancione per quella persa (`--color-up*`, `--color-down*`). Il segno + o − c'è sempre, così si distinguono anche con il daltonismo.
+- **Colori dell'aura:** verde per quella guadagnata, rosso per quella persa (`--color-up*`, `--color-down*`). Il segno + o − c'è sempre, così si distinguono anche senza i colori.
 - **Icone:** si rigenerano con `npm run icons`.
 
 ## Sicurezza in breve

@@ -51,13 +51,13 @@
   --color-info-soft: #e7f2fb;
   --color-info-ink: #0b5c8a;
 
-  /* linguaggio dei colori dell'aura: azzurro = guadagnata, arancione = persa (mai verde/rosso) */
-  --color-up: #2a78d6;
-  --color-up-ink: #1c5aa8;
-  --color-up-soft: #e7f0fb;
-  --color-down: #eb6834;
-  --color-down-ink: #b3401e;
-  --color-down-soft: #fcece6;
+  /* linguaggio dei colori dell'aura: verde = guadagnata, rosso = persa (sempre insieme al segno + / −) */
+  --color-up: #16a34a;
+  --color-up-ink: #0f7a37;
+  --color-up-soft: #e6f6ec;
+  --color-down: #dc2626;
+  --color-down-ink: #b21d1d;
+  --color-down-soft: #fdeaea;
 
   --ease-spring: cubic-bezier(0.32, 1.15, 0.52, 1); /* supera di poco e torna */
   --ease-soft: cubic-bezier(0.22, 1, 0.36, 1);
@@ -132,12 +132,12 @@
   --color-info-soft: #112a3b;
   --color-info-ink: #7cc7ee;
 
-  --color-up: #4a93ee;
-  --color-up-ink: #8cbcff;
-  --color-up-soft: #142538;
-  --color-down: #f07a47;
-  --color-down-ink: #ffa47c;
-  --color-down-soft: #3a2116;
+  --color-up: #22c55e;
+  --color-up-ink: #5fdc8c;
+  --color-up-soft: #14301f;
+  --color-down: #ef4444;
+  --color-down-ink: #ff8a8a;
+  --color-down-soft: #3a1c1c;
 
   --wall-a: color-mix(in srgb, var(--color-brand) 22%, transparent);
   --wall-b: rgba(40, 100, 200, 0.16);
@@ -312,10 +312,10 @@
   }
   /* colori dell'aura dentro il riquadro scuro (più chiari, si leggono sul nero) */
   .hero-surface .text-up-ink {
-    color: #8cbcff;
+    color: #5fdc8c;
   }
   .hero-surface .text-down-ink {
-    color: #ffa47c;
+    color: #ff8a8a;
   }
   .hero-surface .text-muted {
     color: rgb(255 255 255 / 0.75);

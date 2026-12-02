@@ -55,7 +55,7 @@ export function Comments({ post, isAdmin }: { post: Post; isAdmin: boolean }) {
           <ul className="mb-4 space-y-3">
             {list.map((c) => (
               <li key={c.id} className="animate-fade-in flex gap-3">
-                <Avatar user={c.author} size={36} />
+                <Avatar user={c.author} size={40} />
                 <div className="min-w-0 flex-1">
                   <p className="text-sm">
                     <span className="font-semibold">{c.author.displayName}</span> <span className="text-muted">· {timeAgo(c.createdAt, now)}</span>

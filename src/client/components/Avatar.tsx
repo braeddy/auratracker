@@ -21,11 +21,11 @@ export function Avatar({ user, size = 40, className }: { user: Pick<UserPublic, 
   const rem = size / 16;
   return (
     <span
-      className={cx("relative inline-grid shrink-0 place-items-center overflow-hidden rounded-full font-bold text-white", className)}
+      className={cx("relative inline-grid shrink-0 place-items-center overflow-hidden rounded-full align-middle font-bold text-white", className)}
       style={{ width: `${rem}rem`, height: `${rem}rem`, fontSize: `${rem * 0.4}rem`, background: colorFor(user.id) }}
       aria-hidden
     >
-      {user.avatarUrl ? <img src={user.avatarUrl} alt="" className="size-full object-cover" loading="lazy" /> : initials}
+      {user.avatarUrl ? <img src={user.avatarUrl} alt="" className="block size-full object-cover" loading="lazy" /> : initials}
     </span>
   );
 }
