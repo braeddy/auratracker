@@ -9,10 +9,11 @@ import { groupRoutes, inviteRoutes } from "./routes/groups";
 import { meRoutes } from "./routes/me";
 import { notificationRoutes } from "./routes/notifications";
 import { pushRoutes, settingsRoutes } from "./routes/push";
-import { groupPostRoutes, postRoutes } from "./routes/posts";
+import { feedRoutes, postRoutes } from "./routes/posts";
 import { commentRoutes, postSocialRoutes } from "./routes/social";
-import { friendFeedRoutes, friendRoutes, userRoutes } from "./routes/friends";
-import { statsRoutes } from "./routes/stats";
+import { friendRoutes, userRoutes } from "./routes/friends";
+import { statsRoutes, userProfileRoutes } from "./routes/stats";
+import { catchUpLegacyPosts } from "./services/legacy";
 import { flushPush } from "./services/push";
 import { cleanupOrphanUploads } from "./services/uploads";
 import { closeExpiredPosts } from "./services/voting";
@@ -51,7 +52,6 @@ app.route("/auth", authRoutes);
 // Da qui in poi serve una sessione valida.
 app.use("*", requireAuth);
 app.route("/me", meRoutes);
-app.route("/groups/:groupId/posts", groupPostRoutes);
 app.route("/groups", statsRoutes);
 app.route("/groups", groupRoutes);
 app.route("/posts", postRoutes);
@@ -63,8 +63,9 @@ app.route("/uploads", uploadRoutes);
 app.route("/files", fileRoutes);
 app.route("/push", pushRoutes);
 app.route("/users", userRoutes);
+app.route("/users", userProfileRoutes);
 app.route("/friends", friendRoutes);
-app.route("/feed", friendFeedRoutes);
+app.route("/feed", feedRoutes);
 app.route("/me/settings", settingsRoutes);
 
 app.notFound((c) => c.json(errorBody("NOT_FOUND", "Endpoint non trovato."), 404));
@@ -77,6 +78,8 @@ export default {
     ctx.waitUntil(
       (async () => {
         const now = Date.now();
+        // Post nati nelle vecchie tabelle dei gruppi durante il deploy della migrazione 0007.
+        await catchUpLegacyPosts(env.DB, now);
         const result = await closeExpiredPosts(env.DB, { now, limit: 500 });
         await env.DB.batch([
           env.DB.prepare("DELETE FROM sessions WHERE expires_at <= ?").bind(now),

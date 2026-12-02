@@ -64,6 +64,12 @@ export function ProfilePage() {
           </div>
         )}
 
+        <Section>
+          <RowList>
+            <RowLink to={`/u/${me.id}`} icon="✨" title="La tua aura" detail="Andamento, record e post su di te" />
+          </RowList>
+        </Section>
+
         <Section title="Il tuo nome">
           <form onSubmit={onSubmit} className="space-y-4 rounded-2xl bg-card p-4" noValidate>
             <Field label="Nome visualizzato" name="displayName" defaultValue={me.displayName} hint="È il nome che vedono gli amici." error={error} />

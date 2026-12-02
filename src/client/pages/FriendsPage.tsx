@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import type { FriendStatus, UserPublic } from "../../shared/types";
 import { useFriendAction, useFriends, useUserSearch } from "../api/friends";
-import { FriendRow } from "../components/FriendPostCard";
+import { FriendRow } from "../components/FriendRow";
 import { CloseIcon } from "../components/icons";
 import { EmptyState, ErrorBox, Page, Section, Spinner, TopBar, cx, inputClass } from "../components/ui";
 import { useToast } from "../lib/toast";
@@ -118,7 +118,7 @@ export function FriendsPage() {
               <Section title={friends.data.friends.length ? `I tuoi amici · ${friends.data.friends.length}` : "I tuoi amici"}>
                 {friends.data.friends.length === 0 ? (
                   <EmptyState emoji="🤝" title="Ancora nessun amico">
-                    Cerca qualcuno qui sopra e mandagli una richiesta: nella Home vedrai i post che lo riguardano, anche dei suoi gruppi.
+                    Cerca qualcuno qui sopra e mandagli una richiesta: nella Home vedrai i post che lo riguardano e potrai votarli.
                   </EmptyState>
                 ) : (
                   <div className="divide-y divide-line overflow-hidden rounded-2xl bg-card">

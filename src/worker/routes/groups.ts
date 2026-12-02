@@ -3,9 +3,8 @@ import { groupSchema, inviteCodeSchema, memberRoleSchema } from "../../shared/sc
 import type { GroupDetail, GroupSummary, InvitePreview, Member, Role } from "../../shared/types";
 import { randomInviteCode } from "../lib/crypto";
 import { hitLimit } from "../lib/ratelimit";
-import { deletePrefix } from "../services/uploads";
 import { ApiError } from "../lib/errors";
-import { PENDING_VOTES_SQL, requireAdmin, requireMember } from "../lib/membership";
+import { requireAdmin, requireMember } from "../lib/membership";
 import { parse, readJson } from "../lib/validate";
 import { toUserPublic, type AppEnv, type UserRow } from "../types";
 
@@ -20,7 +19,7 @@ interface GroupRow {
   role: Role;
   aura: string;
   member_count: number;
-  pending_votes: number;
+  my_rank: number;
 }
 
 function toSummary(r: GroupRow): GroupSummary {
@@ -33,20 +32,22 @@ function toSummary(r: GroupRow): GroupSummary {
     role: r.role,
     myAura: r.aura,
     memberCount: r.member_count,
-    pendingVotes: r.pending_votes,
+    myRank: r.my_rank,
   };
 }
 
+// L'aura è quella totale dell'utente; il gruppo serve solo a confrontarsi in classifica.
 const GROUP_SELECT = `
   SELECT g.id, g.name, g.description, g.emoji, g.image_key, g.invite_code, g.created_at,
-         gm.role, gm.aura,
+         gm.role, me.aura,
          (SELECT COUNT(*) FROM group_members x WHERE x.group_id = g.id) AS member_count,
-         (${PENDING_VOTES_SQL}) AS pending_votes
-    FROM group_members gm JOIN groups g ON g.id = gm.group_id
+         1 + (SELECT COUNT(*) FROM group_members x JOIN users ux ON ux.id = x.user_id
+               WHERE x.group_id = g.id AND ux.aura_sort > me.aura_sort) AS my_rank
+    FROM group_members gm JOIN groups g ON g.id = gm.group_id JOIN users me ON me.id = gm.user_id
    WHERE gm.user_id = ?1`;
 
 async function loadGroup(db: D1Database, groupId: string, userId: string): Promise<GroupDetail> {
-  const r = await db.prepare(`${GROUP_SELECT} AND g.id = ?3`).bind(userId, Date.now(), groupId).first<GroupRow>();
+  const r = await db.prepare(`${GROUP_SELECT} AND g.id = ?2`).bind(userId, groupId).first<GroupRow>();
   if (!r) throw new ApiError("NOT_MEMBER");
   return { ...toSummary(r), inviteCode: r.invite_code, createdAt: r.created_at };
 }
@@ -64,8 +65,8 @@ export const groupRoutes = new Hono<AppEnv>();
 
 groupRoutes.get("/", async (c) => {
   const me = c.get("user");
-  const { results } = await c.env.DB.prepare(`${GROUP_SELECT} ORDER BY pending_votes > 0 DESC, g.name COLLATE NOCASE`)
-    .bind(me.id, Date.now())
+  const { results } = await c.env.DB.prepare(`${GROUP_SELECT} ORDER BY g.name COLLATE NOCASE`)
+    .bind(me.id)
     .all<GroupRow>();
   return c.json({ groups: results.map(toSummary) });
 });
@@ -158,32 +159,13 @@ groupRoutes.delete("/:groupId/members/:userId", async (c) => {
     .first<{ n: number }>();
 
   if (!remaining?.n) {
-    // Ultimo membro: il gruppo viene eliminato (cascade su post, voti, ecc.).
+    // Ultimo membro: il gruppo viene eliminato. I post non appartengono ai gruppi: restano tutti.
     await db.prepare("DELETE FROM groups WHERE id = ?").bind(groupId).run();
-    // Via anche le foto del gruppo su R2 (in background, non serve aspettare).
-    c.executionCtx.waitUntil(deletePrefix(c.env.BUCKET, `posts/${groupId}/`));
     return c.json({ ok: true, groupDeleted: true });
   }
 
-  const now = Date.now();
-  const stmts: D1PreparedStatement[] = [
-    db.prepare(
-      `UPDATE posts SET vote_rev = vote_rev + 1
-        WHERE group_id = ?2 AND status = 'open' AND id IN (SELECT post_id FROM votes WHERE user_id = ?1)`,
-    ).bind(userId, groupId),
-    // I suoi voti sui post ancora aperti non contano più.
-    db.prepare(
-      "DELETE FROM votes WHERE user_id = ?1 AND post_id IN (SELECT id FROM posts WHERE group_id = ?2 AND status = 'open')",
-    ).bind(userId, groupId),
-    // I post aperti che lo riguardano vengono annullati: non c'è più nessuno a cui assegnare l'aura.
-    db.prepare(
-      `UPDATE posts SET status = 'invalid', closed_at = ?3, result_voters = (SELECT COUNT(*) FROM votes v WHERE v.post_id = posts.id)
-        WHERE group_id = ?1 AND target_user_id = ?2 AND status = 'open'`,
-    ).bind(groupId, userId, now),
-    db.prepare("DELETE FROM group_members WHERE group_id = ? AND user_id = ?").bind(groupId, userId),
-    // L'aura è per gruppo: chi esce e poi rientra riparte da 0, quindi via anche lo storico.
-    db.prepare("DELETE FROM aura_history WHERE group_id = ? AND user_id = ?").bind(groupId, userId),
-  ];
+  // Uscire da un gruppo non tocca né i post né l'aura: si lascia solo la classifica.
+  const stmts: D1PreparedStatement[] = [db.prepare("DELETE FROM group_members WHERE group_id = ? AND user_id = ?").bind(groupId, userId)];
   if (target.role === "admin") {
     // Se esce l'ultimo admin, diventa admin il membro più anziano.
     stmts.push(

@@ -8,9 +8,6 @@ import { toUserPublic, type AppEnv } from "../types";
 
 const PAGE_SIZE = 30;
 
-/** Solo notifiche dei gruppi di cui l'utente fa ancora parte. */
-const VISIBLE = `n.user_id = ?1 AND (n.group_id IS NULL OR EXISTS (SELECT 1 FROM group_members gm WHERE gm.group_id = n.group_id AND gm.user_id = ?1))`;
-
 export const notificationRoutes = new Hono<AppEnv>();
 
 notificationRoutes.get("/", async (c) => {
@@ -18,20 +15,16 @@ notificationRoutes.get("/", async (c) => {
   const cursorParam = c.req.query("cursor");
   const cursor = cursorParam ? decodeCursor(cursorParam) : null;
   if (cursorParam && !cursor) throw new ApiError("BAD_REQUEST", "Cursore di paginazione non valido.");
-  // Un solo elenco: notifiche dei post + notifiche di amicizia (tabella a parte).
   const { results } = await c.env.DB.prepare(
-    `SELECT x.id, x.type, x.post_id, x.read_at, x.created_at,
-            g.id AS g_id, g.name AS g_name, g.emoji AS g_emoji,
-            u.id AS u_id, u.username AS u_username, u.display_name AS u_display_name, u.avatar_key AS u_avatar_key
-       FROM (
-         SELECT n.id, n.type, n.post_id, n.read_at, n.created_at, n.group_id, n.actor_id FROM notifications n WHERE ${VISIBLE}
-         UNION ALL
-         SELECT f.id, f.type, NULL, f.read_at, f.created_at, NULL, f.actor_id FROM friend_notifications f WHERE f.user_id = ?1
-       ) x
-       LEFT JOIN groups g ON g.id = x.group_id
-       LEFT JOIN users u ON u.id = x.actor_id
-      ${cursor ? "WHERE (x.created_at < ?2 OR (x.created_at = ?2 AND x.id < ?3))" : ""}
-      ORDER BY x.created_at DESC, x.id DESC
+    `SELECT n.id, n.type, n.post_id, n.read_at, n.created_at,
+            a.id AS a_id, a.username AS a_username, a.display_name AS a_display_name, a.avatar_key AS a_avatar_key,
+            t.id AS t_id, t.username AS t_username, t.display_name AS t_display_name, t.avatar_key AS t_avatar_key
+       FROM user_notifications n
+       LEFT JOIN users a ON a.id = n.actor_id
+       LEFT JOIN feed_posts p ON p.id = n.post_id
+       LEFT JOIN users t ON t.id = p.target_user_id
+      WHERE n.user_id = ?1 ${cursor ? "AND (n.created_at < ?2 OR (n.created_at = ?2 AND n.id < ?3))" : ""}
+      ORDER BY n.created_at DESC, n.id DESC
       LIMIT ${PAGE_SIZE + 1}`,
   )
     .bind(me.id, ...(cursor ? [cursor.createdAt, cursor.id] : []))
@@ -41,22 +34,25 @@ notificationRoutes.get("/", async (c) => {
       post_id: string | null;
       read_at: number | null;
       created_at: number;
-      g_id: string | null;
-      g_name: string | null;
-      g_emoji: string | null;
-      u_id: string | null;
-      u_username: string | null;
-      u_display_name: string | null;
-      u_avatar_key: string | null;
+      a_id: string | null;
+      a_username: string | null;
+      a_display_name: string | null;
+      a_avatar_key: string | null;
+      t_id: string | null;
+      t_username: string | null;
+      t_display_name: string | null;
+      t_avatar_key: string | null;
     }>();
+  const user = (id: string | null, username: string | null, name: string | null, avatar: string | null) =>
+    id ? toUserPublic({ id, username: username!, display_name: name!, avatar_key: avatar }) : null;
   const items: AppNotification[] = results.slice(0, PAGE_SIZE).map((r) => ({
     id: r.id,
     type: r.type,
     postId: r.post_id,
     read: r.read_at !== null,
     createdAt: r.created_at,
-    group: r.g_id ? { id: r.g_id, name: r.g_name!, emoji: r.g_emoji! } : null,
-    actor: r.u_id ? toUserPublic({ id: r.u_id, username: r.u_username!, display_name: r.u_display_name!, avatar_key: r.u_avatar_key }) : null,
+    actor: user(r.a_id, r.a_username, r.a_display_name, r.a_avatar_key),
+    target: user(r.t_id, r.t_username, r.t_display_name, r.t_avatar_key),
   }));
   const last = items.at(-1);
   const page: Page<AppNotification> = { items, nextCursor: results.length > PAGE_SIZE && last ? encodeCursor(last.createdAt, last.id) : null };
@@ -64,10 +60,7 @@ notificationRoutes.get("/", async (c) => {
 });
 
 notificationRoutes.get("/unread-count", async (c) => {
-  const row = await c.env.DB.prepare(
-    `SELECT (SELECT COUNT(*) FROM notifications n WHERE ${VISIBLE} AND n.read_at IS NULL)
-          + (SELECT COUNT(*) FROM friend_notifications f WHERE f.user_id = ?1 AND f.read_at IS NULL) AS n`,
-  )
+  const row = await c.env.DB.prepare("SELECT COUNT(*) AS n FROM user_notifications WHERE user_id = ? AND read_at IS NULL")
     .bind(c.get("user").id)
     .first<{ n: number }>();
   return c.json({ count: row?.n ?? 0 });
@@ -80,15 +73,11 @@ notificationRoutes.post("/read", async (c) => {
   const now = Date.now();
   if (ids && ids.length > 0) {
     const ph = ids.map((_, i) => `?${i + 3}`).join(",");
-    await c.env.DB.batch(
-      ["notifications", "friend_notifications"].map((t) =>
-        c.env.DB.prepare(`UPDATE ${t} SET read_at = ?2 WHERE user_id = ?1 AND read_at IS NULL AND id IN (${ph})`).bind(me.id, now, ...ids),
-      ),
-    );
+    await c.env.DB.prepare(`UPDATE user_notifications SET read_at = ?2 WHERE user_id = ?1 AND read_at IS NULL AND id IN (${ph})`)
+      .bind(me.id, now, ...ids)
+      .run();
   } else {
-    await c.env.DB.batch(
-      ["notifications", "friend_notifications"].map((t) => c.env.DB.prepare(`UPDATE ${t} SET read_at = ? WHERE user_id = ? AND read_at IS NULL`).bind(now, me.id)),
-    );
+    await c.env.DB.prepare("UPDATE user_notifications SET read_at = ? WHERE user_id = ? AND read_at IS NULL").bind(now, me.id).run();
   }
   return c.json({ ok: true });
 });

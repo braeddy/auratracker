@@ -1,50 +1,67 @@
 import { env } from "cloudflare:workers";
 import { describe, expect, it } from "vitest";
-import type { GroupDetail, LeaderboardEntry, MemberProfile, Post } from "../src/shared/types";
-import { newUser } from "./helpers";
+import type { GroupDetail, LeaderboardEntry, UserProfile } from "../src/shared/types";
+import { befriend, circle, createPost, newUser, type User } from "./helpers";
 
 const DAY = 24 * 60 * 60 * 1000;
 
 async function setup(n = 4) {
-  const users = [];
-  for (let i = 0; i < n; i++) users.push(await newUser());
+  const users = await circle(n);
   const g = (await users[0]!.post<{ group: GroupDetail }>("/groups", { name: "Classifica" })).body.group;
   for (const u of users.slice(1)) await u.post(`/invites/${g.inviteCode}/join`);
   return { g, users };
 }
 
-async function setAura(groupId: string, userId: string, aura: bigint) {
-  await env.DB.prepare("UPDATE group_members SET aura = ?, aura_sort = ? WHERE group_id = ? AND user_id = ?")
-    .bind(aura.toString(), Number(aura), groupId, userId)
-    .run();
+async function setAura(userId: string, aura: bigint) {
+  await env.DB.prepare("UPDATE users SET aura = ?, aura_sort = ? WHERE id = ?").bind(aura.toString(), Number(aura), userId).run();
 }
 
-describe("classifica e profilo", () => {
-  it("ordina in modo esatto anche quando aura_sort (REAL) non distingue i valori", async () => {
+async function closedPost(author: User, voters: User[], targetId: string, v: string) {
+  const p = await createPost(author, targetId, v, { body: `voto ${v}` });
+  for (const u of voters) await u.put(`/posts/${p.id}/vote`, { value: v });
+  return p;
+}
+
+describe("classifica dei gruppi e profilo", () => {
+  it("la classifica usa l'aura totale e ordina in modo esatto anche quando aura_sort (REAL) non distingue", async () => {
     const { g, users } = await setup(3);
     const big = 2n ** 60n;
-    await setAura(g.id, users[0]!.id, big + 1n);
-    await setAura(g.id, users[1]!.id, big + 3n); // stesso REAL di big+1, ma maggiore
-    await setAura(g.id, users[2]!.id, -5n);
+    await setAura(users[0]!.id, big + 1n);
+    await setAura(users[1]!.id, big + 3n); // stesso REAL di big+1, ma maggiore
+    await setAura(users[2]!.id, -5n);
     const lb = (await users[0]!.get<{ leaderboard: LeaderboardEntry[] }>(`/groups/${g.id}/leaderboard`)).body.leaderboard;
     expect(lb.map((e) => e.aura)).toEqual([(big + 3n).toString(), (big + 1n).toString(), "-5"]);
     expect(lb.map((e) => e.rank)).toEqual([1, 2, 3]);
+    expect((await (await newUser()).get(`/groups/${g.id}/leaderboard`)).status).toBe(403);
+    // la posizione nel gruppo è anche nell'elenco dei gruppi
+    const groups = (await users[2]!.get<{ groups: Array<{ id: string; myRank: number; myAura: string }> }>("/groups")).body.groups;
+    expect(groups.find((x) => x.id === g.id)).toMatchObject({ myRank: 3, myAura: "-5" });
+  });
+
+  it("l'aura guadagnata fuori dal gruppo conta anche nella classifica del gruppo", async () => {
+    const { g, users } = await setup(2);
+    const [a, b] = users;
+    const [x, y] = [await newUser(), await newUser()];
+    await befriend(b!, x, y);
+    await closedPost(x, [y, a!], b!.id, "40"); // x e y non sono nel gruppo
+    const lb = (await a!.get<{ leaderboard: LeaderboardEntry[] }>(`/groups/${g.id}/leaderboard`)).body.leaderboard;
+    expect(lb[0]).toMatchObject({ aura: "40", rank: 1 });
+    expect(lb[0]!.user.id).toBe(b!.id);
   });
 
   it("andamento rispetto a 7 giorni fa", async () => {
     const { g, users } = await setup(3);
     const [a, b, c] = users;
-    const old = Date.now() - 10 * DAY;
-    await env.DB.prepare("UPDATE group_members SET joined_at = ? WHERE group_id = ?").bind(old, g.id).run();
+    await env.DB.prepare("UPDATE group_members SET joined_at = ? WHERE group_id = ?").bind(Date.now() - 10 * DAY, g.id).run();
     // 8 giorni fa: a = 100, b = 50 (a primo). Oggi: b = 500 sorpassa a = 100.
-    const post = (await a!.post<{ post: Post }>(`/groups/${g.id}/posts`, { targetUserId: c!.id, body: "x", proposedValue: "1" })).body.post;
+    const p1 = await createPost(a!, c!.id, "1");
+    const p2 = await createPost(a!, c!.id, "1");
     await env.DB.batch([
-      env.DB.prepare("INSERT INTO aura_history (id, group_id, user_id, post_id, delta, total_after, total_after_sort, created_at) VALUES ('h1', ?, ?, ?, '100', '100', 100, ?)").bind(g.id, a!.id, post.id, Date.now() - 8 * DAY),
+      env.DB.prepare("INSERT INTO aura_ledger (id, user_id, post_id, delta, total_after, total_after_sort, created_at) VALUES ('h1', ?, ?, '100', '100', 100, ?)").bind(a!.id, p1.id, Date.now() - 8 * DAY),
+      env.DB.prepare("INSERT INTO aura_ledger (id, user_id, post_id, delta, total_after, total_after_sort, created_at) VALUES ('h2', ?, ?, '50', '50', 50, ?)").bind(b!.id, p2.id, Date.now() - 8 * DAY),
     ]);
-    const post2 = (await a!.post<{ post: Post }>(`/groups/${g.id}/posts`, { targetUserId: c!.id, body: "y", proposedValue: "1" })).body.post;
-    await env.DB.prepare("INSERT INTO aura_history (id, group_id, user_id, post_id, delta, total_after, total_after_sort, created_at) VALUES ('h2', ?, ?, ?, '50', '50', 50, ?)").bind(g.id, b!.id, post2.id, Date.now() - 8 * DAY).run();
-    await setAura(g.id, a!.id, 100n);
-    await setAura(g.id, b!.id, 500n);
+    await setAura(a!.id, 100n);
+    await setAura(b!.id, 500n);
 
     const lb = (await a!.get<{ leaderboard: LeaderboardEntry[] }>(`/groups/${g.id}/leaderboard`)).body.leaderboard;
     const ea = lb.find((e) => e.user.id === a!.id)!;
@@ -53,28 +70,28 @@ describe("classifica e profilo", () => {
     expect([ea.rank, ea.weekAgoRank, ea.weekAgoAura]).toEqual([2, 1, "100"]);
   });
 
-  it("profilo del membro: totale, storico, miglior guadagno e peggior perdita, post che lo riguardano", async () => {
-    const { g, users } = await setup(4);
-    const [a, b, c, d] = users;
-    const make = async (v: string) => {
-      const p = (await a!.post<{ post: Post }>(`/groups/${g.id}/posts`, { targetUserId: d!.id, body: `voto ${v}`, proposedValue: v })).body.post;
-      await b!.put(`/posts/${p.id}/vote`, { value: v });
-      await c!.put(`/posts/${p.id}/vote`, { value: v });
-      return p;
-    };
-    await make("1000");
-    const best = await make("1000000000000");
-    const worst = await make("-999999999999");
-    await make("-3");
+  it("profilo: totale, storico, miglior guadagno e peggior perdita; visibile ad amici e compagni di gruppo", async () => {
+    const [a, b, c, d] = await circle(4);
+    await closedPost(a!, [b!, c!], d!.id, "1000");
+    const best = await closedPost(a!, [b!, c!], d!.id, "1000000000000");
+    const worst = await closedPost(a!, [b!, c!], d!.id, "-999999999999");
+    await closedPost(a!, [b!, c!], d!.id, "-3");
 
-    const prof = (await b!.get<MemberProfile>(`/groups/${g.id}/members/${d!.id}/profile`)).body;
-    expect(prof.member.aura).toBe((1000n + 1_000_000_000_000n - 999_999_999_999n - 3n).toString());
+    const prof = (await b!.get<UserProfile>(`/users/${d!.id}/profile`)).body;
+    expect(prof.aura).toBe((1000n + 1_000_000_000_000n - 999_999_999_999n - 3n).toString());
+    expect(prof.friendship).toBe("friends");
     expect(prof.history).toHaveLength(5); // punto iniziale + 4 variazioni
     expect(prof.history[0]!.total).toBe("0");
-    expect(prof.history.at(-1)!.total).toBe(prof.member.aura);
+    expect(prof.history.at(-1)!.total).toBe(prof.aura);
     expect(prof.bestGain).toEqual({ postId: best.id, delta: "1000000000000" });
     expect(prof.worstLoss).toEqual({ postId: worst.id, delta: "-999999999999" });
-    expect(prof.posts).toHaveLength(4);
-    expect((await (await newUser()).get(`/groups/${g.id}/members/${d!.id}/profile`)).status).toBe(403);
+    expect((await d!.get<UserProfile>(`/users/${d!.id}/profile`)).body.friendship).toBe("self");
+
+    const stranger = await newUser();
+    expect((await stranger.get(`/users/${d!.id}/profile`)).status).toBe(403);
+    // nello stesso gruppo (ma non amici): il profilo si vede
+    const g = (await d!.post<{ group: GroupDetail }>("/groups", { name: "Insieme" })).body.group;
+    await stranger.post(`/invites/${g.inviteCode}/join`);
+    expect((await stranger.get<UserProfile>(`/users/${d!.id}/profile`)).body.friendship).toBe("none");
   });
 });

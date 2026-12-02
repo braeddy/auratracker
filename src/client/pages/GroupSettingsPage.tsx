@@ -27,11 +27,11 @@ export function GroupSettingsPage() {
 
   return (
     <>
-      <GroupHeader group={group} section="Membri e inviti" />
+      <GroupHeader group={group} />
       <Page className="pt-0">
         {params.get("nuovo") && (
           <div className="mb-6">
-            <Notice icon={<span className="text-[1.25rem] leading-none">🎉</span>}>Gruppo creato! Ora invita i tuoi amici con il codice o il link.</Notice>
+            <Notice icon={<span className="text-[1.25rem] leading-none">🎉</span>}>Gruppo creato! Ora invita i tuoi amici con il codice o il link: vedrete chi ha più aura.</Notice>
           </div>
         )}
 
@@ -47,7 +47,7 @@ export function GroupSettingsPage() {
             <div className="divide-y divide-line overflow-hidden rounded-2xl bg-card">
               {members.data.map((m) => (
                 <div key={m.user.id} className="flex min-h-16 items-center gap-3 px-4 py-3">
-                  <Link to={`/g/${group.id}/m/${m.user.id}`} className="flex min-w-0 flex-1 items-center gap-3">
+                  <Link to={`/u/${m.user.id}`} className="flex min-w-0 flex-1 items-center gap-3">
                     <Avatar user={m.user} size={40} />
                     <span className="min-w-0">
                       <span className="block font-semibold break-words">
@@ -69,7 +69,7 @@ export function GroupSettingsPage() {
                       <button
                         className="min-h-11 rounded-full px-3 text-[0.9375rem] font-semibold text-bad-ink active:bg-bad-soft"
                         onClick={() => {
-                          if (confirm(`Togliere ${m.user.displayName} dal gruppo? Perderà la sua aura qui.`)) remove.mutate(m.user.id);
+                          if (confirm(`Togliere ${m.user.displayName} dal gruppo? La sua aura resta: esce solo dalla classifica.`)) remove.mutate(m.user.id);
                         }}
                       >
                         Rimuovi
@@ -125,7 +125,7 @@ export function GroupSettingsPage() {
           className="w-full"
           loading={remove.isPending && remove.variables === me.id}
           onClick={() => {
-            if (confirm(`Uscire da "${group.name}"? Perderai la tua aura in questo gruppo.`)) remove.mutate(me.id, { onSuccess: () => navigate("/", { replace: true }) });
+            if (confirm(`Uscire da "${group.name}"? La tua aura resta: esci solo dalla classifica.`)) remove.mutate(me.id, { onSuccess: () => navigate("/gruppi", { replace: true }) });
           }}
         >
           Esci dal gruppo

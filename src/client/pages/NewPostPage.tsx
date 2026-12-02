@@ -1,45 +1,55 @@
-import { useState } from "react";
-import { useNavigate, useSearchParams } from "react-router";
+import { useMemo, useState } from "react";
+import { Link, useNavigate, useSearchParams } from "react-router";
 import { LIMITS } from "../../shared/schemas";
-import { useMembers } from "../api/groups";
+import type { UserPublic } from "../../shared/types";
+import { useFriends } from "../api/friends";
 import { useCreatePost } from "../api/posts";
 import { MAX_VIDEO_MB, useUploadPostMedia, type UploadedMedia } from "../api/uploads";
 import { Avatar } from "../components/Avatar";
-import { CameraIcon, CheckIcon, CloseIcon } from "../components/icons";
-import { ErrorBox, Page, Section, Spinner, TopBar, cx, inputClass } from "../components/ui";
+import { CameraIcon, CheckIcon, CloseIcon, SearchIcon } from "../components/icons";
+import { EmptyState, ErrorBox, Page, Section, Spinner, TopBar, cx, inputClass } from "../components/ui";
 import { VoteInput, type VoteParse } from "../components/VoteInput";
 import { useCurrentUser } from "../lib/currentUser";
-import { useGroupContext } from "./GroupLayout";
+
+const norm = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
 
 export function NewPostPage() {
-  const { group } = useGroupContext();
   const me = useCurrentUser();
-  const members = useMembers(group.id);
-  const create = useCreatePost(group.id);
+  const friends = useFriends();
+  const create = useCreatePost();
   const navigate = useNavigate();
   const [params] = useSearchParams();
-  const [target, setTarget] = useState<string | null>(params.get("membro"));
+  const [target, setTarget] = useState<string | null>(params.get("persona"));
+  const [q, setQ] = useState("");
   const [body, setBody] = useState("");
   const [vote, setVote] = useState<VoteParse>({ ok: false, error: null });
   const [touched, setTouched] = useState(false);
   const [progress, setProgress] = useState(0);
-  const upload = useUploadPostMedia(group.id, setProgress);
+  const upload = useUploadPostMedia(setProgress);
   const [photo, setPhoto] = useState<UploadedMedia | null>(null);
 
+  // In cima «Io», poi gli amici in ordine alfabetico; la ricerca filtra per nome o username.
+  const people = useMemo<UserPublic[]>(() => {
+    const list = [...(friends.data?.friends ?? [])].sort((a, b) => a.displayName.localeCompare(b.displayName, "it"));
+    return [me, ...list];
+  }, [friends.data, me]);
+  const term = norm(q.trim().replace(/^@/, ""));
+  const shown = term ? people.filter((u) => norm(u.displayName).includes(term) || norm(u.username).includes(term)) : people;
+  const noFriends = friends.isSuccess && friends.data.friends.length === 0;
+
   const errors = {
-    target: !target ? "Scegli il membro interessato." : undefined,
+    target: !target ? "Scegli la persona." : undefined,
     body: !body.trim() ? "Racconta cosa è successo." : undefined,
     vote: !vote.ok ? (vote.error ?? "Inserisci il tuo voto.") : undefined,
   };
   const valid = !errors.target && !errors.body && !errors.vote;
-  const selected = members.data?.find((m) => m.user.id === target);
+  const selected = people.find((u) => u.id === target);
 
   return (
     <>
       <TopBar
         title="Nuovo post"
-        subtitle={`${group.emoji} ${group.name}`}
-        back={`/g/${group.id}`}
+        back="/"
         right={
           <button
             type="submit"
@@ -62,60 +72,84 @@ export function NewPostPage() {
             if (!valid || !vote.ok) return;
             create.mutate(
               { targetUserId: target!, body: body.trim(), proposedValue: vote.value, imageKey: photo?.key },
-              { onSuccess: () => navigate(`/g/${group.id}`, { replace: true }) },
+              { onSuccess: (p) => navigate(`/p/${p.id}`, { replace: true }) },
             );
           }}
         >
           {/* 1. Chi e quanta aura: le due scelte che contano, insieme */}
           <Section title={target === me.id ? "Su chi e quanta aura proponi" : "Chi e quanta aura"}>
             <div className="rounded-2xl bg-card p-4">
-              {members.isPending ? (
+              {friends.isPending ? (
                 <Spinner className="text-brand-ink" />
-              ) : members.isError ? (
-                <ErrorBox error={members.error} />
+              ) : friends.isError ? (
+                <ErrorBox error={friends.error} />
               ) : (
-                <div className="no-scrollbar -mx-4 flex gap-2 overflow-x-auto px-4 pt-1 pb-2" role="radiogroup" aria-label="Chi riguarda il post">
-                  {members.data.map((m) => {
-                    const on = target === m.user.id;
-                    return (
-                      <button
-                        key={m.user.id}
-                        type="button"
-                        role="radio"
-                        aria-checked={on}
-                        onClick={() => setTarget(m.user.id)}
-                        className="flex w-[5.25rem] shrink-0 flex-col items-center gap-1.5 rounded-2xl py-1 transition-transform duration-300 ease-spring active:scale-95"
-                      >
-                        <span className="relative block leading-none">
-                          <Avatar
-                            user={m.user}
-                            size={68}
-                            className={cx("ring-offset-2 ring-offset-card transition-shadow", on ? "ring-4 ring-brand" : "ring-0 opacity-80")}
-                          />
-                          {on && (
-                            <span className="absolute -right-1 -bottom-1 grid size-7 place-items-center rounded-full bg-brand text-white ring-2 ring-card">
-                              <CheckIcon className="size-4" strokeWidth={3} />
-                            </span>
-                          )}
-                        </span>
-                        <span className={cx("w-full truncate text-center text-sm", on ? "font-bold text-brand-ink" : "font-semibold text-muted")}>
-                          {m.user.id === me.id ? "Io" : m.user.displayName.split(" ")[0]}
-                        </span>
-                      </button>
-                    );
-                  })}
-                </div>
+                <>
+                  {people.length > 6 && (
+                    <div className="relative mb-2">
+                      <SearchIcon className="pointer-events-none absolute top-1/2 left-4 size-5 -translate-y-1/2 text-muted" />
+                      <input
+                        type="search"
+                        value={q}
+                        onChange={(e) => setQ(e.target.value)}
+                        placeholder="Cerca tra i tuoi amici"
+                        aria-label="Cerca tra i tuoi amici"
+                        enterKeyHint="search"
+                        className={cx(inputClass, "h-12 rounded-full border-transparent bg-fill pl-11 [&::-webkit-search-cancel-button]:hidden")}
+                      />
+                    </div>
+                  )}
+                  <div className="no-scrollbar -mx-4 flex gap-2 overflow-x-auto px-4 pt-1 pb-2" role="radiogroup" aria-label="Chi riguarda il post">
+                    {shown.map((u) => {
+                      const on = target === u.id;
+                      return (
+                        <button
+                          key={u.id}
+                          type="button"
+                          role="radio"
+                          aria-checked={on}
+                          onClick={() => setTarget(u.id)}
+                          className="flex w-[5.25rem] shrink-0 flex-col items-center gap-1.5 rounded-2xl py-1 transition-transform duration-300 ease-spring active:scale-95"
+                        >
+                          <span className="relative block leading-none">
+                            <Avatar user={u} size={68} className={cx("ring-offset-2 ring-offset-card transition-shadow", on ? "ring-4 ring-brand" : "ring-0 opacity-80")} />
+                            {on && (
+                              <span className="absolute -right-1 -bottom-1 grid size-7 place-items-center rounded-full bg-brand text-white ring-2 ring-card">
+                                <CheckIcon className="size-4" strokeWidth={3} />
+                              </span>
+                            )}
+                          </span>
+                          <span className={cx("w-full truncate text-center text-sm", on ? "font-bold text-brand-ink" : "font-semibold text-muted")}>
+                            {u.id === me.id ? "Io" : u.displayName.split(" ")[0]}
+                          </span>
+                        </button>
+                      );
+                    })}
+                    {shown.length === 0 && <p className="py-6 text-base text-muted">Nessun amico con «{q.trim()}».</p>}
+                  </div>
+                  {noFriends && (
+                    <EmptyState emoji="🤝" title="Ancora nessun amico">
+                      Puoi scrivere solo su di te o sui tuoi amici, e a votare sono gli amici della persona.{" "}
+                      <Link to="/amici" className="font-semibold text-brand-ink">
+                        Trova amici
+                      </Link>
+                    </EmptyState>
+                  )}
+                </>
               )}
               {touched && errors.target && <p className="px-1 text-sm font-semibold text-bad-ink">{errors.target}</p>}
-              {target === me.id && <p className="px-1 text-sm text-muted">È su di te: non puoi votarlo, decideranno gli altri.</p>}
+              {target === me.id && <p className="px-1 text-sm text-muted">È su di te: non puoi votarlo, decideranno i tuoi amici.</p>}
 
               <div className="mt-3 border-t border-line pt-4">
-                <VoteInput big onChange={setVote} subject={selected ? (selected.user.id === me.id ? "te" : selected.user.displayName.split(" ")[0]) : undefined} />
+                <VoteInput big onChange={setVote} subject={selected ? (selected.id === me.id ? "te" : selected.displayName.split(" ")[0]) : undefined} />
               </div>
               {touched && !vote.ok && !vote.error && <p className="mt-2 text-center text-sm font-semibold text-bad-ink">{errors.vote}</p>}
             </div>
             <p className="mt-2 px-1 text-sm text-muted">
-              {target === me.id ? "Decidono gli altri." : "È il tuo voto: gli altri votano in segreto."} La votazione resta aperta 24 ore o finché non votano tutti.
+              {target === me.id
+                ? "Votano i tuoi amici, in segreto."
+                : `È il tuo voto: votano in segreto gli amici di ${selected ? selected.displayName.split(" ")[0] : "chi scegli"}.`}{" "}
+              La votazione resta aperta 24 ore o finché non votano tutti.
             </p>
           </Section>
 

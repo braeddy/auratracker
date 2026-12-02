@@ -1,20 +1,18 @@
 import { Hono } from "hono";
 import { z } from "zod";
-import type { FriendsOverview, FriendUser, Page, Post } from "../../shared/types";
+import type { FriendsOverview, FriendUser } from "../../shared/types";
 import { ApiError } from "../lib/errors";
 import { hitLimit } from "../lib/ratelimit";
 import { parse } from "../lib/validate";
 import { FRIEND_IDS_SQL, friendStatus, pair, type FriendStatus } from "../services/friends";
-import { decodeCursor, encodeCursor, queryPosts } from "../services/posts";
 import { toUserPublic, type AppEnv, type UserRow } from "../types";
 
-const PAGE_SIZE = 20;
 const MAX_FRIENDS = 500;
 const userIdSchema = z.string().regex(/^[0-9a-f-]{36}$/, { error: "Utente non valido." });
 
 function friendNotification(db: D1Database, userId: string, type: "friend_request" | "friend_accepted", actorId: string, now: number) {
   return db
-    .prepare("INSERT INTO friend_notifications (id, user_id, type, actor_id, created_at) VALUES (?, ?, ?, ?, ?)")
+    .prepare("INSERT INTO user_notifications (id, user_id, type, actor_id, created_at) VALUES (?, ?, ?, ?, ?)")
     .bind(crypto.randomUUID(), userId, type, actorId, now);
 }
 
@@ -85,7 +83,7 @@ friendRoutes.post("/:userId", async (c) => {
     await c.env.DB.batch([
       c.env.DB.prepare("UPDATE friendships SET status = 'accepted', accepted_at = ? WHERE user_a = ? AND user_b = ? AND status = 'pending'").bind(now, a, b),
       // la richiesta ricevuta non serve più nell'elenco; chi l'aveva mandata viene avvisato
-      c.env.DB.prepare("DELETE FROM friend_notifications WHERE user_id = ? AND actor_id = ? AND type = 'friend_request'").bind(me.id, other),
+      c.env.DB.prepare("DELETE FROM user_notifications WHERE user_id = ? AND actor_id = ? AND type = 'friend_request'").bind(me.id, other),
       friendNotification(c.env.DB, other, "friend_accepted", me.id, now),
     ]);
   } else if (status === "none") {
@@ -111,45 +109,8 @@ friendRoutes.delete("/:userId", async (c) => {
     c.env.DB.prepare("DELETE FROM friendships WHERE user_a = ? AND user_b = ?").bind(a, b),
     // una richiesta annullata o rifiutata sparisce anche dalle notifiche
     c.env.DB.prepare(
-      "DELETE FROM friend_notifications WHERE type = 'friend_request' AND ((user_id = ?1 AND actor_id = ?2) OR (user_id = ?2 AND actor_id = ?1))",
+      "DELETE FROM user_notifications WHERE type = 'friend_request' AND ((user_id = ?1 AND actor_id = ?2) OR (user_id = ?2 AND actor_id = ?1))",
     ).bind(me.id, other),
   ]);
   return c.json({ status: "none" satisfies FriendStatus });
-});
-
-/**
- * Post che riguardano i tuoi amici, da tutti i gruppi (anche quelli di cui non fai parte).
- * Dove non sei membro il post è in sola lettura: canVote è false e i voti restano segreti come per tutti.
- */
-export const friendFeedRoutes = new Hono<AppEnv>();
-
-friendFeedRoutes.get("/", async (c) => {
-  const me = c.get("user");
-  const cursorParam = c.req.query("cursor");
-  const cursor = cursorParam ? decodeCursor(cursorParam) : null;
-  if (cursorParam && !cursor) throw new ApiError("BAD_REQUEST", "Cursore di paginazione non valido.");
-  const where = [`p.target_user_id IN (${FRIEND_IDS_SQL})`];
-  const binds: unknown[] = [];
-  if (cursor) {
-    where.push("(p.created_at < ?2 OR (p.created_at = ?2 AND p.id < ?3))");
-    binds.push(cursor.createdAt, cursor.id);
-  }
-  const rows = await queryPosts(c.env.DB, me.id, where.join(" AND "), binds, `ORDER BY p.created_at DESC, p.id DESC LIMIT ${PAGE_SIZE + 1}`);
-  const items = rows.slice(0, PAGE_SIZE);
-  const last = items.at(-1);
-
-  const groupIds = [...new Set(items.map((p) => p.groupId))];
-  const groups: Record<string, { name: string; emoji: string }> = {};
-  if (groupIds.length) {
-    const { results } = await c.env.DB.prepare(`SELECT id, name, emoji FROM groups WHERE id IN (${groupIds.map((_, i) => `?${i + 1}`).join(",")})`)
-      .bind(...groupIds)
-      .all<{ id: string; name: string; emoji: string }>();
-    for (const g of results) groups[g.id] = { name: g.name, emoji: g.emoji };
-  }
-  const page: Page<Post> & { groups: typeof groups } = {
-    items,
-    nextCursor: rows.length > PAGE_SIZE && last ? encodeCursor(last.createdAt, last.id) : null,
-    groups,
-  };
-  return c.json(page);
 });

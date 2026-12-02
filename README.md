@@ -1,6 +1,6 @@
 # AuraTracker ✨
 
-Il gioco dell'aura tra amici. Nel gruppo qualcuno racconta cosa ha fatto un membro e propone quanta **aura** gli spetta (positiva o negativa, fino a ±1.000 miliardi). Gli altri votano in segreto. Quando la votazione si chiude, il membro riceve la **media dei voti** e la classifica si aggiorna.
+Il gioco dell'aura tra amici. È un piccolo social: racconti cosa ha fatto un tuo amico e proponi quanta **aura** gli spetta (positiva o negativa, fino a ±1.000 miliardi). Gli amici di quella persona votano in segreto. Quando la votazione si chiude, riceve la **media dei voti** sulla sua aura (una sola per persona). I **gruppi** servono solo per le classifiche: chi del gruppo ha più aura.
 
 È un'app web installabile (PWA), pensata per il telefono e tutta in italiano. Gira interamente su Cloudflare:
 
@@ -17,8 +17,11 @@ Il gioco dell'aura tra amici. Nel gruppo qualcuno racconta cosa ha fatto un memb
 
 ## Regole del gioco
 
-- **Post.** Un membro sceglie chi riguarda il post (anche sé stesso), scrive cosa è successo e propone un voto. Se il post riguarda un altro membro, la proposta conta come il **voto dell'autore**. Se riguarda l'autore stesso, lui non vota.
-- **Chi vota.** Votano i membri che erano già nel gruppo quando il post è stato pubblicato, tranne il membro interessato. Servono almeno 2 votanti possibili.
+- **Amici.** Ci si cerca per @username e ci si manda una richiesta di amicizia. Nella Home c'è un unico feed, dal più recente: i post scritti da un tuo amico o su un tuo amico (e quelli su di te).
+- **Post.** Con il «+» scegli un amico (o te stesso, «Io»), scrivi cosa è successo, aggiungi se vuoi una foto o un video e proponi un voto. I post non appartengono a nessun gruppo. Puoi scrivere solo su di te o sui tuoi amici.
+- **Chi vota.** Votano solo gli **amici della persona interessata**, mai lei stessa. L'elenco degli aventi diritto viene fissato quando il post nasce: chi diventa amico dopo non vota e non cambia il conteggio. Se l'autore è amico della persona (cioè sempre, tranne quando scrive su di sé), la sua proposta conta come il suo voto. Servono almeno 2 aventi diritto.
+- **Chi vede.** Un post lo vedono l'autore, la persona interessata, gli amici di entrambi e chi è tra gli aventi diritto. Chi lo vede ma non vota può solo guardare.
+- **Aura.** Ogni persona ha **un'aura sola**, con lo storico per il grafico e i record. Le classifiche dei gruppi ordinano i membri per aura totale, con il podio e l'andamento rispetto a 7 giorni fa.
 - **Segretezza.** Finché la votazione è aperta il server non invia a nessuno né i voti altrui né la media. Si vedono solo quanti hanno votato e il proprio voto, che si può modificare.
 - **Chiusura.** La votazione si chiude dopo 24 ore oppure appena hanno votato tutti. Con meno di 2 voti è **non valida** e non assegna aura.
 - **Calcolo.** Si usa la media aritmetica con interi esatti (BigInt: nessuna perdita di precisione oltre 2⁵³). Si arrotonda all'intero più vicino e i casi a metà vanno lontano da zero (2,5 → 3; −2,5 → −3).
@@ -88,7 +91,24 @@ npm run db:migrate:remote    # = npx wrangler d1 migrations apply auratracker-db
 npx wrangler d1 migrations list auratracker-db --remote
 ```
 
-Per crearne una nuova: `npx wrangler d1 migrations create auratracker-db descrizione_breve`. Ad oggi: `0001_init`, `0002_uploads` (registro dei file su R2) `0003_vote_rev` (contatore usato per chiudere le votazioni senza perdere voti) `0004_push_settings` (abbonamenti push e impostazioni) `0005_friendships` (amicizie) e `0006_friend_notifications` (notifiche di amicizia, in una tabella a parte per non modificare quella esistente).
+Per crearne una nuova: `npx wrangler d1 migrations create auratracker-db descrizione_breve`. Ad oggi: `0001_init`, `0002_uploads` (registro dei file su R2) `0003_vote_rev` (contatore usato per chiudere le votazioni senza perdere voti) `0004_push_settings` (abbonamenti push e impostazioni) `0005_friendships` (amicizie) `0006_friend_notifications` (notifiche di amicizia, in una tabella a parte per non modificare quella esistente) e `0007_social_amici` (passaggio dai gruppi agli amici, vedi sotto).
+
+#### La migrazione 0007: dai gruppi agli amici
+
+SQLite (e quindi D1) non permette di togliere colonne o vincoli senza ricostruire le tabelle, e la regola del progetto vieta `DROP`. Per questo il modello ad amici vive in **tabelle nuove** e la 0007 ci **copia** i dati esistenti, con gli stessi id (i vecchi link continuano a funzionare):
+
+| Prima (gruppi) | Ora (amici) | Come viene copiato |
+|---|---|---|
+| `posts` | `feed_posts` | tutti i post, aperti e chiusi; il gruppo resta solo come informazione (`legacy_group_id`) |
+| — | `feed_post_voters` | per ogni post, gli aventi diritto del vecchio gruppo (membri presenti alla pubblicazione, tranne l'interessato) più chi aveva già votato |
+| `votes`, `comments`, `reactions` | `feed_votes`, `feed_comments`, `feed_reactions` | copia uno a uno |
+| `group_members.aura` | `users.aura` (colonna nuova) | **somma** dell'aura di tutti i gruppi |
+| `aura_history` | `aura_ledger` | tutte le variazioni, con il totale ricalcolato in ordine di tempo per persona |
+| `notifications`, `friend_notifications` | `user_notifications` | copiate come già inviate (niente push doppie) |
+
+Le votazioni aperte al momento del passaggio continuano con gli aventi diritto del vecchio gruppo e con i voti già dati. Le tabelle vecchie **restano intatte**: il Worker nuovo non le usa più (tranne il cron, che per due giorni copia gli eventuali post o voti arrivati dalla versione vecchia durante il deploy).
+
+**Rollback dopo la 0007.** Tornando a una versione precedente alla 1.0.0, il Worker vecchio usa di nuovo le tabelle dei gruppi così come erano al momento della migrazione: funziona, ma non vede i post, i voti e l'aura creati dopo. Tornando poi avanti, la versione nuova ritrova i suoi dati. Prima di un rollback in produzione conviene quindi esportare il database: `npx wrangler d1 export auratracker-db --remote --output backup.sql`.
 
 ## Foto e avatar: bucket R2
 
@@ -343,7 +363,7 @@ migrations/          migrazioni D1 (solo additive)
 public/              favicon e icone PWA (rigenerabili con npm run icons)
 scripts/             generazione delle icone PNG da SVG
 src/shared/          codice comune a client e server: aura (BigInt), schemi Zod, tipi
-src/worker/          Worker Hono: rotte /api, servizi (voti, post, upload), cron
+src/worker/          Worker Hono: rotte /api (feed, post, amici, gruppi, notifiche…), servizi (voti, post, upload, push), cron
 src/client/          app React: pagine, componenti, hook delle API
 test/                test Vitest eseguiti in workerd
 wrangler.jsonc       configurazione del Worker: D1, R2, cron, asset

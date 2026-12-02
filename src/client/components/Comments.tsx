@@ -9,7 +9,8 @@ import { Avatar } from "./Avatar";
 import { ArrowUpIcon, TrashIcon } from "./icons";
 import { ErrorBox, Section, Spinner, cx, inputClass } from "./ui";
 
-export function Comments({ post, isAdmin }: { post: Post; isAdmin: boolean }) {
+/** canModerate: chi ha scritto il post può togliere anche i commenti degli altri. */
+export function Comments({ post, canModerate }: { post: Post; canModerate: boolean }) {
   const me = useCurrentUser();
   const comments = useComments(post.id);
   const add = useAddComment(post);
@@ -63,7 +64,7 @@ export function Comments({ post, isAdmin }: { post: Post; isAdmin: boolean }) {
                   {/* Testo sempre come testo: React fa l'escape. */}
                   <p className="text-base leading-snug whitespace-pre-wrap [overflow-wrap:anywhere]">{c.body}</p>
                 </div>
-                {(c.author.id === me.id || isAdmin) && (
+                {(c.author.id === me.id || canModerate) && (
                   <button aria-label="Elimina commento" className="-mt-1 -mr-2 grid size-11 shrink-0 place-items-center rounded-full text-muted hover:bg-fill" onClick={() => onDelete(c.id)}>
                     <TrashIcon className="size-5" />
                   </button>

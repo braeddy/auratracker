@@ -1,8 +1,8 @@
-import { useMutation, useQuery, useQueryClient, type InfiniteData } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { Reaction } from "../../shared/schemas";
-import type { Comment, Page, Post, ReactionCount } from "../../shared/types";
+import type { Comment, Post, ReactionCount } from "../../shared/types";
 import { del, get, post, put } from "./client";
-import { postKeys } from "./posts";
+import { updatePostInCache } from "./posts";
 
 export const commentKeys = { list: (postId: string) => ["post", postId, "comments"] as const };
 
@@ -15,11 +15,7 @@ export function useComments(postId: string) {
 }
 
 function bumpCommentCount(qc: ReturnType<typeof useQueryClient>, p: Post, delta: number) {
-  const apply = (x: Post) => (x.id === p.id ? { ...x, commentCount: Math.max(0, x.commentCount + delta) } : x);
-  qc.setQueryData<Post>(postKeys.detail(p.id), (x) => (x ? apply(x) : x));
-  qc.setQueriesData<InfiniteData<Page<Post>>>({ queryKey: ["feed", p.groupId] }, (d) =>
-    d ? { ...d, pages: d.pages.map((pg) => ({ ...pg, items: pg.items.map(apply) })) } : d,
-  );
+  updatePostInCache(qc, p.id, (x) => ({ ...x, commentCount: Math.max(0, x.commentCount + delta) }));
 }
 
 export function useAddComment(p: Post) {
@@ -45,11 +41,7 @@ export function useDeleteComment(p: Post) {
 }
 
 function applyReactions(qc: ReturnType<typeof useQueryClient>, p: Post, reactions: ReactionCount[]) {
-  const apply = (x: Post) => (x.id === p.id ? { ...x, reactions } : x);
-  qc.setQueryData<Post>(postKeys.detail(p.id), (x) => (x ? apply(x) : x));
-  qc.setQueriesData<InfiniteData<Page<Post>>>({ queryKey: ["feed", p.groupId] }, (d) =>
-    d ? { ...d, pages: d.pages.map((pg) => ({ ...pg, items: pg.items.map(apply) })) } : d,
-  );
+  updatePostInCache(qc, p.id, (x) => ({ ...x, reactions }));
 }
 
 /** Reazione con aggiornamento ottimistico (l'interfaccia risponde subito). */
@@ -68,9 +60,6 @@ export function useToggleReaction(p: Post) {
       return { prev };
     },
     onError: (_e, _v, ctx) => ctx && applyReactions(qc, p, ctx.prev),
-    onSuccess: (reactions) => {
-      applyReactions(qc, p, reactions);
-      void qc.invalidateQueries({ queryKey: ["friends", "feed"] });
-    },
+    onSuccess: (reactions) => applyReactions(qc, p, reactions),
   });
 }

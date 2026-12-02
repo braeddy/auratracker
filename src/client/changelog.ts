@@ -1,6 +1,17 @@
 /** Novità dell'app, dalla più recente. Aggiornare insieme alla "version" in package.json. */
 export const CHANGELOG: Array<{ version: string; date: string; items: string[] }> = [
   {
+    version: "1.0.0",
+    date: "2026-12-02",
+    items: [
+      "🤝 AuraTracker diventa un social tra amici: nella Home un unico feed con i post scritti dai tuoi amici o su di loro.",
+      "➕ Nuovo post: scegli l'amico (o te stesso) dalla fila in alto, anche cercandolo, poi aura, foto e cosa è successo.",
+      "🗳️ Votano solo gli amici della persona interessata (quelli che lo erano quando è nato il post).",
+      "✨ Un'aura sola per persona, con grafico e record nel profilo. I tuoi vecchi punti dei gruppi sono stati sommati.",
+      "🏆 I gruppi ora sono classifiche: podio, andamento della settimana, membri e inviti.",
+    ],
+  },
+  {
     version: "0.7.1",
     date: "2026-12-02",
     items: ["👀 Aprendo le notifiche diventano tutte lette: quelle nuove restano evidenziate finché resti nella pagina."],

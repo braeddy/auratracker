@@ -1,6 +1,7 @@
+import { env } from "cloudflare:workers";
 import { describe, expect, it } from "vitest";
 import type { GroupDetail, Post } from "../src/shared/types";
-import { Client, newUser } from "./helpers";
+import { circle, Client, createPost, newUser } from "./helpers";
 
 async function group(n = 3) {
   const users = [];
@@ -11,16 +12,13 @@ async function group(n = 3) {
 }
 
 describe("correzioni della revisione di sicurezza", () => {
-  it("chi esce e rientra non può leggere i voti dei post annullati che lo riguardavano", async () => {
-    const { g, users } = await group(4);
-    const [a, b, , d] = users;
-    const post = (await a!.post<{ post: Post }>(`/groups/${g.id}/posts`, { targetUserId: d!.id, body: "x", proposedValue: "-500" })).body.post;
-    await b!.put(`/posts/${post.id}/vote`, { value: "-900" });
-    await d!.delete(`/groups/${g.id}/members/${d!.id}`);
-    await d!.post(`/invites/${g.inviteCode}/join`);
-    const votes = await d!.get(`/posts/${post.id}/votes`);
-    expect(votes.status).toBe(403);
+  it("un post non valido non mostra mai i voti, nemmeno alla persona interessata", async () => {
+    const [a, b, , d] = await circle(4);
+    const post = await createPost(a!, d!.id, "-500");
+    await env.DB.prepare("UPDATE feed_posts SET closes_at = ? WHERE id = ?").bind(Date.now() - 1, post.id).run();
     expect((await d!.get<{ post: Post }>(`/posts/${post.id}`)).body.post.status).toBe("invalid");
+    expect((await d!.get(`/posts/${post.id}/votes`)).status).toBe(403);
+    expect((await b!.put(`/posts/${post.id}/vote`, { value: "1" })).status).toBe(409);
   });
 
   it("i tentativi di indovinare un codice invito sono limitati", async () => {

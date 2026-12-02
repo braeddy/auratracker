@@ -5,22 +5,24 @@ import { useMarkRead, useNotifications } from "../api/notifications";
 import { Avatar } from "../components/Avatar";
 import { LoadMore } from "../components/InfiniteList";
 import { EmptyState, ErrorBox, Notice, Page, Spinner, TopBar, cx } from "../components/ui";
+import { useCurrentUser } from "../lib/currentUser";
 import { timeAgo, useNow } from "../lib/time";
 import { usePushState } from "../lib/usePushState";
 
-function describe(n: AppNotification) {
+function describe(n: AppNotification, meId: string) {
   const who = n.actor?.displayName ?? "Qualcuno";
+  const about = !n.target ? "un amico" : n.target.id === meId ? "te" : n.target.displayName;
   switch (n.type) {
     case "post_about_you":
       return { icon: "👀", text: <><b className="font-semibold">{who}</b> ha pubblicato un post su di te. Scopri quanta aura rischi!</> };
     case "vote_needed":
-      return { icon: "🗳️", text: <><b className="font-semibold">{who}</b> ha aperto una votazione: manca il tuo voto.</> };
+      return { icon: "🗳️", text: <><b className="font-semibold">{who}</b> ha scritto un post su <b className="font-semibold">{about}</b>: manca il tuo voto.</> };
     case "vote_closed":
-      return { icon: "🏁", text: <>Votazione chiusa: guarda il risultato.</> };
+      return { icon: "🏁", text: <>Votazione chiusa sul post su <b className="font-semibold">{about}</b>: guarda il risultato.</> };
     case "friend_request":
       return { icon: "🤝", text: <><b className="font-semibold">{who}</b> vuole essere tuo amico. Tocca per accettare.</> };
     case "friend_accepted":
-      return { icon: "🎉", text: <><b className="font-semibold">{who}</b> ha accettato la tua richiesta: ora vedi i post che lo riguardano.</> };
+      return { icon: "🎉", text: <><b className="font-semibold">{who}</b> ha accettato la tua richiesta: ora vedi i post che lo riguardano e puoi votarli.</> };
   }
 }
 
@@ -31,6 +33,7 @@ export function NotificationsPage() {
   const now = useNow();
   const items = list.data?.pages.flatMap((p) => p.items) ?? [];
   const push = usePushState();
+  const me = useCurrentUser();
 
   // Aprendo la pagina le notifiche diventano lette (e il numero sulla campanella si azzera).
   // Quelle nuove restano evidenziate per tutta la visita, così si vede cosa è arrivato.
@@ -85,32 +88,36 @@ export function NotificationsPage() {
         {list.isError && <ErrorBox error={list.error} onRetry={() => void list.refetch()} />}
         {list.isSuccess && items.length === 0 && (
           <EmptyState emoji="🔔" title="Nessuna notifica">
-            Qui vedrai i post che ti riguardano e le votazioni da fare.
+            Qui vedrai i post su di te, le votazioni sui tuoi amici e le richieste di amicizia.
           </EmptyState>
         )}
         {items.length > 0 && (
           <ul className="divide-y divide-line overflow-hidden rounded-2xl bg-card">
             {items.map((n) => {
-              const d = describe(n);
+              const d = describe(n, me.id);
               return (
                 <li key={n.id}>
                   <button
                     className="flex min-h-16 w-full items-start gap-3 px-4 py-3 text-left hover:bg-fill/60 active:bg-fill"
                     onClick={() => {
                       if (n.type === "friend_request") navigate("/amici");
-                      else if (n.type === "friend_accepted") navigate("/");
-                      else if (n.group && n.postId) navigate(`/g/${n.group.id}/p/${n.postId}`);
-                      else if (n.group) navigate(`/g/${n.group.id}`);
+                      else if (n.type === "friend_accepted") navigate(n.actor ? `/u/${n.actor.id}` : "/amici");
+                      else if (n.postId) navigate(`/p/${n.postId}`);
                     }}
                   >
                     <span className="relative shrink-0">
-                      {n.actor ? <Avatar user={n.actor} size={44} /> : <span className="grid size-11 place-items-center rounded-full bg-fill text-[1.375rem]">{n.group?.emoji ?? "✨"}</span>}
+                      {n.actor ? (
+                        <Avatar user={n.actor} size={44} />
+                      ) : n.target ? (
+                        <Avatar user={n.target} size={44} />
+                      ) : (
+                        <span className="grid size-11 place-items-center rounded-full bg-fill text-[1.375rem]">✨</span>
+                      )}
                       <span className="absolute -right-1.5 -bottom-1 text-[1rem]">{d.icon}</span>
                     </span>
                     <span className="min-w-0 flex-1">
                       <span className={cx("block text-base leading-snug", isNew(n) && "font-semibold")}>{d.text}</span>
                       <span className="mt-0.5 block text-sm text-muted">
-                        {n.group && `${n.group.emoji} ${n.group.name} · `}
                         {timeAgo(n.createdAt, now)}
                       </span>
                     </span>

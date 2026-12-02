@@ -1,8 +1,8 @@
 import { env } from "cloudflare:workers";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { flushPush } from "../src/worker/services/push";
-import type { AppNotification, FriendsOverview, FriendUser, GroupDetail, Page, Post } from "../src/shared/types";
-import { newUser } from "./helpers";
+import type { AppNotification, FriendsOverview, FriendUser, Page, Post } from "../src/shared/types";
+import { befriend, circle, createPost, newUser, type User } from "./helpers";
 
 const PNG = Uint8Array.from(
   atob("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=="),
@@ -35,44 +35,42 @@ describe("amicizie", () => {
     expect((await a.get<{ users: FriendUser[] }>("/users/search?q=%25%25")).body.users).toEqual([]);
   });
 
-  it("nella Home vedo i post sui miei amici anche di gruppi dove non sono: solo lettura, voti segreti, foto visibile", async () => {
-    const [x, y, z, me, stranger] = [await newUser(), await newUser(), await newUser(), await newUser(), await newUser()];
-    // gruppo di x, y, z: io non ne faccio parte
-    const g = (await x.post<{ group: GroupDetail }>("/groups", { name: "Altro gruppo" })).body.group;
-    await y.post(`/invites/${g.inviteCode}/join`);
-    await z.post(`/invites/${g.inviteCode}/join`);
-    // io e z siamo amici
-    await me.post(`/friends/${z.id}`);
-    await z.post(`/friends/${me.id}`);
+  it("vedo i post sui miei amici e le loro foto; gli amici degli amici no", async () => {
+    const [x, y, z] = (await circle(3)) as [User, User, User];
+    const me = await newUser();
+    const fof = await newUser(); // amico mio, non di x/y/z
+    await befriend(me, fof);
 
-    const key = (await x.upload(`/uploads?groupId=${g.id}`, PNG)).body.key!;
-    const open = (await x.post<{ post: Post }>(`/groups/${g.id}/posts`, { targetUserId: z.id, body: "aperto", proposedValue: "777", imageKey: key })).body.post;
-    const closed = (await x.post<{ post: Post }>(`/groups/${g.id}/posts`, { targetUserId: z.id, body: "chiuso", proposedValue: "100" })).body.post;
+    const key = (await x.upload("/uploads", PNG)).body.key!;
+    const open = await createPost(x, z.id, "777", { body: "aperto", imageKey: key });
+    const closed = await createPost(x, z.id, "100", { body: "chiuso" });
     await y.put(`/posts/${closed.id}/vote`, { value: "300" });
-    await x.post(`/groups/${g.id}/posts`, { targetUserId: y.id, body: "non su un mio amico", proposedValue: "1" });
+    await createPost(x, y.id, "1", { body: "non su un mio amico" });
+    await befriend(me, z); // divento amico di z DOPO la pubblicazione
 
-    const feed = (await me.get<Page<Post> & { groups: Record<string, { name: string }> }>("/feed")).body;
+    const feed = (await me.get<Page<Post>>("/feed")).body;
     expect(feed.items.map((p) => p.body).sort()).toEqual(["aperto", "chiuso"]);
-    expect(feed.groups[g.id]?.name).toBe("Altro gruppo");
     const o = feed.items.find((p) => p.id === open.id)!;
-    expect([o.inMyGroup, o.canVote, o.proposedValue, o.result, o.myVote]).toEqual([false, false, null, null, null]);
+    expect([o.isVoter, o.canVote, o.proposedValue, o.result, o.myVote]).toEqual([false, false, null, null, null]);
     expect(JSON.stringify(o)).not.toContain("777");
-    const c = feed.items.find((p) => p.id === closed.id)!;
-    expect(c.result?.avg).toBe("200");
+    expect(feed.items.find((p) => p.id === closed.id)!.result?.avg).toBe("200");
 
-    // foto: visibile all'amico, non agli estranei
     const res = await me.raw(o.imageUrl!);
     expect(res.status).toBe(200);
     await res.body?.cancel();
-    const r403 = await stranger.raw(o.imageUrl!);
+    const r403 = await fof.raw(o.imageUrl!);
     expect(r403.status).toBe(403);
     await r403.body?.cancel();
 
-    // ma non posso votare, aprire il post del gruppo o vedere i voti
+    // non posso votare: non ero tra gli aventi diritto quando i post sono nati
     expect((await me.put(`/posts/${open.id}/vote`, { value: "1" })).status).toBe(403);
-    expect((await me.get(`/posts/${open.id}`)).status).toBe(403);
-    expect((await me.get(`/posts/${closed.id}/votes`)).status).toBe(403);
-    expect((await stranger.get<Page<Post>>("/feed")).body.items).toEqual([]);
+    expect((await me.get(`/posts/${closed.id}/votes`)).status).toBe(200); // chiuso: i voti si vedono
+    expect((await fof.get<Page<Post>>("/feed")).body.items).toEqual([]);
+
+    // tolta l'amicizia, i post spariscono
+    await me.delete(`/friends/${z.id}`);
+    expect((await me.get<Page<Post>>("/feed")).body.items).toEqual([]);
+    expect((await me.get(`/posts/${open.id}`)).status).toBe(404);
   });
 });
 

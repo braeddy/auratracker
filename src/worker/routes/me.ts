@@ -1,6 +1,8 @@
 import { Hono } from "hono";
 import { updateMeSchema } from "../../shared/schemas";
+import type { MeSummary } from "../../shared/types";
 import { readJson } from "../lib/validate";
+import { pendingVotesCount } from "./posts";
 import { ApiError } from "../lib/errors";
 import { hitLimit } from "../lib/ratelimit";
 import { putImage, readImage } from "../services/uploads";
@@ -11,6 +13,14 @@ export const meRoutes = new Hono<AppEnv>();
 meRoutes.get("/", (c) => {
   const { sessionId: _s, ...user } = c.get("user");
   return c.json({ user });
+});
+
+/** Riepilogo per la Home: aura totale e votazioni che aspettano il tuo voto. */
+meRoutes.get("/summary", async (c) => {
+  const me = c.get("user");
+  const row = await c.env.DB.prepare("SELECT aura FROM users WHERE id = ?").bind(me.id).first<{ aura: string }>();
+  const summary: MeSummary = { aura: row?.aura ?? "0", pendingVotes: await pendingVotesCount(c.env.DB, me.id) };
+  return c.json(summary);
 });
 
 meRoutes.patch("/", async (c) => {

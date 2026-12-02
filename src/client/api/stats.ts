@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import type { LeaderboardEntry, MemberProfile } from "../../shared/types";
+import type { LeaderboardEntry, UserProfile } from "../../shared/types";
 import { get } from "./client";
 
 export function useLeaderboard(groupId: string) {
@@ -10,9 +10,9 @@ export function useLeaderboard(groupId: string) {
   });
 }
 
-export function useMemberProfile(groupId: string, userId: string) {
+export function useUserProfile(userId: string) {
   return useQuery({
-    queryKey: ["leaderboard", groupId, "profile", userId],
-    queryFn: ({ signal }) => get<MemberProfile>(`/groups/${groupId}/members/${userId}/profile`, signal),
+    queryKey: ["profile", userId],
+    queryFn: ({ signal }) => get<UserProfile>(`/users/${userId}/profile`, signal),
   });
 }

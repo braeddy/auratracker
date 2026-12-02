@@ -21,13 +21,3 @@ export async function requireAdmin(db: D1Database, groupId: string, userId: stri
   if (m.role !== "admin") throw new ApiError("FORBIDDEN", "Solo gli admin del gruppo possono farlo.");
   return m;
 }
-
-/** Conta dei post aperti del gruppo che aspettano il voto dell'utente (SQL riutilizzabile). */
-export const PENDING_VOTES_SQL = `
-  SELECT COUNT(*) FROM posts p
-   WHERE p.group_id = gm.group_id
-     AND p.status = 'open'
-     AND p.closes_at > ?2
-     AND p.target_user_id <> gm.user_id
-     AND p.created_at >= gm.joined_at
-     AND NOT EXISTS (SELECT 1 FROM votes v WHERE v.post_id = p.id AND v.user_id = gm.user_id)`;

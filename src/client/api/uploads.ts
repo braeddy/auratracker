@@ -41,7 +41,7 @@ function sendWithProgress<T>(url: string, body: Blob | FormData, contentType: st
 }
 
 /** Foto (ridimensionata nel browser) o video (inviato così com'è) per un nuovo post. */
-export function useUploadPostMedia(groupId: string, onProgress: (p: number) => void) {
+export function useUploadPostMedia(onProgress: (p: number) => void) {
   return useMutation({
     mutationFn: async (file: File): Promise<UploadedMedia> => {
       onProgress(0);
@@ -49,11 +49,11 @@ export function useUploadPostMedia(groupId: string, onProgress: (p: number) => v
         if (file.size > MAX_VIDEO_MB * 1024 * 1024) {
           throw new ApiError(400, "VALIDATION", `Il video è troppo grande (massimo ${MAX_VIDEO_MB} MB). Prova con una clip più corta.`);
         }
-        const r = await sendWithProgress<{ key: string; url: string }>(`/uploads?groupId=${groupId}`, file, file.type, onProgress);
+        const r = await sendWithProgress<{ key: string; url: string }>("/uploads", file, file.type, onProgress);
         return { ...r, type: "video" };
       }
       const blob = await prepareImage(file, { maxSide: 1600 });
-      const r = await sendWithProgress<{ key: string; url: string }>(`/uploads?groupId=${groupId}`, form(blob), null, onProgress);
+      const r = await sendWithProgress<{ key: string; url: string }>("/uploads", form(blob), null, onProgress);
       return { ...r, type: "image" };
     },
   });
@@ -61,7 +61,7 @@ export function useUploadPostMedia(groupId: string, onProgress: (p: number) => v
 
 function onUserChanged(qc: ReturnType<typeof useQueryClient>, user: UserPublic) {
   qc.setQueryData(meKey, user);
-  // L'avatar compare ovunque (membri, feed, classifica): ricarica il resto.
+  // L'avatar compare ovunque (amici, feed, classifiche): ricarica il resto.
   void qc.invalidateQueries({ predicate: (q) => q.queryKey[0] !== meKey[0] });
 }
 

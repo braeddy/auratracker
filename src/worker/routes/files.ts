@@ -1,19 +1,15 @@
 import { Hono } from "hono";
 import { ApiError } from "../lib/errors";
-import { requireMember } from "../lib/membership";
-import { FRIEND_IDS_SQL } from "../services/friends";
+import { VISIBLE_SQL } from "../services/posts";
 import { hitLimit } from "../lib/ratelimit";
 import { KEY_RE, MAX_PENDING_UPLOADS, putImage, putVideoStream, readImage } from "../services/uploads";
 import type { AppEnv } from "../types";
 
-/** POST /api/uploads?groupId=… → foto (multipart) o video (corpo grezzo video/*) per un nuovo post, da indicare poi in imageKey. */
+/** POST /api/uploads → foto (multipart) o video (corpo grezzo video/*) per un nuovo post, da indicare poi in imageKey. */
 export const uploadRoutes = new Hono<AppEnv>();
 
 uploadRoutes.post("/", async (c) => {
   const me = c.get("user");
-  const groupId = c.req.query("groupId") ?? "";
-  if (!/^[0-9a-f-]{36}$/.test(groupId)) throw new ApiError("VALIDATION", "Gruppo non valido.");
-  await requireMember(c.env.DB, groupId, me.id);
   const pending = await c.env.DB.prepare("SELECT COUNT(*) AS n FROM uploads WHERE user_id = ? AND attached_at IS NULL")
     .bind(me.id)
     .first<{ n: number }>();
@@ -22,19 +18,20 @@ uploadRoutes.post("/", async (c) => {
   let key: string;
   if ((c.req.header("content-type") ?? "").startsWith("video/")) {
     // Video: corpo grezzo, in streaming.
-    key = await putVideoStream(c.env.BUCKET, c.req.raw, (ext) => `posts/${groupId}/${crypto.randomUUID()}.${ext}`, me.id);
+    key = await putVideoStream(c.env.BUCKET, c.req.raw, (ext) => `posts/${me.id}/${crypto.randomUUID()}.${ext}`, me.id);
   } else {
     const img = await readImage(c.req.raw);
-    key = `posts/${groupId}/${crypto.randomUUID()}.${img.ext}`;
+    key = `posts/${me.id}/${crypto.randomUUID()}.${img.ext}`;
     await putImage(c.env.BUCKET, key, img, me.id);
   }
-  await c.env.DB.prepare("INSERT INTO uploads (key, user_id, group_id, kind, created_at) VALUES (?, ?, ?, 'post', ?)")
-    .bind(key, me.id, groupId, Date.now())
+  // Le chiavi sono posts/<chi carica>/<uuid>.<ext> (quelle vecchie dei gruppi restano posts/<gruppo>/…).
+  await c.env.DB.prepare("INSERT INTO uploads (key, user_id, kind, created_at) VALUES (?, ?, 'post', ?)")
+    .bind(key, me.id, Date.now())
     .run();
   return c.json({ key, url: `/api/files/${key}` }, 201);
 });
 
-/** GET /api/files/<chiave>: foto dei post solo ai membri del gruppo, avatar a chi ha fatto l'accesso. */
+/** GET /api/files/<chiave>: foto e video dei post a chi può vedere il post, avatar a chi ha fatto l'accesso. */
 export const fileRoutes = new Hono<AppEnv>();
 
 fileRoutes.get("/*", async (c) => {
@@ -42,15 +39,12 @@ fileRoutes.get("/*", async (c) => {
   const m = KEY_RE.exec(key);
   if (!m) throw new ApiError("NOT_FOUND", "File non trovato.");
   if (m[1] === "posts") {
-    // Membri del gruppo, oppure amici della persona di cui parla il post (lo vedono nella Home).
     const me = c.get("user").id;
-    const member = await c.env.DB.prepare("SELECT 1 FROM group_members WHERE group_id = ? AND user_id = ?").bind(m[2]!, me).first();
-    if (!member) {
-      const friendPost = await c.env.DB.prepare(`SELECT 1 FROM posts p WHERE p.image_key = ?2 AND p.target_user_id IN (${FRIEND_IDS_SQL})`)
-        .bind(me, key)
-        .first();
-      if (!friendPost) throw new ApiError("NOT_MEMBER");
-    }
+    // Chi l'ha caricata (anteprima prima di pubblicare) oppure chi può vedere il post che la contiene.
+    const ok =
+      (await c.env.DB.prepare("SELECT 1 FROM uploads WHERE key = ? AND user_id = ?").bind(key, me).first()) ||
+      (await c.env.DB.prepare(`SELECT 1 FROM feed_posts p WHERE p.image_key = ?2 AND ${VISIBLE_SQL}`).bind(me, key).first());
+    if (!ok) throw new ApiError("FORBIDDEN", "Non puoi vedere questo file.");
   }
   // Supporto alle richieste parziali (Range): Safari su iPhone le richiede per riprodurre i video.
   const rangeHeader = c.req.header("range");

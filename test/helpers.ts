@@ -85,3 +85,52 @@ export async function newUser(name?: string) {
   if (res.status !== 201) throw new Error(`registrazione fallita: ${JSON.stringify(res.body)}`);
   return Object.assign(c, { id: res.body.user.id, username });
 }
+
+export type User = Awaited<ReturnType<typeof newUser>>;
+
+/** Rende amici fra loro tutti gli utenti indicati (direttamente nel database: più veloce). */
+export async function befriend(...users: Array<{ id: string }>) {
+  const { env } = await import("cloudflare:workers");
+  const now = Date.now();
+  const stmts = [];
+  for (let i = 0; i < users.length; i++) {
+    for (let j = i + 1; j < users.length; j++) {
+      const [a, b] = users[i]!.id < users[j]!.id ? [users[i]!.id, users[j]!.id] : [users[j]!.id, users[i]!.id];
+      stmts.push(
+        env.DB.prepare("INSERT OR IGNORE INTO friendships (user_a, user_b, requested_by, status, created_at, accepted_at) VALUES (?, ?, ?, 'accepted', ?, ?)").bind(
+          a,
+          b,
+          a,
+          now,
+          now,
+        ),
+      );
+    }
+  }
+  if (stmts.length) await env.DB.batch(stmts);
+}
+
+/** `n` utenti tutti amici fra loro. */
+export async function circle(n: number): Promise<User[]> {
+  const users: User[] = [];
+  for (let i = 0; i < n; i++) users.push(await newUser());
+  await befriend(...users);
+  return users;
+}
+
+/** Pubblica un post (controlla che vada a buon fine). */
+export async function createPost(author: User, targetId: string, proposedValue: string, extra: { body?: string; imageKey?: string } = {}) {
+  const res = await author.post<{ post: import("../src/shared/types").Post; error?: unknown }>("/posts", {
+    targetUserId: targetId,
+    body: extra.body ?? "È successo qualcosa",
+    proposedValue,
+    ...(extra.imageKey ? { imageKey: extra.imageKey } : {}),
+  });
+  if (res.status !== 201) throw new Error(`post non creato (${res.status}): ${JSON.stringify(res.body)}`);
+  return res.body.post;
+}
+
+export async function auraOf(userId: string) {
+  const { env } = await import("cloudflare:workers");
+  return (await env.DB.prepare("SELECT aura FROM users WHERE id = ?").bind(userId).first<{ aura: string }>())!.aura;
+}

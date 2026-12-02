@@ -1,6 +1,6 @@
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient, type InfiniteData, type QueryClient } from "@tanstack/react-query";
 import type { CreatePostInput } from "../../shared/schemas";
-import type { Page, Post, VoteEntry } from "../../shared/types";
+import type { MeSummary, Page, Post, VoteEntry } from "../../shared/types";
 import { del, get, post, put } from "./client";
 import { groupKeys } from "./groups";
 
@@ -8,23 +8,35 @@ import { groupKeys } from "./groups";
 export const FEED_POLL_MS = 25_000;
 
 export const postKeys = {
-  feed: (groupId: string, target?: string) => ["feed", groupId, target ?? "all"] as const,
+  /** Feed della Home (tutti) o dei post su una persona (profilo). */
+  feed: (user?: string) => ["feed", user ?? "all"] as const,
   detail: (postId: string) => ["post", postId] as const,
   votes: (postId: string) => ["post", postId, "votes"] as const,
 };
 
-export function useFeed(groupId: string, target?: string) {
+export const summaryKey = ["summary"] as const;
+
+export function useFeed(user?: string) {
   return useInfiniteQuery({
-    queryKey: postKeys.feed(groupId, target),
+    queryKey: postKeys.feed(user),
     queryFn: ({ pageParam, signal }) => {
       const qs = new URLSearchParams();
       if (pageParam) qs.set("cursor", pageParam);
-      if (target) qs.set("target", target);
-      return get<Page<Post>>(`/groups/${groupId}/posts?${qs}`, signal);
+      if (user) qs.set("user", user);
+      return get<Page<Post>>(`/feed?${qs}`, signal);
     },
     initialPageParam: null as string | null,
     getNextPageParam: (last) => last.nextCursor,
-    refetchInterval: target ? false : FEED_POLL_MS,
+    refetchInterval: user ? false : FEED_POLL_MS,
+  });
+}
+
+/** La tua aura totale e quante votazioni ti aspettano. */
+export function useMeSummary() {
+  return useQuery({
+    queryKey: summaryKey,
+    queryFn: ({ signal }) => get<MeSummary>("/me/summary", signal),
+    refetchInterval: FEED_POLL_MS,
   });
 }
 
@@ -44,39 +56,47 @@ export function useVotes(postId: string, enabled: boolean) {
   });
 }
 
-/** Sostituisce un post aggiornato ovunque sia in cache (feed, dettaglio). */
-export function upsertPostInCache(qc: QueryClient, updated: Post) {
-  qc.setQueryData(postKeys.detail(updated.id), updated);
-  qc.setQueriesData<InfiniteData<Page<Post>>>({ queryKey: ["feed", updated.groupId] }, (data) =>
-    data
-      ? { ...data, pages: data.pages.map((p) => ({ ...p, items: p.items.map((x) => (x.id === updated.id ? updated : x)) })) }
-      : data,
+/** Applica una modifica a un post ovunque sia in cache (feed, profili, dettaglio). */
+export function updatePostInCache(qc: QueryClient, postId: string, fn: (p: Post) => Post) {
+  qc.setQueryData<Post>(postKeys.detail(postId), (x) => (x ? fn(x) : x));
+  qc.setQueriesData<InfiniteData<Page<Post>>>({ queryKey: ["feed"] }, (data) =>
+    data ? { ...data, pages: data.pages.map((p) => ({ ...p, items: p.items.map((x) => (x.id === postId ? fn(x) : x)) })) } : data,
   );
 }
 
-export function useCreatePost(groupId: string) {
+export function upsertPostInCache(qc: QueryClient, updated: Post) {
+  updatePostInCache(qc, updated.id, () => updated);
+}
+
+/** Dopo una chiusura (o un'eliminazione) cambiano aura, classifiche e profili. */
+function invalidateAura(qc: QueryClient) {
+  void qc.invalidateQueries({ queryKey: summaryKey });
+  void qc.invalidateQueries({ queryKey: groupKeys.all });
+  void qc.invalidateQueries({ queryKey: ["leaderboard"] });
+  void qc.invalidateQueries({ queryKey: ["profile"] });
+}
+
+export function useCreatePost() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (input: CreatePostInput) => post<{ post: Post }>(`/groups/${groupId}/posts`, input).then((r) => r.post),
+    mutationFn: (input: CreatePostInput) => post<{ post: Post }>("/posts", input).then((r) => r.post),
     onSuccess: (p) => {
       qc.setQueryData(postKeys.detail(p.id), p);
-      void qc.invalidateQueries({ queryKey: ["feed", groupId] });
-      void qc.invalidateQueries({ queryKey: groupKeys.all });
+      void qc.invalidateQueries({ queryKey: ["feed"] });
+      void qc.invalidateQueries({ queryKey: summaryKey });
     },
   });
 }
 
-export function useDeletePost(groupId: string) {
+export function useDeletePost() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (postId: string) => del(`/posts/${postId}`).then(() => postId),
     onSuccess: (postId) => {
       qc.removeQueries({ queryKey: postKeys.detail(postId) });
-      // Feed, aura, classifica e profili possono cambiare tutti (se il post aveva già assegnato aura).
-      void qc.invalidateQueries({ queryKey: ["feed", groupId] });
-      void qc.invalidateQueries({ queryKey: groupKeys.all });
-      void qc.invalidateQueries({ queryKey: ["leaderboard", groupId] });
+      void qc.invalidateQueries({ queryKey: ["feed"] });
       void qc.invalidateQueries({ queryKey: ["notifications"] });
+      invalidateAura(qc);
     },
   });
 }
@@ -87,13 +107,8 @@ export function useVote(postId: string) {
     mutationFn: (value: string) => put<{ post: Post }>(`/posts/${postId}/vote`, { value }).then((r) => r.post),
     onSuccess: (p) => {
       upsertPostInCache(qc, p);
-      void qc.invalidateQueries({ queryKey: groupKeys.all });
-      void qc.invalidateQueries({ queryKey: ["friends", "feed"] }); // la Home «Dagli amici»
-      if (p.status !== "open") {
-        // Votazione chiusa: aggiorna aura, classifica e profili.
-        void qc.invalidateQueries({ queryKey: ["group", p.groupId] });
-        void qc.invalidateQueries({ queryKey: ["leaderboard", p.groupId] });
-      }
+      void qc.invalidateQueries({ queryKey: summaryKey });
+      if (p.status !== "open") invalidateAura(qc);
     },
   });
 }

@@ -2,11 +2,10 @@ import type { ReactNode, SVGProps } from "react";
 import { Link, NavLink, Navigate, Outlet, useLocation } from "react-router";
 import { useMe } from "../api/auth";
 import { useFriends } from "../api/friends";
-import { useGroup } from "../api/groups";
 import { CurrentUserContext, useCurrentUser } from "../lib/currentUser";
 import { ToastProvider } from "../lib/toast";
 import { Avatar } from "./Avatar";
-import { FeedIcon, HomeIcon, PlusIcon, TrophyIcon, UserIcon, UsersIcon } from "./icons";
+import { HomeIcon, PlusIcon, TrophyIcon, UserIcon, UsersIcon } from "./icons";
 import { InstallBanner } from "./InstallBanner";
 import { UpdateBanner } from "./UpdateBanner";
 import { Wordmark } from "./Wordmark";
@@ -49,38 +48,27 @@ export function GuestOnly({ children }: { children: ReactNode }) {
 type NavItem = { to: string; label: string; Icon: (p: SVGProps<SVGSVGElement>) => ReactNode; badge?: number; badgeLabel?: string };
 
 /**
- * Navigazione coerente con il contesto:
- * - fuori dai gruppi: Gruppi · Notifiche · Profilo
- * - dentro un gruppo: Feed · Classifica · Membri (si esce con la freccia in alto «Gruppi»)
- * Il «+» è sempre «Nuovo post»: dentro un gruppo pubblica lì, fuori chiede in quale gruppo.
+ * Una sola navigazione, uguale ovunque: Home · Amici · Gruppi · Profilo, più il «+» per un nuovo post.
+ * Le notifiche stanno nella campanella in alto a destra; dentro un gruppo resta attivo «Gruppi».
  */
-function useNavContext(pathname: string, friendRequests?: number) {
-  const g = /^\/g\/([^/]+)(\/[^/]+)?/.exec(pathname);
-  if (g) {
-    const id = g[1]!;
-    const sub = g[2] ?? "";
-    const items: NavItem[] = [
-      { to: `/g/${id}`, label: "Feed", Icon: FeedIcon },
-      { to: `/g/${id}/classifica`, label: "Classifica", Icon: TrophyIcon },
-      { to: `/g/${id}/membri`, label: "Membri", Icon: UsersIcon },
-    ];
-    const active = sub === "/classifica" || sub === "/m" ? 1 : sub === "/membri" ? 2 : 0;
-    return { kind: "group" as const, groupId: id, items, active, plus: `/g/${id}/nuovo` };
-  }
+function useNav(pathname: string, friendRequests?: number) {
   const items: NavItem[] = [
-    { to: "/", label: "Gruppi", Icon: HomeIcon },
+    { to: "/", label: "Home", Icon: HomeIcon },
     { to: "/amici", label: "Amici", Icon: UsersIcon, badge: friendRequests, badgeLabel: "richieste di amicizia" },
+    { to: "/gruppi", label: "Gruppi", Icon: TrophyIcon },
     { to: "/profilo", label: "Profilo", Icon: UserIcon },
   ];
-  // Le notifiche stanno nella campanella in alto a destra: lì nessuna voce della barra è attiva.
-  const active = pathname.startsWith("/amici")
-    ? 1
-    : pathname.startsWith("/profilo") || pathname.startsWith("/impostazioni")
-      ? 2
-      : pathname.startsWith("/notifiche")
-        ? -1
-        : 0;
-  return { kind: "main" as const, groupId: null, items, active, plus: "/nuovo" };
+  const active =
+    pathname.startsWith("/amici")
+      ? 1
+      : pathname.startsWith("/gruppi") || pathname.startsWith("/g/") || pathname.startsWith("/unisciti") || pathname.startsWith("/join/")
+        ? 2
+        : pathname.startsWith("/profilo") || pathname.startsWith("/impostazioni")
+          ? 3
+          : pathname === "/"
+            ? 0
+            : -1;
+  return { items, active };
 }
 
 export function Badge({ n, label = "non lette" }: { n?: number; label?: string }) {
@@ -93,23 +81,22 @@ export function Badge({ n, label = "non lette" }: { n?: number; label?: string }
 }
 
 /** Nelle pagine di scrittura la capsula sparisce: l'azione è «Pubblica» in alto (una sola per schermata). */
-const isComposer = (path: string) => /\/nuovo$/.test(path) || path === "/gruppi/nuovo";
+const isComposer = (path: string) => path === "/nuovo" || path === "/gruppi/nuovo";
 
 /** Telefono: capsula di vetro in basso con la goccia che scivola, e il cerchio «+» staccato a destra. */
 function TabBar() {
   const requests = useFriends().data?.incoming.length;
   const { pathname } = useLocation();
-  const nav = useNavContext(pathname, requests);
+  const nav = useNav(pathname, requests);
   if (isComposer(pathname)) return null;
   return (
     <>
       <div aria-hidden className="edge-bottom pointer-events-none fixed inset-x-0 bottom-0 z-20 h-[calc(64px+var(--tabbar-bottom)+1rem)] lg:hidden" />
       <nav
-        aria-label={nav.kind === "group" ? "Sezioni del gruppo" : "Navigazione principale"}
+        aria-label="Navigazione principale"
         className="fixed inset-x-0 bottom-(--tabbar-bottom) z-30 mx-auto flex max-w-xl items-center gap-2 px-3 lg:hidden"
       >
-        {/* key: cambiando contesto la capsula si ridisegna con una dissolvenza, così si nota che le voci sono cambiate */}
-        <ul key={nav.kind} className="glass-strong relative flex h-[64px] min-w-0 flex-1 animate-fade-in items-center rounded-full px-1">
+        <ul className="glass-strong relative flex h-[64px] min-w-0 flex-1 animate-fade-in items-center rounded-full px-1">
           {nav.active >= 0 && (
             <span
               aria-hidden
@@ -121,7 +108,6 @@ function TabBar() {
             <li key={to} className="relative flex-1">
               <NavLink
                 to={to}
-                replace={nav.kind === "group"}
                 aria-current={i === nav.active ? "page" : undefined}
                 className={cx(
                   "flex h-[56px] flex-col items-center justify-center gap-0.5 rounded-full text-[11px] font-semibold tracking-[-0.01em]",
@@ -138,8 +124,8 @@ function TabBar() {
           ))}
         </ul>
         <Link
-          to={nav.plus}
-          aria-label={nav.kind === "group" ? "Nuovo post in questo gruppo" : "Nuovo post"}
+          to="/nuovo"
+          aria-label="Nuovo post"
           className="glass-tint grid size-[64px] shrink-0 place-items-center rounded-full transition-transform duration-300 ease-spring active:scale-90"
         >
           <PlusIcon className="size-7" strokeWidth={2.6} />
@@ -166,36 +152,24 @@ function SideLink({ item, active }: { item: NavItem; active: boolean }) {
   );
 }
 
-/** Computer: pannello di vetro a sinistra, con la navigazione generale e (se sei in un gruppo) le sue sezioni. */
+/** Computer: pannello di vetro a sinistra, con la stessa navigazione. */
 function Sidebar() {
   const me = useCurrentUser();
   const requests = useFriends().data?.incoming.length;
   const { pathname } = useLocation();
-  const nav = useNavContext(pathname, requests);
-  const main = useNavContext("/", requests);
-  const group = useGroup(nav.groupId ?? "", { enabled: !!nav.groupId });
-  // Dentro un gruppo è attiva la sua sezione, non una voce generale.
-  const mainActive = nav.kind === "main" ? nav.active : -1;
+  const nav = useNav(pathname, requests);
   return (
     <aside className="glass fixed inset-y-3 left-3 z-30 hidden w-60 flex-col overflow-y-auto rounded-3xl px-3 py-5 lg:flex">
       <Wordmark className="px-4 text-[1.875rem]" />
-      <Link to={nav.plus} className="glass-tint mt-6 flex h-12 items-center justify-center gap-2 rounded-full font-semibold active:scale-[.97]">
+      <Link to="/nuovo" className="glass-tint mt-6 flex h-12 items-center justify-center gap-2 rounded-full font-semibold active:scale-[.97]">
         <PlusIcon className="size-5" strokeWidth={2.6} /> Nuovo post
       </Link>
       <nav aria-label="Navigazione principale" className="mt-4 space-y-1">
-        {main.items.map((item, i) => (
-          <SideLink key={item.to} item={item} active={i === mainActive} />
+        {nav.items.map((item, i) => (
+          <SideLink key={item.to} item={item} active={i === nav.active} />
         ))}
       </nav>
-      {nav.kind === "group" && (
-        <nav aria-label="Sezioni del gruppo" className="mt-6 space-y-1">
-          <p className="mb-1 truncate px-4 text-sm font-semibold text-muted">{group.data ? `${group.data.emoji} ${group.data.name}` : "Gruppo"}</p>
-          {nav.items.map((item, i) => (
-            <SideLink key={item.to} item={item} active={i === nav.active} />
-          ))}
-        </nav>
-      )}
-      <Link to="/profilo" className="mt-auto flex items-center gap-3 rounded-full p-2 hover:bg-ink/[.05]">
+      <Link to={`/u/${me.id}`} className="mt-auto flex items-center gap-3 rounded-full p-2 hover:bg-ink/[.05]">
         <Avatar user={me} size={40} />
         <span className="min-w-0">
           <span className="block truncate font-semibold">{me.displayName}</span>

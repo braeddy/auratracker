@@ -1,15 +1,11 @@
 import { env } from "cloudflare:workers";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { GroupDetail, Post, UserPublic } from "../src/shared/types";
+import type { Post, UserPublic } from "../src/shared/types";
 import { flushPush, vapidPublicKey } from "../src/worker/services/push";
-import { newUser } from "./helpers";
+import { circle, createPost, newUser } from "./helpers";
 
 async function group(n = 3) {
-  const users = [];
-  for (let i = 0; i < n; i++) users.push(await newUser());
-  const g = (await users[0]!.post<{ group: GroupDetail }>("/groups", { name: "Media" })).body.group;
-  for (const u of users.slice(1)) await u.post(`/invites/${g.inviteCode}/join`);
-  return { g, users };
+  return { users: await circle(n) };
 }
 
 /** Finto MP4: intestazione "ftyp" valida seguita da byte qualsiasi. */
@@ -31,29 +27,29 @@ afterEach(() => vi.restoreAllMocks());
 
 describe("chi deve ancora votare", () => {
   it("elenca solo gli aventi diritto senza voto, mai i valori; vuoto a votazione chiusa", async () => {
-    const { g, users } = await group(4);
+    const { users } = await group(4);
     const [a, b, c, d] = users;
-    const post = (await a!.post<{ post: Post }>(`/groups/${g.id}/posts`, { targetUserId: d!.id, body: "x", proposedValue: "7" })).body.post;
+    const post = await createPost(a!, d!.id, "7");
     const pending = (await d!.get<{ users: UserPublic[] }>(`/posts/${post.id}/pending`)).body.users;
-    expect(pending.map((u) => u.id).sort()).toEqual([b!.id, c!.id].sort());
+    expect(pending.map((u) => u.id).sort()).toEqual([b!.id, c!.id].sort()); // a ha già votato con la proposta
     expect(JSON.stringify(pending)).not.toContain('"7"');
     await b!.put(`/posts/${post.id}/vote`, { value: "1" });
     expect((await a!.get<{ users: UserPublic[] }>(`/posts/${post.id}/pending`)).body.users.map((u) => u.id)).toEqual([c!.id]);
     await c!.put(`/posts/${post.id}/vote`, { value: "1" }); // tutti hanno votato → chiusa
     expect((await a!.get<{ users: UserPublic[] }>(`/posts/${post.id}/pending`)).body.users).toEqual([]);
-    expect((await (await newUser()).get(`/posts/${post.id}/pending`)).status).toBe(403);
+    expect((await (await newUser()).get(`/posts/${post.id}/pending`)).status).toBe(404);
   });
 });
 
 describe("video nei post", () => {
   it("carica un video in streaming, lo allega e lo serve con richieste parziali (Range)", async () => {
-    const { g, users } = await group(3);
+    const { users } = await group(3);
     const [a, b, c] = users;
     const bytes = fakeMp4();
-    const up = await a!.uploadRaw(`/uploads?groupId=${g.id}`, bytes, "video/mp4");
+    const up = await a!.uploadRaw("/uploads", bytes, "video/mp4");
     expect(up.status).toBe(201);
     expect(up.body.key).toMatch(/\.mp4$/);
-    const post = (await a!.post<{ post: Post }>(`/groups/${g.id}/posts`, { targetUserId: c!.id, body: "guarda", proposedValue: "1", imageKey: up.body.key })).body.post;
+    const post = await createPost(a!, c!.id, "1", { body: "guarda", imageKey: up.body.key });
     expect(post.mediaType).toBe("video");
 
     const full = await b!.raw(post.imageUrl!);
@@ -68,16 +64,16 @@ describe("video nei post", () => {
   });
 
   it("rifiuta file che non sono video e video troppo grandi", async () => {
-    const { g, users } = await group(1);
-    const r1 = await users[0]!.uploadRaw(`/uploads?groupId=${g.id}`, new TextEncoder().encode("<html>non sono un video</html>"), "video/mp4");
+    const { users } = await group(1);
+    const r1 = await users[0]!.uploadRaw("/uploads", new TextEncoder().encode("<html>non sono un video</html>"), "video/mp4");
     expect(r1.status).toBe(400);
-    const res = await users[0]!.req("POST", `/uploads?groupId=${g.id}`);
+    const res = await users[0]!.req("POST", "/uploads");
     expect(res.status).toBe(400);
   });
 
   it("le foto risultano di tipo immagine", async () => {
-    const { g, users } = await group(3);
-    const post = (await users[0]!.post<{ post: Post }>(`/groups/${g.id}/posts`, { targetUserId: users[2]!.id, body: "x", proposedValue: "1" })).body.post;
+    const { users } = await group(3);
+    const post: Post = await createPost(users[0]!, users[2]!.id, "1");
     expect(post.mediaType).toBeNull();
   });
 });
@@ -105,7 +101,7 @@ describe("impostazioni e notifiche push", () => {
     const pushEnv = { ...env, VAPID_PRIVATE_KEY: key } as Env;
     expect(vapidPublicKey(pushEnv)).toMatch(/^[A-Za-z0-9_-]{87}$/);
 
-    const { g, users } = await group(3);
+    const { users } = await group(3);
     const [a, b, c] = users;
     // Chiavi del browser finte ma valide: servono a cifrare il messaggio.
     const browser = (await crypto.subtle.generateKey({ name: "ECDH", namedCurve: "P-256" }, true, ["deriveBits"])) as CryptoKeyPair;
@@ -132,7 +128,7 @@ describe("impostazioni e notifiche push", () => {
     });
 
     // a pubblica un post su c: c riceve "post su di te", b riceverebbe "devi votare" (ma l'ha disattivato)
-    await a!.post(`/groups/${g.id}/posts`, { targetUserId: c!.id, body: "x", proposedValue: "1" });
+    await createPost(a!, c!.id, "1");
     const sent = await flushPush(pushEnv);
     expect(calls).toEqual(["https://push.example.test/c-gone"]);
     expect(sent).toBe(0); // 410: abbonamento scaduto, non conta come inviato…

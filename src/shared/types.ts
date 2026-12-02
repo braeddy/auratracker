@@ -23,9 +23,11 @@ export interface GroupSummary {
   emoji: string;
   imageUrl: string | null;
   role: Role;
+  /** La tua aura totale (è la stessa in tutti i gruppi). */
   myAura: AuraString;
   memberCount: number;
-  pendingVotes: number;
+  /** La tua posizione nella classifica del gruppo. */
+  myRank: number;
 }
 
 export interface GroupDetail extends GroupSummary {
@@ -62,7 +64,6 @@ export interface ReactionCount {
 
 export interface Post {
   id: string;
-  groupId: string;
   author: UserPublic;
   target: UserPublic;
   body: string;
@@ -78,9 +79,10 @@ export interface Post {
   votersCount: number;
   eligibleCount: number;
   myVote: AuraString | null;
+  /** Puoi votare adesso: sei tra gli aventi diritto (amici dell'interessato alla creazione) e la votazione è aperta. */
   canVote: boolean;
-  /** true se fai parte del gruppo del post (altrimenti lo vedi solo perché riguarda un tuo amico). */
-  inMyGroup: boolean;
+  /** Sei tra gli aventi diritto di questo post (anche se la votazione è già chiusa). */
+  isVoter: boolean;
   result: PostResult | null;
   reactions: ReactionCount[];
   commentCount: number;
@@ -119,13 +121,20 @@ export interface AuraPoint {
   total: AuraString;
 }
 
-export interface MemberProfile {
-  member: Member;
-  rank: number;
+/** Profilo di un utente: aura totale e storico (i suoi post si leggono da /feed?user=). */
+export interface UserProfile {
+  user: UserPublic;
+  aura: AuraString;
+  friendship: FriendStatus | "self";
   history: AuraPoint[];
   bestGain: { postId: string; delta: AuraString } | null;
   worstLoss: { postId: string; delta: AuraString } | null;
-  posts: Post[];
+}
+
+/** Riepilogo per la Home: la tua aura e quante votazioni ti aspettano. */
+export interface MeSummary {
+  aura: AuraString;
+  pendingVotes: number;
 }
 
 export type PostNotificationType = "post_about_you" | "vote_closed" | "vote_needed";
@@ -135,9 +144,11 @@ export type NotificationType = PostNotificationType | FriendNotificationType;
 export interface AppNotification {
   id: string;
   type: NotificationType;
-  group: { id: string; name: string; emoji: string } | null;
   postId: string | null;
+  /** Chi ha fatto l'azione (autore del post, chi chiede l'amicizia…). */
   actor: UserPublic | null;
+  /** Di chi parla il post (per le notifiche sui post). */
+  target: UserPublic | null;
   read: boolean;
   createdAt: number;
 }

@@ -10,10 +10,12 @@ import { ChevronDownIcon, ClockIcon, CommentIcon, VoteIcon } from "./icons";
 import { PendingVoters } from "./PendingVoters";
 import { PostMedia } from "./PostMedia";
 import { ReactionBar } from "./ReactionBar";
+import { useCurrentUser } from "../lib/currentUser";
 import { Button, ErrorBox, cx } from "./ui";
 import { VoteInput, type VoteParse } from "./VoteInput";
 
-export const postLink = (post: Post) => `/g/${post.groupId}/p/${post.id}`;
+export const postLink = (post: Post) => `/p/${post.id}`;
+export const profileLink = (userId: string) => `/u/${userId}`;
 export const mustVote = (post: Post) => post.canVote && post.myVote === null;
 
 /** Chi riguarda il post e chi l'ha proposto. */
@@ -22,15 +24,15 @@ export function PostHeader({ post, onDark = false }: { post: Post; onDark?: bool
   const sameUser = post.author.id === post.target.id;
   return (
     <header className="flex items-center gap-3">
-      <Link to={`/g/${post.groupId}/m/${post.target.id}`} className="shrink-0">
+      <Link to={profileLink(post.target.id)} className="shrink-0">
         <Avatar user={post.target} size={52} />
       </Link>
       <div className="min-w-0 flex-1">
-        <Link to={`/g/${post.groupId}/m/${post.target.id}`} className="block font-semibold break-words">
+        <Link to={profileLink(post.target.id)} className="block font-semibold break-words">
           {post.target.displayName}
         </Link>
         <p className={cx("text-sm", onDark ? "text-white/75" : "text-muted")}>
-          {sameUser ? "su sé stesso" : `proposto da ${post.author.displayName}`} · {timeAgo(post.createdAt, now)}
+          {sameUser ? "su sé stesso" : <>da <Link to={profileLink(post.author.id)}>{post.author.displayName}</Link></>} · {timeAgo(post.createdAt, now)}
         </p>
       </div>
     </header>
@@ -80,12 +82,17 @@ export function VotesProgress({ post, defaultOpen = false }: { post: Post; defau
 /** Il proprio voto (con Modifica) oppure il modulo per votare. */
 export function VoteArea({ post, primary = false }: { post: Post; primary?: boolean }) {
   const [editing, setEditing] = useState(false);
+  const me = useCurrentUser();
   if (!post.canVote) {
-    return post.proposedValue !== null ? (
-      <p className="text-base text-muted">
-        La tua proposta: <AuraNumber value={post.proposedValue} signed colored className="text-base" />
-      </p>
-    ) : null;
+    if (post.proposedValue !== null)
+      return (
+        <p className="text-base text-muted">
+          La tua proposta: <AuraNumber value={post.proposedValue} signed colored className="text-base" />
+          {post.target.id === me.id && " · su di te votano i tuoi amici"}
+        </p>
+      );
+    if (post.target.id === me.id) return <p className="text-base text-muted">È su di te: votano i tuoi amici.</p>;
+    return <p className="text-base text-muted">Puoi solo guardare: votano gli amici di {post.target.displayName.split(" ")[0]} che lo erano quando è nato il post.</p>;
   }
   if (post.myVote !== null && !editing) {
     return (
@@ -138,8 +145,7 @@ export function ClosedSummary({ post }: { post: Post }) {
         <div className="min-w-0">
           <p className="font-semibold">Votazione non valida</p>
           <p className="text-sm text-muted">
-            {post.votersCount < 2 ? `${post.votersCount === 1 ? "Un solo voto" : "Nessun voto"}: ne servivano almeno 2.` : "Il membro non fa più parte del gruppo."} Nessuna aura
-            assegnata.
+            {post.votersCount === 1 ? "Un solo voto" : post.votersCount === 0 ? "Nessun voto" : `${post.votersCount} voti`}: ne servivano almeno 2. Nessuna aura assegnata.
           </p>
         </div>
       </div>

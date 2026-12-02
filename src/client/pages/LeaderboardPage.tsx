@@ -36,7 +36,7 @@ export function LeaderboardPage() {
 
   return (
     <>
-      <GroupHeader group={group} section="Classifica" />
+      <GroupHeader group={group} />
       <Page className="pt-0">
         {lb.isPending && (
           <div className="grid place-items-center py-10 text-brand-ink">
@@ -54,7 +54,7 @@ export function LeaderboardPage() {
                   const e = lb.data[place - 1];
                   if (!e) return <div key={place} />;
                   return (
-                    <Link key={place} to={`/g/${group.id}/m/${e.user.id}`} className="flex min-w-0 flex-col items-center text-center">
+                    <Link key={place} to={`/u/${e.user.id}`} className="flex min-w-0 flex-col items-center text-center">
                       <span className="text-[1.5rem] leading-none">{medal}</span>
                       <Avatar user={e.user} size={avatar} className={cx("mt-1 ring-4", place === 1 ? "ring-hero-accent" : "ring-white/20")} />
                       <span className="mt-2 w-full truncate font-semibold">{e.user.displayName.split(" ")[0]}</span>
@@ -71,7 +71,7 @@ export function LeaderboardPage() {
                 {lb.data.map((e) => (
                   <Link
                     key={e.user.id}
-                    to={`/g/${group.id}/m/${e.user.id}`}
+                    to={`/u/${e.user.id}`}
                     className={cx("flex min-h-16 items-center gap-3 px-4 py-3 hover:bg-fill/60 active:bg-fill", e.user.id === me.id && "bg-brand-soft/60")}
                   >
                     <span className="w-6 shrink-0 text-center text-lg font-extrabold text-muted tabular-nums">{e.rank}</span>
@@ -86,7 +86,7 @@ export function LeaderboardPage() {
                   </Link>
                 ))}
               </div>
-              <p className="mt-2 px-1 text-sm text-muted">Le frecce confrontano con 7 giorni fa.</p>
+              <p className="mt-2 px-1 text-sm text-muted">Conta l'aura totale di ognuno, guadagnata con i post di tutti i suoi amici. Le frecce confrontano con 7 giorni fa.</p>
             </Section>
           </>
         )}

@@ -1,9 +1,9 @@
 import { Hono } from "hono";
 import { compareAura } from "../../shared/aura";
-import type { AuraPoint, LeaderboardEntry, MemberProfile, Role } from "../../shared/types";
+import type { AuraPoint, LeaderboardEntry, Role, UserProfile } from "../../shared/types";
 import { ApiError } from "../lib/errors";
 import { requireMember } from "../lib/membership";
-import { queryPosts } from "../services/posts";
+import { friendStatus } from "../services/friends";
 import { toUserPublic, type AppEnv, type UserRow } from "../types";
 
 const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
@@ -15,18 +15,21 @@ interface LbRow extends UserRow {
   week_ago: string | null;
 }
 
-/** Classifica esatta: ordinata con BigInt (aura_sort REAL serve solo all'indice). */
-async function leaderboard(db: D1Database, groupId: string, now = Date.now()): Promise<LeaderboardEntry[]> {
+/**
+ * Classifica del gruppo sull'aura TOTALE dei membri (ordinata con BigInt: aura_sort REAL serve solo all'indice).
+ * L'andamento confronta con le posizioni di 7 giorni fa, calcolate dallo storico unico (aura_ledger).
+ */
+export async function leaderboard(db: D1Database, groupId: string, now = Date.now()): Promise<LeaderboardEntry[]> {
   const weekAgo = now - WEEK_MS;
   const { results } = await db
     .prepare(
-      `SELECT u.id, u.username, u.display_name, u.avatar_key, gm.role, gm.aura, gm.joined_at,
-              (SELECT h.total_after FROM aura_history h
-                WHERE h.group_id = gm.group_id AND h.user_id = gm.user_id AND h.created_at <= ?2
-                ORDER BY h.created_at DESC LIMIT 1) AS week_ago
+      `SELECT u.id, u.username, u.display_name, u.avatar_key, u.aura, gm.role, gm.joined_at,
+              (SELECT l.total_after FROM aura_ledger l
+                WHERE l.user_id = u.id AND l.created_at <= ?2
+                ORDER BY l.created_at DESC, l.id DESC LIMIT 1) AS week_ago
          FROM group_members gm JOIN users u ON u.id = gm.user_id
         WHERE gm.group_id = ?1
-        ORDER BY gm.aura_sort DESC`,
+        ORDER BY u.aura_sort DESC`,
     )
     .bind(groupId, weekAgo)
     .all<LbRow>();
@@ -45,7 +48,7 @@ async function leaderboard(db: D1Database, groupId: string, now = Date.now()): P
     user: toUserPublic(r),
     role: r.role,
     aura: r.aura,
-    weekAgoAura: r.joined_at <= weekAgo ? (r.week_ago ?? "0") : "0",
+    weekAgoAura: r.week_ago ?? "0",
     weekAgoRank: pastRank.get(r.id) ?? null,
   }));
 }
@@ -58,26 +61,30 @@ statsRoutes.get("/:groupId/leaderboard", async (c) => {
   return c.json({ leaderboard: await leaderboard(c.env.DB, groupId) });
 });
 
-statsRoutes.get("/:groupId/members/:userId/profile", async (c) => {
-  const me = c.get("user");
-  const { groupId, userId } = c.req.param();
-  const db = c.env.DB;
-  await requireMember(db, groupId, me.id);
+/** Profilo di un utente: lo vedono lui, i suoi amici e chi è in un gruppo con lui. */
+export const userProfileRoutes = new Hono<AppEnv>();
 
-  const lb = await leaderboard(db, groupId);
-  const entry = lb.find((e) => e.user.id === userId);
-  if (!entry) throw new ApiError("NOT_FOUND", "Questo utente non fa parte del gruppo.");
-  const joined = await db
-    .prepare("SELECT joined_at FROM group_members WHERE group_id = ? AND user_id = ?")
-    .bind(groupId, userId)
-    .first<{ joined_at: number }>();
+userProfileRoutes.get("/:userId/profile", async (c) => {
+  const me = c.get("user");
+  const userId = c.req.param("userId");
+  const db = c.env.DB;
+  const user = await db.prepare("SELECT id, username, display_name, avatar_key, aura FROM users WHERE id = ?").bind(userId).first<UserRow & { aura: string }>();
+  if (!user) throw new ApiError("NOT_FOUND", "Utente non trovato.");
+  const friendship = userId === me.id ? "self" : await friendStatus(db, me.id, userId);
+  if (friendship !== "self" && friendship !== "friends") {
+    const shared = await db
+      .prepare("SELECT 1 FROM group_members a JOIN group_members b ON a.group_id = b.group_id WHERE a.user_id = ? AND b.user_id = ? LIMIT 1")
+      .bind(me.id, userId)
+      .first();
+    if (!shared) throw new ApiError("FORBIDDEN", "Puoi vedere il profilo dei tuoi amici e di chi è in un gruppo con te.");
+  }
 
   const { results: hist } = await db
-    .prepare("SELECT post_id, delta, total_after, created_at FROM aura_history WHERE group_id = ? AND user_id = ? ORDER BY created_at ASC")
-    .bind(groupId, userId)
+    .prepare("SELECT post_id, delta, total_after, created_at FROM aura_ledger WHERE user_id = ? ORDER BY created_at ASC, id ASC")
+    .bind(userId)
     .all<{ post_id: string; delta: string; total_after: string; created_at: number }>();
-
-  const history: AuraPoint[] = [{ t: joined!.joined_at, total: "0" }, ...hist.map((h) => ({ t: h.created_at, total: h.total_after }))];
+  const first = hist[0]?.created_at;
+  const history: AuraPoint[] = [...(first !== undefined ? [{ t: first - 1, total: "0" }] : []), ...hist.map((h) => ({ t: h.created_at, total: h.total_after }))];
   let best: (typeof hist)[number] | null = null;
   let worst: (typeof hist)[number] | null = null;
   for (const h of hist) {
@@ -86,15 +93,13 @@ statsRoutes.get("/:groupId/members/:userId/profile", async (c) => {
     if (d < 0n && (!worst || d < BigInt(worst.delta))) worst = h;
   }
 
-  const posts = await queryPosts(db, me.id, "p.group_id = ?2 AND p.target_user_id = ?3", [groupId, userId], "ORDER BY p.created_at DESC, p.id DESC LIMIT 20");
-
-  const profile: MemberProfile = {
-    member: { user: entry.user, role: entry.role, aura: entry.aura, joinedAt: joined!.joined_at },
-    rank: entry.rank,
+  const profile: UserProfile = {
+    user: toUserPublic(user),
+    aura: user.aura,
+    friendship,
     history,
     bestGain: best ? { postId: best.post_id, delta: best.delta } : null,
     worstLoss: worst ? { postId: worst.post_id, delta: worst.delta } : null,
-    posts,
   };
   return c.json(profile);
 });

@@ -11,24 +11,22 @@ import { ReactionBar } from "../components/ReactionBar";
 import { Button, ErrorBox, FullScreenSpinner, Page, Section, Spinner, TopBar, cx } from "../components/ui";
 import { useCurrentUser } from "../lib/currentUser";
 import { countdown, useNow } from "../lib/time";
-import { useGroupContext } from "./GroupLayout";
 
 export function PostPage() {
-  const { group } = useGroupContext();
   const { postId = "" } = useParams();
   const post = usePost(postId);
   const closed = post.data ? post.data.status !== "open" : false;
   const votes = useVotes(postId, closed);
   const now = useNow();
   const me = useCurrentUser();
-  const remove = useDeletePost(group.id);
+  const remove = useDeletePost();
   const navigate = useNavigate();
 
   if (post.isPending) return <FullScreenSpinner />;
   if (post.isError)
     return (
       <>
-        <TopBar title="Post" back={`/g/${group.id}`} />
+        <TopBar title="Post" back="/" />
         <Page>
           <ErrorBox error={post.error} />
         </Page>
@@ -41,7 +39,7 @@ export function PostPage() {
 
   return (
     <>
-      <TopBar title="Post" subtitle={`${group.emoji} ${group.name}`} back={`/g/${group.id}`} />
+      <TopBar title="Post" back="/" />
       <Page>
         <Hero>
           <PostHeader post={p} onDark />
@@ -106,7 +104,7 @@ export function PostPage() {
             {votes.data && votes.data.length > 0 && (
               <div className="divide-y divide-line overflow-hidden rounded-2xl bg-card">
                 {votes.data.map((v) => (
-                  <Link key={v.user.id} to={`/g/${group.id}/m/${v.user.id}`} className="flex min-h-14 items-center gap-3 px-4 py-3 hover:bg-fill/60 active:bg-fill">
+                  <Link key={v.user.id} to={`/u/${v.user.id}`} className="flex min-h-14 items-center gap-3 px-4 py-3 hover:bg-fill/60 active:bg-fill">
                     <Avatar user={v.user} size={36} />
                     <span className="min-w-0 flex-1 font-semibold break-words">{v.user.displayName}</span>
                     <AuraNumber value={v.value} signed colored className="max-w-[55%] text-right text-lg" />
@@ -117,9 +115,9 @@ export function PostPage() {
           </Section>
         )}
 
-        <Comments post={p} isAdmin={group.role === "admin"} />
+        <Comments post={p} canModerate={p.author.id === me.id} />
 
-        {(p.author.id === me.id || group.role === "admin") && (
+        {p.author.id === me.id && (
           <Section>
             {remove.error && (
               <div className="mb-2">
@@ -135,7 +133,7 @@ export function PostPage() {
                   p.status === "closed" && p.result
                     ? `Eliminare il post? L'aura assegnata a ${p.target.displayName} viene tolta, insieme a voti e commenti. Non si può annullare.`
                     : "Eliminare il post? Spariscono anche voti, commenti e reazioni. Non si può annullare.";
-                if (confirm(msg)) remove.mutate(p.id, { onSuccess: () => navigate(`/g/${group.id}`, { replace: true }) });
+                if (confirm(msg)) remove.mutate(p.id, { onSuccess: () => navigate("/", { replace: true }) });
               }}
             >
               Elimina post

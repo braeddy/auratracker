@@ -1,0 +1,89 @@
+// Migrazione 0007: i dati del modello a gruppi vengono copiati nel modello ad amici.
+// Si creano righe "vecchie" (posts, votes, aura_history, notifications…) e si rieseguono le query di copia della 0007.
+import { env } from "cloudflare:workers";
+import { describe, expect, it } from "vitest";
+import type { Post } from "../src/shared/types";
+import { auraOf, newUser } from "./helpers";
+
+const T0 = Date.now() - 30 * 24 * 60 * 60 * 1000;
+const H = 60 * 60 * 1000;
+
+function copyQueries() {
+  const m = env.TEST_MIGRATIONS.find((x) => x.name.startsWith("0007"))!;
+  const start = m.queries.findIndex((q) => q.includes("INSERT INTO feed_posts"));
+  expect(start).toBeGreaterThan(0);
+  return m.queries.slice(start);
+}
+
+describe("migrazione 0007 (gruppi → amici)", () => {
+  it("copia post, voti e storico; aura totale = somma dei gruppi; i post aperti restano votabili", async () => {
+    const [u1, u2, u3, u4, u5] = [await newUser(), await newUser(), await newUser(), await newUser(), await newUser()];
+    const db = env.DB;
+    const now = Date.now();
+    const s = (sql: string, ...b: unknown[]) => db.prepare(sql).bind(...b);
+    await db.batch([
+      s("INSERT INTO groups (id, name, invite_code, created_by, created_at) VALUES ('g1', 'Uno', 'AAAAAAAA', ?, ?)", u1.id, T0),
+      s("INSERT INTO groups (id, name, invite_code, created_by, created_at) VALUES ('g2', 'Due', 'BBBBBBBB', ?, ?)", u2.id, T0),
+      ...[u1, u2, u3, u4].map((u) => s("INSERT INTO group_members (group_id, user_id, role, joined_at) VALUES ('g1', ?, 'member', ?)", u.id, T0)),
+      ...[u2, u4].map((u) => s("INSERT INTO group_members (group_id, user_id, role, joined_at) VALUES ('g2', ?, 'member', ?)", u.id, T0)),
+      // u5 entra in g1 dopo la pubblicazione di p4: non deve poter votare p4
+      s("INSERT INTO group_members (group_id, user_id, role, joined_at) VALUES ('g1', ?, 'member', ?)", u5.id, now - H),
+      // tre post chiusi su u4 in due gruppi: +100 (g1), −30 (g2), +5 (g1)
+      ...[
+        ["p1", "g1", 100, T0 + 1 * H],
+        ["p2", "g2", -30, T0 + 2 * H],
+        ["p3", "g1", 5, T0 + 3 * H],
+      ].flatMap(([id, g, v, t]) => [
+        s(
+          `INSERT INTO posts (id, group_id, author_id, target_user_id, body, proposed_value, status, created_at, closes_at, closed_at, eligible_count, result_avg, result_voters)
+           VALUES (?, ?, ?, ?, 'vecchio', ?, 'closed', ?, ?, ?, 2, ?, 2)`,
+          id, g, u2.id, u4.id, String(v), t, (t as number) + 24 * H, (t as number) + H, String(v),
+        ),
+      ]),
+      s("INSERT INTO aura_history (id, group_id, user_id, post_id, delta, total_after, total_after_sort, created_at) VALUES ('h1','g1',?,'p1','100','100',100,?)", u4.id, T0 + 1 * H),
+      s("INSERT INTO aura_history (id, group_id, user_id, post_id, delta, total_after, total_after_sort, created_at) VALUES ('h2','g2',?,'p2','-30','-30',-30,?)", u4.id, T0 + 3 * H),
+      s("INSERT INTO aura_history (id, group_id, user_id, post_id, delta, total_after, total_after_sort, created_at) VALUES ('h3','g1',?,'p3','5','105',105,?)", u4.id, T0 + 4 * H),
+      s("UPDATE group_members SET aura = '105', aura_sort = 105 WHERE group_id = 'g1' AND user_id = ?", u4.id),
+      s("UPDATE group_members SET aura = '-30', aura_sort = -30 WHERE group_id = 'g2' AND user_id = ?", u4.id),
+      // post aperto in g1 su u3, con il voto (proposta) dell'autore u1
+      s(
+        `INSERT INTO posts (id, group_id, author_id, target_user_id, body, proposed_value, status, created_at, closes_at)
+         VALUES ('p4', 'g1', ?, ?, 'aperto', '10', 'open', ?, ?)`,
+        u1.id, u3.id, now - 2 * H, now + 22 * H,
+      ),
+      s("INSERT INTO votes (post_id, user_id, value, created_at, updated_at) VALUES ('p4', ?, '10', ?, ?)", u1.id, now - 2 * H, now - 2 * H),
+      s("INSERT INTO comments (id, post_id, author_id, body, created_at) VALUES ('c1', 'p4', ?, 'commento', ?)", u2.id, now - H),
+      s("INSERT INTO notifications (id, user_id, type, group_id, post_id, actor_id, created_at) VALUES ('n1', ?, 'vote_needed', 'g1', 'p4', ?, ?)", u2.id, u1.id, now - 2 * H),
+    ]);
+
+    await db.batch(copyQueries().map((q) => db.prepare(q)));
+
+    // Aura unica = somma dei gruppi; storico ricalcolato in ordine di tempo.
+    expect(await auraOf(u4.id)).toBe("75");
+    const { results: ledger } = await db.prepare("SELECT post_id, delta, total_after FROM aura_ledger WHERE user_id = ? ORDER BY created_at").bind(u4.id).all();
+    expect(ledger).toEqual([
+      { post_id: "p1", delta: "100", total_after: "100" },
+      { post_id: "p2", delta: "-30", total_after: "70" },
+      { post_id: "p3", delta: "5", total_after: "75" },
+    ]);
+
+    // Post aperto: aventi diritto del vecchio gruppo (senza u3, interessato, e u5, entrato dopo), voto e commento conservati.
+    const { results: voters } = await db.prepare("SELECT user_id FROM feed_post_voters WHERE post_id = 'p4'").all<{ user_id: string }>();
+    expect(voters.map((v) => v.user_id).sort()).toEqual([u1.id, u2.id, u4.id].sort());
+    expect(await db.prepare("SELECT eligible_count FROM feed_posts WHERE id = 'p4'").first("eligible_count")).toBe(3);
+    expect(await db.prepare("SELECT body FROM feed_comments WHERE post_id = 'p4'").first("body")).toBe("commento");
+    // notifiche copiate, già "inviate" (niente push doppie)
+    const n = await db.prepare("SELECT type, pushed_at FROM user_notifications WHERE id = 'n1'").first<{ type: string; pushed_at: number | null }>();
+    expect(n?.type).toBe("vote_needed");
+    expect(n?.pushed_at).not.toBeNull();
+
+    // Si vota con le regole nuove: u5 no, u2 e u4 sì → chiusura con media 20.
+    // nessuno è amico di nessuno: chi è tra gli aventi diritto vede e vota comunque, gli altri no
+    expect((await u5.put("/posts/p4/vote", { value: "1" })).status).toBe(404);
+    expect((await u2.put<{ post: Post }>("/posts/p4/vote", { value: "20" })).body.post.status).toBe("open");
+    const closed = (await u4.put<{ post: Post }>("/posts/p4/vote", { value: "30" })).body.post;
+    expect(closed.status).toBe("closed");
+    expect(closed.result!.avg).toBe("20");
+    expect(await auraOf(u3.id)).toBe("20");
+  });
+});
