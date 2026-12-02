@@ -1,0 +1,30 @@
+import { env } from "cloudflare:workers";
+import { expect, it } from "vitest";
+
+it("le migrazioni creano tutte le tabelle", async () => {
+  const { results } = await env.DB.prepare(
+    "SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' AND name NOT LIKE '_cf_%' AND name <> 'd1_migrations' ORDER BY name",
+  ).all<{ name: string }>();
+  expect(results.map((r) => r.name)).toEqual([
+    "aura_history", "batch_guard", "comments", "group_members", "groups", "login_attempts",
+    "notifications", "posts", "reactions", "sessions", "users", "votes",
+  ]);
+});
+
+it("batch_guard annulla l'intero db.batch() quando la condizione è violata", async () => {
+  const now = Date.now();
+  await env.DB.prepare(
+    "INSERT INTO users (id, username, display_name, password_hash, password_salt, password_iterations, created_at) VALUES ('u1','luca','Luca','h','s',1,?)",
+  ).bind(now).run();
+  const guard = (cond: string) => env.DB.prepare(`INSERT INTO batch_guard (ok) SELECT NULL WHERE NOT (${cond})`);
+  const rename = env.DB.prepare("UPDATE users SET display_name = 'Cambiato' WHERE id = 'u1'");
+
+  await expect(env.DB.batch([rename, guard("1 = 0")])).rejects.toThrow();
+  const after = await env.DB.prepare("SELECT display_name FROM users WHERE id='u1'").first<{ display_name: string }>();
+  expect(after?.display_name).toBe("Luca");
+
+  await env.DB.batch([rename, guard("1 = 1")]);
+  const ok = await env.DB.prepare("SELECT display_name FROM users WHERE id='u1'").first<{ display_name: string }>();
+  expect(ok?.display_name).toBe("Cambiato");
+  expect((await env.DB.prepare("SELECT COUNT(*) AS n FROM batch_guard").first<{ n: number }>())?.n).toBe(0);
+});
