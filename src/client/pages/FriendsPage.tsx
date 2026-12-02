@@ -118,7 +118,7 @@ export function FriendsPage() {
               <Section title={friends.data.friends.length ? `I tuoi amici · ${friends.data.friends.length}` : "I tuoi amici"}>
                 {friends.data.friends.length === 0 ? (
                   <EmptyState emoji="🤝" title="Ancora nessun amico">
-                    Cerca qualcuno qui sopra e mandagli una richiesta: nella Home vedrai i post che lo riguardano e potrai votarli.
+                    Cerca qualcuno qui sopra e mandagli una richiesta: nella Home vedrai i post che lo riguardano e potrai dargli aura.
                   </EmptyState>
                 ) : (
                   <div className="divide-y divide-line overflow-hidden rounded-2xl bg-card">

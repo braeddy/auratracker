@@ -89,7 +89,7 @@ export function VoteInput({
   return (
     <div className="space-y-3">
       <div className="flex items-stretch gap-2">
-        <div className="flex shrink-0 rounded-full bg-ink/[.07] p-1" role="group" aria-label="Segno del voto">
+        <div className="flex shrink-0 rounded-full bg-ink/[.07] p-1" role="group" aria-label="Segno dell'aura">
           <button
             type="button"
             aria-label="Aura guadagnata (positiva)"
@@ -110,7 +110,7 @@ export function VoteInput({
           </button>
         </div>
         <label htmlFor={id} className="sr-only">
-          Valore del voto
+          Quanta aura
         </label>
         <input
           id={id}

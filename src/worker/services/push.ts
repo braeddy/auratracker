@@ -74,9 +74,9 @@ export function pushContent(n: Pick<PendingRow, "type" | "post_id" | "actor_name
   const tag = n.post_id ?? "aura";
   switch (n.type) {
     case "post_about_you":
-      return { title: "👀 Un post su di te", body: `${who} ha pubblicato un post su di te. Scopri quanta aura rischi!`, url, tag };
+      return { title: "👀 Un post su di te", body: `${who} ha pubblicato un post su di te. Scopri quanta aura ti ha dato!`, url, tag };
     case "vote_needed":
-      return { title: "🗳️ Si vota!", body: `${who} ha pubblicato un post su ${n.target_name ?? "un tuo amico"}: manca il tuo voto.`, url, tag };
+      return { title: "✨ Dai la tua aura", body: `${who} ha pubblicato un post su ${n.target_name ?? "un tuo amico"}: aggiungi o togli aura anche tu.`, url, tag };
     case "vote_closed":
       return { title: "🏁 Votazione chiusa", body: `Il post su ${n.target_name ?? "di te"} è chiuso: guarda il risultato.`, url, tag };
     case "friend_request":

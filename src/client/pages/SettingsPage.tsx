@@ -104,8 +104,8 @@ function GeneralTab() {
 
 const TYPE_LABELS: Record<(typeof NOTIFY_TYPES)[number], { label: string; hint: string }> = {
   post_about_you: { label: "Post su di te", hint: "Quando qualcuno pubblica un post che ti riguarda." },
-  vote_needed: { label: "Nuove votazioni", hint: "Quando si apre una votazione a cui puoi partecipare." },
-  vote_closed: { label: "Risultati", hint: "Quando si chiude una votazione su di te o proposta da te." },
+  vote_needed: { label: "Post sui tuoi amici", hint: "Quando qualcuno scrive un post su un tuo amico e puoi dargli aura." },
+  vote_closed: { label: "Risultati", hint: "" },
   friends: { label: "Amicizie", hint: "Quando qualcuno ti chiede l'amicizia o accetta la tua richiesta." },
 };
 
@@ -173,7 +173,8 @@ function NotificationsTab() {
         {settings.isError && <ErrorBox error={settings.error} onRetry={() => void settings.refetch()} />}
         {settings.data && (
           <RowList>
-            {NOTIFY_TYPES.map((t) => (
+            {/* «vote_closed» serviva per le vecchie votazioni: non si mostra più */}
+            {NOTIFY_TYPES.filter((t) => t !== "vote_closed").map((t) => (
               <Toggle
                 key={t}
                 label={TYPE_LABELS[t].label}

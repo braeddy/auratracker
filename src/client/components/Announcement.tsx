@@ -2,8 +2,8 @@ import { useState } from "react";
 import { Link } from "react-router";
 import { CloseIcon } from "./icons";
 
-/** Annuncio di una nuova versione: compare nella Home finché non lo chiudi con la croce, poi mai più (su questo dispositivo). */
-const KEY = "aura:annuncio:1.0.0";
+/** Annuncio dell'ultima versione: compare nella Home finché non lo chiudi con la croce, poi mai più (su questo dispositivo). */
+const KEY = "aura:annuncio:1.1.0";
 
 function seen() {
   try {
@@ -25,7 +25,7 @@ export function Announcement() {
     setHidden(true);
   };
   return (
-    <section aria-label="Novità della versione 1.0" className="animate-rise-in relative mb-6 rounded-2xl bg-brand-soft p-4 pr-14">
+    <section aria-label="Novità della versione 1.1" className="animate-rise-in relative mb-6 rounded-2xl bg-brand-soft p-4 pr-14">
       <button
         type="button"
         onClick={close}
@@ -34,14 +34,14 @@ export function Announcement() {
       >
         <CloseIcon className="size-5" />
       </button>
-      <p className="text-sm font-semibold text-brand-ink">Novità · versione 1.0 🎉</p>
-      <h2 className="mt-1 text-lg leading-snug font-bold">AuraTracker ora è il social dell'aura tra amici</h2>
+      <p className="text-sm font-semibold text-brand-ink">Novità · versione 1.1 ✨</p>
+      <h2 className="mt-1 text-lg leading-snug font-bold">Addio votazioni: l'aura la dai tu, subito</h2>
       <ul className="mt-2 space-y-1 text-base leading-snug">
-        <li>🏠 Qui nella Home trovi i post scritti dai tuoi amici o su di loro.</li>
-        <li>➕ Col «+» scegli un amico, proponi l'aura e racconta cosa è successo.</li>
-        <li>🗳️ Votano in segreto gli amici della persona.</li>
-        <li>✨ Hai un'aura sola: i punti dei tuoi gruppi sono stati sommati.</li>
-        <li>🏆 I gruppi restano, come classifiche.</li>
+        <li>✨ Su ogni post sui tuoi amici aggiungi (o togli) aura direttamente: si somma subito al loro totale.</li>
+        <li>✏️ La tua aura su un post puoi cambiarla o toglierla quando vuoi.</li>
+        <li>👀 Si vede tutto: chi ha dato quanta aura.</li>
+        <li>🏠 Nella Home i post dei tuoi amici, col «+» ne scrivi uno nuovo.</li>
+        <li>🏆 Un'aura sola per persona e le classifiche dei gruppi.</li>
       </ul>
       <Link to="/amici" className="mt-3 inline-flex min-h-11 items-center font-semibold text-brand-ink">
         Trova i tuoi amici →

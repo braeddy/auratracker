@@ -1,6 +1,6 @@
 import { env } from "cloudflare:workers";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { Post, UserPublic } from "../src/shared/types";
+import type { Post } from "../src/shared/types";
 import { flushPush, vapidPublicKey } from "../src/worker/services/push";
 import { circle, createPost, newUser } from "./helpers";
 
@@ -24,22 +24,6 @@ async function testVapidKey() {
 }
 
 afterEach(() => vi.restoreAllMocks());
-
-describe("chi deve ancora votare", () => {
-  it("elenca solo gli aventi diritto senza voto, mai i valori; vuoto a votazione chiusa", async () => {
-    const { users } = await group(4);
-    const [a, b, c, d] = users;
-    const post = await createPost(a!, d!.id, "7");
-    const pending = (await d!.get<{ users: UserPublic[] }>(`/posts/${post.id}/pending`)).body.users;
-    expect(pending.map((u) => u.id).sort()).toEqual([b!.id, c!.id].sort()); // a ha già votato con la proposta
-    expect(JSON.stringify(pending)).not.toContain('"7"');
-    await b!.put(`/posts/${post.id}/vote`, { value: "1" });
-    expect((await a!.get<{ users: UserPublic[] }>(`/posts/${post.id}/pending`)).body.users.map((u) => u.id)).toEqual([c!.id]);
-    await c!.put(`/posts/${post.id}/vote`, { value: "1" }); // tutti hanno votato → chiusa
-    expect((await a!.get<{ users: UserPublic[] }>(`/posts/${post.id}/pending`)).body.users).toEqual([]);
-    expect((await (await newUser()).get(`/posts/${post.id}/pending`)).status).toBe(404);
-  });
-});
 
 describe("video nei post", () => {
   it("carica un video in streaming, lo allega e lo serve con richieste parziali (Range)", async () => {

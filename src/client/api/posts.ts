@@ -31,7 +31,7 @@ export function useFeed(user?: string) {
   });
 }
 
-/** La tua aura totale e quante votazioni ti aspettano. */
+/** La tua aura totale e quanti post recenti aspettano la tua aura. */
 export function useMeSummary() {
   return useQuery({
     queryKey: summaryKey,
@@ -44,15 +44,15 @@ export function usePost(postId: string) {
   return useQuery({
     queryKey: postKeys.detail(postId),
     queryFn: ({ signal }) => get<{ post: Post }>(`/posts/${postId}`, signal).then((r) => r.post),
-    refetchInterval: (q) => (q.state.data?.status === "open" ? FEED_POLL_MS : false),
+    refetchInterval: FEED_POLL_MS,
   });
 }
 
-export function useVotes(postId: string, enabled: boolean) {
+/** Chi ha dato quanta aura (per i post vecchi: chi ha votato cosa). */
+export function useGivers(postId: string) {
   return useQuery({
     queryKey: postKeys.votes(postId),
-    queryFn: ({ signal }) => get<{ votes: VoteEntry[] }>(`/posts/${postId}/votes`, signal).then((r) => r.votes),
-    enabled,
+    queryFn: ({ signal }) => get<{ votes: VoteEntry[] }>(`/posts/${postId}/aura`, signal).then((r) => r.votes),
   });
 }
 
@@ -101,14 +101,16 @@ export function useDeletePost() {
   });
 }
 
-export function useVote(postId: string) {
+/** Dai, cambia (value) o togli (null) la tua aura su un post: l'aura della persona cambia subito. */
+export function useGiveAura(postId: string) {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (value: string) => put<{ post: Post }>(`/posts/${postId}/vote`, { value }).then((r) => r.post),
+    mutationFn: (value: string | null) =>
+      (value === null ? del<{ post: Post }>(`/posts/${postId}/aura`) : put<{ post: Post }>(`/posts/${postId}/aura`, { value })).then((r) => r.post),
     onSuccess: (p) => {
       upsertPostInCache(qc, p);
-      void qc.invalidateQueries({ queryKey: summaryKey });
-      if (p.status !== "open") invalidateAura(qc);
+      void qc.invalidateQueries({ queryKey: postKeys.votes(p.id) });
+      invalidateAura(qc);
     },
   });
 }

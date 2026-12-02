@@ -13,10 +13,9 @@ import { feedRoutes, postRoutes } from "./routes/posts";
 import { commentRoutes, postSocialRoutes } from "./routes/social";
 import { friendRoutes, userRoutes } from "./routes/friends";
 import { statsRoutes, userProfileRoutes } from "./routes/stats";
-import { catchUpLegacyPosts } from "./services/legacy";
 import { flushPush } from "./services/push";
 import { cleanupOrphanUploads } from "./services/uploads";
-import { closeExpiredPosts } from "./services/voting";
+import { applyPendingContributions } from "./services/contributions";
 import type { AppEnv } from "./types";
 
 const app = new Hono<AppEnv>().basePath("/api");
@@ -78,16 +77,15 @@ export default {
     ctx.waitUntil(
       (async () => {
         const now = Date.now();
-        // Post nati nelle vecchie tabelle dei gruppi durante il deploy della migrazione 0007.
-        await catchUpLegacyPosts(env.DB, now);
-        const result = await closeExpiredPosts(env.DB, { now, limit: 500 });
+        // Aggiunte di aura non ancora sommate (per es. i voti dei post vecchi rimasti aperti alla 0009).
+        const applied = await applyPendingContributions(env.DB);
         await env.DB.batch([
           env.DB.prepare("DELETE FROM sessions WHERE expires_at <= ?").bind(now),
           env.DB.prepare("DELETE FROM login_attempts WHERE window_start <= ?").bind(now - 24 * 60 * 60 * 1000),
         ]);
         const orphans = await cleanupOrphanUploads(env.DB, env.BUCKET, now);
         await flushPush(env, now);
-        console.log(`Cron: ${result.closed} votazioni chiuse su ${result.checked} scadute, ${orphans} foto inutilizzate eliminate`);
+        console.log(`Cron: ${applied} aggiunte di aura sommate, ${orphans} foto inutilizzate eliminate`);
       })(),
     );
   },

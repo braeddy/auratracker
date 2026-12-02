@@ -16,10 +16,9 @@ async function setAura(userId: string, aura: bigint) {
   await env.DB.prepare("UPDATE users SET aura = ?, aura_sort = ? WHERE id = ?").bind(aura.toString(), Number(aura), userId).run();
 }
 
-async function closedPost(author: User, voters: User[], targetId: string, v: string) {
-  const p = await createPost(author, targetId, v, { body: `voto ${v}` });
-  for (const u of voters) await u.put(`/posts/${p.id}/vote`, { value: v });
-  return p;
+/** Post con l'aura dell'autore (che si somma subito). */
+async function closedPost(author: User, _others: User[], targetId: string, v: string) {
+  return createPost(author, targetId, v, { body: `post ${v}` });
 }
 
 describe("classifica dei gruppi e profilo", () => {
@@ -57,8 +56,8 @@ describe("classifica dei gruppi e profilo", () => {
     const p1 = await createPost(a!, c!.id, "1");
     const p2 = await createPost(a!, c!.id, "1");
     await env.DB.batch([
-      env.DB.prepare("INSERT INTO aura_ledger (id, user_id, post_id, delta, total_after, total_after_sort, created_at) VALUES ('h1', ?, ?, '100', '100', 100, ?)").bind(a!.id, p1.id, Date.now() - 8 * DAY),
-      env.DB.prepare("INSERT INTO aura_ledger (id, user_id, post_id, delta, total_after, total_after_sort, created_at) VALUES ('h2', ?, ?, '50', '50', 50, ?)").bind(b!.id, p2.id, Date.now() - 8 * DAY),
+      env.DB.prepare("INSERT INTO aura_events (id, user_id, post_id, delta, total_after, total_after_sort, created_at) VALUES ('h1', ?, ?, '100', '100', 100, ?)").bind(a!.id, p1.id, Date.now() - 8 * DAY),
+      env.DB.prepare("INSERT INTO aura_events (id, user_id, post_id, delta, total_after, total_after_sort, created_at) VALUES ('h2', ?, ?, '50', '50', 50, ?)").bind(b!.id, p2.id, Date.now() - 8 * DAY),
     ]);
     await setAura(a!.id, 100n);
     await setAura(b!.id, 500n);

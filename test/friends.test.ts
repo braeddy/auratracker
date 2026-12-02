@@ -43,17 +43,16 @@ describe("amicizie", () => {
 
     const key = (await x.upload("/uploads", PNG)).body.key!;
     const open = await createPost(x, z.id, "777", { body: "aperto", imageKey: key });
-    const closed = await createPost(x, z.id, "100", { body: "chiuso" });
-    await y.put(`/posts/${closed.id}/vote`, { value: "300" });
+    const second = await createPost(x, z.id, "100", { body: "secondo" });
+    await y.put(`/posts/${second.id}/aura`, { value: "300" });
     await createPost(x, y.id, "1", { body: "non su un mio amico" });
     await befriend(me, z); // divento amico di z DOPO la pubblicazione
 
     const feed = (await me.get<Page<Post>>("/feed")).body;
-    expect(feed.items.map((p) => p.body).sort()).toEqual(["aperto", "chiuso"]);
+    expect(feed.items.map((p) => p.body).sort()).toEqual(["aperto", "secondo"]);
     const o = feed.items.find((p) => p.id === open.id)!;
-    expect([o.isVoter, o.canVote, o.proposedValue, o.result, o.myVote]).toEqual([false, false, null, null, null]);
-    expect(JSON.stringify(o)).not.toContain("777");
-    expect(feed.items.find((p) => p.id === closed.id)!.result?.avg).toBe("200");
+    expect([o.auraTotal, o.myAura, o.canGive]).toEqual(["777", null, true]); // tutto visibile; sono amico di z, posso dare
+    expect(feed.items.find((p) => p.id === second.id)!.auraTotal).toBe("400");
 
     const res = await me.raw(o.imageUrl!);
     expect(res.status).toBe(200);
@@ -62,9 +61,8 @@ describe("amicizie", () => {
     expect(r403.status).toBe(403);
     await r403.body?.cancel();
 
-    // non posso votare: non ero tra gli aventi diritto quando i post sono nati
-    expect((await me.put(`/posts/${open.id}/vote`, { value: "1" })).status).toBe(403);
-    expect((await me.get(`/posts/${closed.id}/votes`)).status).toBe(200); // chiuso: i voti si vedono
+    expect((await me.put(`/posts/${open.id}/aura`, { value: "1" })).status).toBe(200);
+    expect((await me.get<{ votes: unknown[] }>(`/posts/${second.id}/aura`)).body.votes).toHaveLength(2);
     expect((await fof.get<Page<Post>>("/feed")).body.items).toEqual([]);
 
     // tolta l'amicizia, i post spariscono

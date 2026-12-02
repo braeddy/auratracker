@@ -1,23 +1,19 @@
 import { Link, useNavigate, useParams } from "react-router";
-import { useDeletePost, usePost, useVotes } from "../api/posts";
+import { useDeletePost, useGivers, usePost } from "../api/posts";
 import { AuraNumber } from "../components/AuraNumber";
 import { Avatar } from "../components/Avatar";
 import { Comments } from "../components/Comments";
-import { Hero, HeroBar, HeroLabel, heroNumberClass } from "../components/Hero";
-import { PendingVoters } from "../components/PendingVoters";
-import { ClosedSummary, PostHeader, VoteArea } from "../components/PostCard";
+import { Hero, HeroLabel, heroNumberClass } from "../components/Hero";
+import { AuraSummary, GiveArea, PostHeader } from "../components/PostCard";
 import { PostMedia } from "../components/PostMedia";
 import { ReactionBar } from "../components/ReactionBar";
 import { Button, ErrorBox, FullScreenSpinner, Page, Section, Spinner, TopBar, cx } from "../components/ui";
 import { useCurrentUser } from "../lib/currentUser";
-import { countdown, useNow } from "../lib/time";
 
 export function PostPage() {
   const { postId = "" } = useParams();
   const post = usePost(postId);
-  const closed = post.data ? post.data.status !== "open" : false;
-  const votes = useVotes(postId, closed);
-  const now = useNow();
+  const votes = useGivers(postId);
   const me = useCurrentUser();
   const remove = useDeletePost();
   const navigate = useNavigate();
@@ -34,8 +30,7 @@ export function PostPage() {
     );
 
   const p = post.data;
-  const pct = p.eligibleCount ? (p.votersCount / p.eligibleCount) * 100 : 0;
-  const result = p.status === "closed" && p.result ? BigInt(p.result.avg) : null;
+  const total = BigInt(p.auraTotal);
 
   return (
     <>
@@ -44,33 +39,29 @@ export function PostPage() {
         <Hero>
           <PostHeader post={p} onDark />
           <div className="mt-5">
-            {p.status === "open" ? (
-              <>
-                <HeroLabel>Si chiude tra</HeroLabel>
-                <p className={cx(heroNumberClass, "mt-1")}>{countdown(p.closesAt - now)}</p>
-                <p className="mt-3 text-white/75">
-                  <span className="font-semibold text-white tabular-nums">
-                    {p.votersCount} su {p.eligibleCount}
-                  </span>{" "}
-                  hanno votato · i voti restano segreti fino alla fine
-                </p>
-                <HeroBar pct={pct} label="Voti raccolti" />
-              </>
-            ) : result !== null ? (
-              <>
-                <HeroLabel>{result >= 0n ? "Aura guadagnata" : "Aura persa"}</HeroLabel>
-                <AuraNumber value={p.result!.avg} signed colored className={cx(heroNumberClass, "mt-1")} />
-                <p className="mt-3 text-white/75">
-                  media di <span className="font-semibold text-white">{p.result!.voters} voti</span> · da{" "}
-                  <AuraNumber value={p.result!.min} signed className="text-base font-semibold text-white" /> a{" "}
-                  <AuraNumber value={p.result!.max} signed className="text-base font-semibold text-white" />
-                </p>
-              </>
-            ) : (
+            {p.status === "invalid" ? (
               <>
                 <HeroLabel>Votazione non valida</HeroLabel>
                 <p className={cx(heroNumberClass, "mt-1")}>🫠</p>
-                <p className="mt-3 text-white/75">Nessuna aura assegnata.</p>
+                <p className="mt-3 text-white/75">Post di prima della versione 1.0: nessuna aura assegnata.</p>
+              </>
+            ) : (
+              <>
+                <HeroLabel>{total >= 0n ? "Aura guadagnata" : "Aura persa"}</HeroLabel>
+                <AuraNumber value={p.auraTotal} signed colored className={cx(heroNumberClass, "mt-1")} />
+                <p className="mt-3 text-white/75">
+                  {p.status === "closed" ? (
+                    <>
+                      media di <span className="font-semibold text-white">{p.giversCount} voti</span> · votazione di prima della 1.0
+                    </>
+                  ) : p.giversCount === 0 ? (
+                    "Nessuno ha ancora dato aura."
+                  ) : (
+                    <>
+                      data da <span className="font-semibold text-white">{p.giversCount} {p.giversCount === 1 ? "amico" : "amici"}</span>
+                    </>
+                  )}
+                </p>
               </>
             )}
           </div>
@@ -80,27 +71,19 @@ export function PostPage() {
           <div className="space-y-4 rounded-2xl bg-card p-4">
             <p className="text-base leading-relaxed whitespace-pre-wrap [overflow-wrap:anywhere]">{p.body}</p>
             <PostMedia post={p} />
-            {p.status === "open" ? (
-              <>
-                <VoteArea post={p} primary />
-                <div className="border-t border-line pt-4">
-                  <PendingVoters post={p} />
-                </div>
-              </>
-            ) : (
-              p.status === "invalid" && <ClosedSummary post={p} />
-            )}
+            {p.status === "invalid" && <AuraSummary post={p} />}
+            <GiveArea post={p} primary />
             <div className="border-t border-line pt-3">
               <ReactionBar post={p} />
             </div>
           </div>
         </Section>
 
-        {closed && (
-          <Section title="Chi ha votato cosa">
+        {p.status !== "invalid" && (
+          <Section title={p.status === "closed" ? "Chi ha votato cosa" : "Chi ha dato aura"}>
             {votes.isPending && <Spinner className="text-brand-ink" />}
             {votes.isError && <ErrorBox error={votes.error} />}
-            {votes.data?.length === 0 && <p className="px-1 text-base text-muted">Nessun voto.</p>}
+            {votes.data?.length === 0 && <p className="px-1 text-base text-muted">Ancora nessuno.</p>}
             {votes.data && votes.data.length > 0 && (
               <div className="divide-y divide-line overflow-hidden rounded-2xl bg-card">
                 {votes.data.map((v) => (
@@ -130,9 +113,9 @@ export function PostPage() {
               loading={remove.isPending}
               onClick={() => {
                 const msg =
-                  p.status === "closed" && p.result
-                    ? `Eliminare il post? L'aura assegnata a ${p.target.displayName} viene tolta, insieme a voti e commenti. Non si può annullare.`
-                    : "Eliminare il post? Spariscono anche voti, commenti e reazioni. Non si può annullare.";
+                  p.auraTotal !== "0"
+                    ? `Eliminare il post? L'aura che ha portato a ${p.target.displayName} viene tolta, insieme a commenti e reazioni. Non si può annullare.`
+                    : "Eliminare il post? Spariscono anche commenti e reazioni. Non si può annullare.";
                 if (confirm(msg)) remove.mutate(p.id, { onSuccess: () => navigate("/", { replace: true }) });
               }}
             >

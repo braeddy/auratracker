@@ -1,6 +1,6 @@
 # AuraTracker ✨
 
-Il gioco dell'aura tra amici. È un piccolo social: racconti cosa ha fatto un tuo amico e proponi quanta **aura** gli spetta (positiva o negativa, fino a ±1.000 miliardi). Gli amici di quella persona votano in segreto. Quando la votazione si chiude, riceve la **media dei voti** sulla sua aura (una sola per persona). I **gruppi** servono solo per le classifiche: chi del gruppo ha più aura.
+Il gioco dell'aura tra amici. È un piccolo social: racconti cosa ha fatto un tuo amico e gli dai **aura** (positiva o negativa, fino a ±1.000 miliardi). Anche gli altri suoi amici possono aggiungerne o toglierne sul post: ogni aggiunta si somma subito alla sua aura (una sola per persona). I **gruppi** servono solo per le classifiche: chi del gruppo ha più aura.
 
 È un'app web installabile (PWA), pensata per il telefono e tutta in italiano. Gira interamente su Cloudflare:
 
@@ -18,14 +18,13 @@ Il gioco dell'aura tra amici. È un piccolo social: racconti cosa ha fatto un tu
 ## Regole del gioco
 
 - **Amici.** Ci si cerca per @username e ci si manda una richiesta di amicizia. Nella Home c'è un unico feed, dal più recente: i post scritti da un tuo amico o su un tuo amico (e quelli su di te).
-- **Post.** Con il «+» scegli un amico (o te stesso, «Io»), scrivi cosa è successo, aggiungi se vuoi una foto o un video e proponi un voto. I post non appartengono a nessun gruppo. Puoi scrivere solo su di te o sui tuoi amici.
-- **Chi vota.** Votano solo gli **amici della persona interessata**, mai lei stessa. L'elenco degli aventi diritto viene fissato quando il post nasce: chi diventa amico dopo non vota e non cambia il conteggio. Se l'autore è amico della persona (cioè sempre, tranne quando scrive su di sé), la sua proposta conta come il suo voto. Servono almeno 2 aventi diritto.
-- **Chi vede.** Un post lo vedono l'autore, la persona interessata, gli amici di entrambi e chi è tra gli aventi diritto. Chi lo vede ma non vota può solo guardare.
-- **Aura.** Ogni persona ha **un'aura sola**, con lo storico per il grafico e i record. Le classifiche dei gruppi ordinano i membri per aura totale, con il podio e l'andamento rispetto a 7 giorni fa.
-- **Segretezza.** Finché la votazione è aperta il server non invia a nessuno né i voti altrui né la media. Si vedono solo quanti hanno votato e il proprio voto, che si può modificare.
-- **Chiusura.** La votazione si chiude dopo 24 ore oppure appena hanno votato tutti. Con meno di 2 voti è **non valida** e non assegna aura.
-- **Calcolo.** Si usa la media aritmetica con interi esatti (BigInt: nessuna perdita di precisione oltre 2⁵³). Si arrotonda all'intero più vicino e i casi a metà vanno lontano da zero (2,5 → 3; −2,5 → −3).
-- **Inserimento del voto.** Si possono usare scorciatoie: `5k`, `2,5M`, `3mld`, `1.500.000`. L'app mostra sempre l'anteprima del numero per esteso.
+- **Post.** Con il «+» scegli un amico (o te stesso, «Io»), scrivi cosa è successo, aggiungi se vuoi una foto o un video e scegli quanta aura dargli. I post non appartengono a nessun gruppo. Puoi scrivere solo su di te o sui tuoi amici.
+- **Chi dà aura.** Su un post danno aura gli **amici della persona interessata** (quelli di adesso), mai la persona stessa. Ognuno ha **una sola aggiunta** per post, che può cambiare o togliere quando vuole: l'aura della persona si sposta subito della differenza. L'aura scelta dall'autore è la sua aggiunta; sui post su di sé l'autore non ne dà. I post restano aperti per sempre e non c'è un numero minimo di amici.
+- **Chi vede.** Un post lo vedono l'autore, la persona interessata e gli amici di entrambi. Tutto è visibile: il totale e chi ha dato quanto.
+- **Aura.** Ogni persona ha **un'aura sola**, con lo storico (un movimento per ogni aggiunta, cambio o rimozione) per il grafico e i record (il post che ha portato più aura e quello che ne ha tolta di più). Le classifiche dei gruppi ordinano i membri per aura totale, con il podio e l'andamento rispetto a 7 giorni fa.
+- **Post di prima della 1.1.** Quelli con la vecchia votazione già chiusa restano com'erano (media dei voti, sola lettura). I voti di quelli ancora aperti sono diventati aggiunte e sono stati sommati.
+- **Numeri esatti.** Tutti i calcoli usano interi esatti (BigInt: nessuna perdita di precisione oltre 2⁵³).
+- **Inserimento dell'aura.** Si possono usare scorciatoie: `5k`, `2,5M`, `3mld`, `1.500.000`. L'app mostra sempre l'anteprima del numero per esteso.
 
 ---
 
@@ -91,7 +90,11 @@ npm run db:migrate:remote    # = npx wrangler d1 migrations apply auratracker-db
 npx wrangler d1 migrations list auratracker-db --remote
 ```
 
-Per crearne una nuova: `npx wrangler d1 migrations create auratracker-db descrizione_breve`. Ad oggi: `0001_init`, `0002_uploads` (registro dei file su R2) `0003_vote_rev` (contatore usato per chiudere le votazioni senza perdere voti) `0004_push_settings` (abbonamenti push e impostazioni) `0005_friendships` (amicizie) `0006_friend_notifications` (notifiche di amicizia, in una tabella a parte per non modificare quella esistente) `0007_social_amici` (passaggio dai gruppi agli amici, vedi sotto) e `0008_voti_solo_amici` (nei post vecchi ancora aperti votano gli amici della persona più chi aveva già votato).
+Per crearne una nuova: `npx wrangler d1 migrations create auratracker-db descrizione_breve`. Ad oggi: `0001_init`, `0002_uploads` (registro dei file su R2) `0003_vote_rev` (contatore usato per chiudere le votazioni senza perdere voti) `0004_push_settings` (abbonamenti push e impostazioni) `0005_friendships` (amicizie) `0006_friend_notifications` (notifiche di amicizia, in una tabella a parte per non modificare quella esistente) `0007_social_amici` (passaggio dai gruppi agli amici, vedi sotto) `0008_voti_solo_amici` (nei post vecchi ancora aperti votano gli amici della persona più chi aveva già votato) e `0009_aura_diretta` (niente più votazioni: storico `aura_events` con più movimenti per post e colonna `feed_votes.applied`, vedi sotto).
+
+#### La migrazione 0009: aura diretta
+
+Le aggiunte stanno in `feed_votes` (una riga per amico e post). La colonna nuova `applied` dice quanta parte di ogni aggiunta è già sommata all'aura della persona: ogni modifica sposta l'aura di `value − applied` in una transazione con le guardie (`batch_guard`), quindi niente doppioni anche con richieste in parallelo. Lo storico passa in `aura_events` (la 0009 ci copia `aura_ledger`, che ammetteva un solo movimento per post). Al primo giro del cron dopo il deploy, i voti dei post vecchi ancora aperti vengono sommati come aggiunte. Un rollback a una versione precedente ritrova i post vecchi ma non le aggiunte fatte dopo.
 
 #### La migrazione 0007: dai gruppi agli amici
 

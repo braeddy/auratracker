@@ -28,7 +28,7 @@ async function runCron() {
 }
 
 describe("migrazione 0007 (gruppi → amici)", () => {
-  it("copia post, voti e storico; aura totale = somma dei gruppi; i post aperti restano votabili", async () => {
+  it("copia post, voti e storico; aura totale = somma dei gruppi; i voti dei post aperti diventano aura", async () => {
     const [u1, u2, u3, u4, u5] = [await newUser(), await newUser(), await newUser(), await newUser(), await newUser()];
     const db = env.DB;
     const now = Date.now();
@@ -89,14 +89,15 @@ describe("migrazione 0007 (gruppi → amici)", () => {
     expect(n?.type).toBe("vote_needed");
     expect(n?.pushed_at).not.toBeNull();
 
-    // Si vota con le regole nuove: u5 no, u2 e u4 sì → chiusura con media 20.
-    // nessuno è amico di nessuno: chi è tra gli aventi diritto vede e vota comunque, gli altri no
-    expect((await u5.put("/posts/p4/vote", { value: "1" })).status).toBe(404);
-    expect((await u2.put<{ post: Post }>("/posts/p4/vote", { value: "20" })).body.post.status).toBe("open");
-    const closed = (await u4.put<{ post: Post }>("/posts/p4/vote", { value: "30" })).body.post;
-    expect(closed.status).toBe("closed");
-    expect(closed.result!.avg).toBe("20");
-    expect(await auraOf(u3.id)).toBe("20");
+    // Con la 0009 i voti dei post vecchi ancora aperti si sommano all'aura (una volta sola) al giro del cron.
+    await runCron();
+    await runCron();
+    expect(await auraOf(u3.id)).toBe("10");
+    // da ora dà aura chi è amico di u3
+    await befriend(u2, u3);
+    expect((await u2.put<{ post: Post }>("/posts/p4/aura", { value: "20" })).body.post.auraTotal).toBe("30");
+    expect(await auraOf(u3.id)).toBe("30");
+    expect((await u5.put("/posts/p4/aura", { value: "1" })).status).toBe(404);
   });
 
   it("0008: nei post vecchi aperti votano gli amici della persona più chi ha già votato", async () => {
@@ -134,19 +135,15 @@ describe("migrazione 0007 (gruppi → amici)", () => {
     expect(await db.prepare("SELECT 1 FROM user_notifications WHERE id = 'n8a'").first()).not.toBeNull();
     expect(await voters("p9")).toEqual([u1.id, u2.id].sort());
 
-    // u4 non può più votare p8; u2 e u5 sì, e con loro si chiude
-    expect((await u4.put("/posts/p8/vote", { value: "1" })).status).toBe(404);
-    await u2.put("/posts/p8/vote", { value: "20" });
-    expect((await u5.put<{ post: Post }>("/posts/p8/vote", { value: "30" })).body.post.status).toBe("closed");
-    expect(await auraOf(u3.id)).toBe("20");
-
-    // p9: hanno già votato tutti gli aventi diritto → lo chiude il cron, senza aspettare le 24 ore
+    // u4 non vede più p8 (non è amico di nessuno dei due e non era tra chi aveva votato)
+    expect((await u4.put("/posts/p8/aura", { value: "1" })).status).toBe(404);
     await runCron();
-    expect(await db.prepare("SELECT status FROM feed_posts WHERE id = 'p9'").first("status")).toBe("closed");
-    expect(await auraOf(u4.id)).toBe("7");
-
-    // il recupero del cron non rimette dentro i membri del gruppo tolti
+    expect(await auraOf(u3.id)).toBe("10"); // il voto di u1
+    expect(await auraOf(u4.id)).toBe("14"); // p9: 6 + 8 sommati (niente più media)
+    await u2.put("/posts/p8/aura", { value: "20" });
+    expect(await auraOf(u3.id)).toBe("30");
     await runCron();
+    expect(await auraOf(u4.id)).toBe("14");
     expect(await voters("p8")).toEqual([u1.id, u2.id, u5.id].sort());
   });
 });

@@ -2,23 +2,23 @@ import { useState } from "react";
 import { Link } from "react-router";
 import { formatFull } from "../../shared/aura";
 import type { Post } from "../../shared/types";
-import { useVote } from "../api/posts";
-import { countdown, timeAgo, useNow } from "../lib/time";
+import { useGiveAura } from "../api/posts";
+import { useCurrentUser } from "../lib/currentUser";
+import { timeAgo, useNow } from "../lib/time";
 import { AuraNumber } from "./AuraNumber";
 import { Avatar } from "./Avatar";
-import { ChevronDownIcon, ClockIcon, CommentIcon, VoteIcon } from "./icons";
-import { PendingVoters } from "./PendingVoters";
+import { CommentIcon, SparkIcon } from "./icons";
 import { PostMedia } from "./PostMedia";
 import { ReactionBar } from "./ReactionBar";
-import { useCurrentUser } from "../lib/currentUser";
 import { Button, ErrorBox, cx } from "./ui";
 import { VoteInput, type VoteParse } from "./VoteInput";
 
 export const postLink = (post: Post) => `/p/${post.id}`;
 export const profileLink = (userId: string) => `/u/${userId}`;
-export const mustVote = (post: Post) => post.canVote && post.myVote === null;
+/** Puoi dare aura e non l'hai ancora fatto. */
+export const canStillGive = (post: Post) => post.canGive && post.myAura === null;
 
-/** Chi riguarda il post e chi l'ha proposto. */
+/** Chi riguarda il post e chi l'ha scritto. */
 export function PostHeader({ post, onDark = false }: { post: Post; onDark?: boolean }) {
   const now = useNow();
   const sameUser = post.author.id === post.target.id;
@@ -39,147 +39,128 @@ export function PostHeader({ post, onDark = false }: { post: Post; onDark?: bool
   );
 }
 
-/** Barra dei voti raccolti (si apre a richiesta l'elenco di chi manca). */
-export function VotesProgress({ post, defaultOpen = false }: { post: Post; defaultOpen?: boolean }) {
-  const [open, setOpen] = useState(defaultOpen);
-  const pct = post.eligibleCount ? Math.round((post.votersCount / post.eligibleCount) * 100) : 0;
-  return (
-    <div>
-      <button
-        type="button"
-        onClick={() => setOpen((o) => !o)}
-        aria-expanded={open}
-        className="-mx-2 flex min-h-11 w-[calc(100%+1rem)] items-center gap-2 rounded-xl px-2 text-left active:bg-fill"
-      >
-        <span className="flex-1 text-base">
-          <b className="tabular-nums">
-            {post.votersCount} su {post.eligibleCount}
-          </b>{" "}
-          <span className="text-muted">hanno votato</span>
-        </span>
-        <span className="text-sm font-semibold text-brand-ink">{open ? "Chiudi" : "Chi manca"}</span>
-        <ChevronDownIcon className={cx("size-5 text-brand-ink transition-transform duration-300 ease-spring", open && "rotate-180")} />
-      </button>
-      <div
-        className="mt-1 h-2.5 overflow-hidden rounded-full bg-brand-soft"
-        role="meter"
-        aria-valuenow={pct}
-        aria-valuemin={0}
-        aria-valuemax={100}
-        aria-label="Voti raccolti"
-      >
-        <div className="h-full origin-left animate-fill-in rounded-full bg-brand" style={{ width: `${pct}%` }} />
-      </div>
-      {open && (
-        <div className="mt-3">
-          <PendingVoters post={post} />
+/** L'aura che il post ha portato finora. */
+export function AuraSummary({ post }: { post: Post }) {
+  if (post.status === "invalid") {
+    return (
+      <div className="flex items-start gap-3 rounded-xl bg-fill p-3">
+        <span className="text-[1.375rem]">🫠</span>
+        <div className="min-w-0">
+          <p className="font-semibold">Votazione non valida</p>
+          <p className="text-sm text-muted">Post di prima della versione 1.0: troppo pochi voti, nessuna aura assegnata.</p>
         </div>
-      )}
+      </div>
+    );
+  }
+  const total = BigInt(post.auraTotal);
+  return (
+    <div className="flex flex-wrap items-end justify-between gap-x-4 gap-y-1">
+      <div className="min-w-0">
+        <p className="text-sm text-muted">{total >= 0n ? "Aura guadagnata" : "Aura persa"}</p>
+        <AuraNumber value={post.auraTotal} signed colored className="text-[1.75rem] leading-tight tracking-[-0.025em]" />
+      </div>
+      <p
+        className="text-sm text-muted tabular-nums"
+        title={post.result ? `min ${formatFull(post.result.min, true)} · max ${formatFull(post.result.max, true)}` : undefined}
+      >
+        {post.status === "closed"
+          ? `media di ${post.giversCount} voti (prima della 1.0)`
+          : post.giversCount === 0
+            ? "ancora da nessuno"
+            : `da ${post.giversCount} ${post.giversCount === 1 ? "amico" : "amici"}`}
+      </p>
     </div>
   );
 }
 
-/** Il proprio voto (con Modifica) oppure il modulo per votare. */
-export function VoteArea({ post, primary = false }: { post: Post; primary?: boolean }) {
-  const [editing, setEditing] = useState(false);
+/** La tua aura sul post (con Cambia / Togli) oppure il modulo per darla. */
+export function GiveArea({ post, primary = false }: { post: Post; primary?: boolean }) {
   const me = useCurrentUser();
-  if (!post.canVote) {
-    if (post.proposedValue !== null)
-      return (
-        <p className="text-base text-muted">
-          La tua proposta: <AuraNumber value={post.proposedValue} signed colored className="text-base" />
-          {post.target.id === me.id && " · su di te votano i tuoi amici"}
-        </p>
-      );
-    if (post.target.id === me.id) return <p className="text-base text-muted">È su di te: votano i tuoi amici.</p>;
-    return <p className="text-base text-muted">Puoi solo guardare: votano gli amici di {post.target.displayName.split(" ")[0]} che lo erano quando è nato il post.</p>;
+  const [editing, setEditing] = useState(false);
+  const give = useGiveAura(post.id);
+  if (post.status !== "open") return null;
+  if (!post.canGive) {
+    if (post.target.id === me.id) return <p className="text-base text-muted">È su di te: l'aura te la danno i tuoi amici.</p>;
+    return <p className="text-base text-muted">Possono dare aura gli amici di {post.target.displayName.split(" ")[0]}.</p>;
   }
-  if (post.myVote !== null && !editing) {
+  if (post.myAura !== null && !editing) {
     return (
-      <div className="flex min-h-12 items-center justify-between gap-3 rounded-xl bg-fill px-4">
+      <div className="flex min-h-12 items-center justify-between gap-2 rounded-xl bg-fill px-4">
         <span className="min-w-0 text-base text-muted">
-          Il tuo voto: <AuraNumber value={post.myVote} signed colored className="text-base" />
+          La tua aura: <AuraNumber value={post.myAura} signed colored className="text-base" />
         </span>
-        <button onClick={() => setEditing(true)} className="min-h-11 shrink-0 rounded-full px-2 text-[0.9375rem] font-semibold text-brand-ink">
-          Modifica
-        </button>
+        <span className="flex shrink-0">
+          <button onClick={() => setEditing(true)} className="min-h-11 rounded-full px-2 text-[0.9375rem] font-semibold text-brand-ink">
+            Cambia
+          </button>
+          <button
+            onClick={() => give.mutate(null)}
+            disabled={give.isPending}
+            className="min-h-11 rounded-full px-2 text-[0.9375rem] font-semibold text-bad-ink disabled:opacity-50"
+          >
+            Togli
+          </button>
+        </span>
       </div>
     );
   }
-  return <VoteForm post={post} primary={primary} onDone={() => setEditing(false)} onCancel={post.myVote !== null ? () => setEditing(false) : undefined} />;
+  // Nel feed il modulo si apre solo a richiesta (nella pagina del post è già aperto).
+  if (!primary && !editing) {
+    return (
+      <Button variant="dark" className="w-full" onClick={() => setEditing(true)}>
+        <SparkIcon className="size-5" /> Dai aura a {post.target.displayName.split(" ")[0]}
+      </Button>
+    );
+  }
+  return (
+    <GiveForm
+      post={post}
+      primary={primary}
+      onDone={() => setEditing(false)}
+      onCancel={post.myAura !== null || !primary ? () => setEditing(false) : undefined}
+    />
+  );
 }
 
-function VoteForm({ post, primary, onDone, onCancel }: { post: Post; primary: boolean; onDone: () => void; onCancel?: () => void }) {
-  const vote = useVote(post.id);
-  const [parsed, setParsed] = useState<VoteParse>(() => (post.myVote ? { ok: true, value: post.myVote } : { ok: false, error: null }));
+function GiveForm({ post, primary, onDone, onCancel }: { post: Post; primary: boolean; onDone: () => void; onCancel?: () => void }) {
+  const give = useGiveAura(post.id);
+  const [parsed, setParsed] = useState<VoteParse>(() => (post.myAura ? { ok: true, value: post.myAura } : { ok: false, error: null }));
   return (
     <form
       className="space-y-3"
       onSubmit={(e) => {
         e.preventDefault();
-        if (parsed.ok) vote.mutate(parsed.value, { onSuccess: onDone });
+        if (parsed.ok) give.mutate(parsed.value, { onSuccess: onDone });
       }}
     >
-      <VoteInput initial={post.myVote} onChange={setParsed} />
-      {vote.error && <ErrorBox error={vote.error} />}
+      <VoteInput initial={post.myAura} onChange={setParsed} subject={post.target.displayName.split(" ")[0]} />
+      {give.error && <ErrorBox error={give.error} />}
       <div className={cx("grid gap-2", onCancel ? "grid-cols-2" : "grid-cols-1")}>
         {onCancel && (
           <Button type="button" variant="secondary" onClick={onCancel}>
             Annulla
           </Button>
         )}
-        <Button type="submit" variant={primary ? "primary" : "dark"} disabled={!parsed.ok} loading={vote.isPending}>
-          {post.myVote === null ? "Vota" : "Aggiorna"}
+        <Button type="submit" variant={primary ? "primary" : "dark"} disabled={!parsed.ok} loading={give.isPending}>
+          {post.myAura === null ? "Dai aura" : "Aggiorna"}
         </Button>
       </div>
     </form>
   );
 }
 
-/** Risultato di una votazione chiusa (o non valida). */
-export function ClosedSummary({ post }: { post: Post }) {
-  if (post.status === "invalid" || !post.result) {
-    return (
-      <div className="flex items-start gap-3 rounded-xl bg-fill p-3">
-        <span className="text-[1.375rem]">🫠</span>
-        <div className="min-w-0">
-          <p className="font-semibold">Votazione non valida</p>
-          <p className="text-sm text-muted">
-            {post.votersCount === 1 ? "Un solo voto" : post.votersCount === 0 ? "Nessun voto" : `${post.votersCount} voti`}: ne servivano almeno 2. Nessuna aura assegnata.
-          </p>
-        </div>
-      </div>
-    );
-  }
-  const avg = BigInt(post.result.avg);
-  return (
-    <div className="flex flex-wrap items-end justify-between gap-x-4 gap-y-1">
-      <div className="min-w-0">
-        <p className="text-sm text-muted">{avg >= 0n ? "Aura guadagnata" : "Aura persa"}</p>
-        <AuraNumber value={post.result.avg} signed colored className="text-[1.75rem] leading-tight tracking-[-0.025em]" />
-      </div>
-      <p className="text-sm text-muted tabular-nums" title={`min ${formatFull(post.result.min, true)} · max ${formatFull(post.result.max, true)}`}>
-        media di {post.result.voters} voti
-      </p>
-    </div>
-  );
-}
-
-/** Scheda del post nel feed: riquadro pieno, calmo. */
+/** Scheda del post nel feed. */
 export function PostCard({ post }: { post: Post }) {
-  const now = useNow();
   const link = postLink(post);
-  const toVote = mustVote(post);
-
   return (
     <article className="rounded-2xl bg-card p-4">
       <div className="flex items-start gap-2">
         <div className="min-w-0 flex-1">
           <PostHeader post={post} />
         </div>
-        {toVote && (
+        {canStillGive(post) && (
           <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-warn-soft px-2.5 py-1 text-sm font-semibold text-warn-ink">
-            <VoteIcon className="size-4" /> Tocca a te
+            <SparkIcon className="size-4" /> Dai aura
           </span>
         )}
       </div>
@@ -190,17 +171,8 @@ export function PostCard({ post }: { post: Post }) {
       <PostMedia post={post} />
 
       <div className="mt-4 space-y-3">
-        {post.status === "open" ? (
-          <>
-            <p className="flex items-center gap-1.5 text-sm text-muted">
-              <ClockIcon className="size-4" /> Si chiude tra {countdown(post.closesAt - now)}
-            </p>
-            <VotesProgress post={post} />
-            <VoteArea post={post} />
-          </>
-        ) : (
-          <ClosedSummary post={post} />
-        )}
+        <AuraSummary post={post} />
+        <GiveArea post={post} />
       </div>
 
       <div className="mt-3 flex items-center gap-1 border-t border-line pt-3">

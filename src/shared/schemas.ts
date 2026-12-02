@@ -89,7 +89,8 @@ export const memberRoleSchema = z.object({
 export const createPostSchema = z.object({
   targetUserId: z.string().min(1, { error: "Scegli il membro interessato." }).max(64),
   body: trimmed(LIMITS.postBodyMax, "Testo"),
-  proposedValue: voteValueSchema,
+  /** L'aura che dà l'autore (la sua aggiunta). Non serve se il post è su di sé. */
+  proposedValue: voteValueSchema.optional(),
   imageKey: z.string().max(200).optional(),
 });
 

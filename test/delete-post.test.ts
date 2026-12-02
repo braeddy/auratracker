@@ -3,10 +3,9 @@ import { describe, expect, it } from "vitest";
 import type { UserProfile } from "../src/shared/types";
 import { auraOf, circle, createPost, newUser, type User } from "./helpers";
 
-async function closedPost(author: User, voters: User[], targetId: string, v: string) {
-  const p = await createPost(author, targetId, v, { body: `post ${v}` });
-  for (const u of voters) await u.put(`/posts/${p.id}/vote`, { value: v });
-  return p;
+/** Post con l'aura dell'autore (che si somma subito). */
+async function closedPost(author: User, _others: User[], targetId: string, v: string) {
+  return createPost(author, targetId, v, { body: `post ${v}` });
 }
 
 describe("eliminare un post", () => {
@@ -20,12 +19,12 @@ describe("eliminare un post", () => {
     expect((await b!.delete(`/posts/${p.id}`)).status).toBe(200);
     expect((await a!.get(`/posts/${p.id}`)).status).toBe(404);
     // voti, aventi diritto, commenti e notifiche spariscono con il post
-    for (const t of ["feed_votes", "feed_post_voters", "feed_comments", "user_notifications"]) {
+    for (const t of ["feed_votes", "aura_events", "feed_comments", "user_notifications"]) {
       expect(await env.DB.prepare(`SELECT COUNT(*) AS n FROM ${t} WHERE post_id = ?`).bind(p.id).first("n")).toBe(0);
     }
   });
 
-  it("se la votazione era chiusa toglie l'aura assegnata e ricalcola lo storico", async () => {
+  it("toglie l'aura che il post aveva portato e ricalcola lo storico", async () => {
     const [a, b, c, d] = await circle(4);
     const first = await closedPost(a!, [b!, c!], d!.id, "1000");
     await closedPost(a!, [b!, c!], d!.id, "-300");
@@ -39,6 +38,20 @@ describe("eliminare un post", () => {
     expect(await auraOf(d!.id)).toBe("-300");
     expect(prof.history.map((h) => h.total)).toEqual(["0", "-300"]);
     expect(prof.bestGain).toBeNull();
+  });
+
+  it("con più aggiunte (anche cambiate) le toglie tutte e sposta i totali dei movimenti successivi", async () => {
+    const [a, b, c, d] = await circle(4);
+    const first = await createPost(a!, d!.id, "100");
+    await b!.put(`/posts/${first.id}/aura`, { value: "50" });
+    await b!.put(`/posts/${first.id}/aura`, { value: "70" });
+    const second = await createPost(c!, d!.id, "5");
+    expect(await auraOf(d!.id)).toBe("175");
+    expect((await a!.delete(`/posts/${first.id}`)).status).toBe(200);
+    expect(await auraOf(d!.id)).toBe("5");
+    const prof = (await a!.get<UserProfile>(`/users/${d!.id}/profile`)).body;
+    expect(prof.history.map((h) => h.total)).toEqual(["0", "5"]);
+    expect(prof.bestGain).toEqual({ postId: second.id, delta: "5" });
   });
 
   it("l'endpoint della versione risponde senza login", async () => {

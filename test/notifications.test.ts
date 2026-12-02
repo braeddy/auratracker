@@ -3,7 +3,7 @@ import type { AppNotification, Page } from "../src/shared/types";
 import { circle, createPost } from "./helpers";
 
 describe("notifiche in-app", () => {
-  it("nuovo post su di te, nuovo post su un amico da votare, votazione chiusa; conteggio non letti e lettura", async () => {
+  it("nuovo post su di te, nuovo post su un amico a cui dare aura; conteggio non letti e lettura", async () => {
     const [a, b, c] = await circle(3);
     const post = await createPost(a!, c!.id, "10");
 
@@ -16,13 +16,14 @@ describe("notifiche in-app", () => {
     expect(nb[0]!.target?.id).toBe(c!.id);
     expect((await a!.get<Page<AppNotification>>("/notifications")).body.items).toHaveLength(0); // l'autore non si notifica
 
-    await b!.put(`/posts/${post.id}/vote`, { value: "20" }); // tutti hanno votato → chiusura
+    await b!.put(`/posts/${post.id}/aura`, { value: "20" });
     const nc2 = (await c!.get<Page<AppNotification>>("/notifications")).body.items;
-    expect(nc2.map((n) => n.type)).toEqual(["vote_closed", "post_about_you"]);
-    expect((await a!.get<Page<AppNotification>>("/notifications")).body.items.map((n) => n.type)).toEqual(["vote_closed"]);
+    expect(nc2.map((n) => n.type)).toEqual(["post_about_you"]); // niente più «votazione chiusa»
+    await createPost(b!, c!.id, "5");
     expect((await c!.get<{ count: number }>("/notifications/unread-count")).body.count).toBe(2);
+    const nc3 = (await c!.get<Page<AppNotification>>("/notifications")).body.items;
 
-    await c!.post("/notifications/read", { ids: [nc2[0]!.id] });
+    await c!.post("/notifications/read", { ids: [nc3[0]!.id] });
     expect((await c!.get<{ count: number }>("/notifications/unread-count")).body.count).toBe(1);
     await c!.post("/notifications/read", {});
     expect((await c!.get<{ count: number }>("/notifications/unread-count")).body.count).toBe(0);

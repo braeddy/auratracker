@@ -12,13 +12,14 @@ async function group(n = 3) {
 }
 
 describe("correzioni della revisione di sicurezza", () => {
-  it("un post non valido non mostra mai i voti, nemmeno alla persona interessata", async () => {
+  it("un post vecchio con votazione non valida non mostra i voti e non accetta aura", async () => {
     const [a, b, , d] = await circle(4);
     const post = await createPost(a!, d!.id, "-500");
-    await env.DB.prepare("UPDATE feed_posts SET closes_at = ? WHERE id = ?").bind(Date.now() - 1, post.id).run();
-    expect((await d!.get<{ post: Post }>(`/posts/${post.id}`)).body.post.status).toBe("invalid");
-    expect((await d!.get(`/posts/${post.id}/votes`)).status).toBe(403);
-    expect((await b!.put(`/posts/${post.id}/vote`, { value: "1" })).status).toBe(409);
+    await env.DB.prepare("UPDATE feed_posts SET status = 'invalid', result_voters = 1 WHERE id = ?").bind(post.id).run();
+    const p = (await d!.get<{ post: Post }>(`/posts/${post.id}`)).body.post;
+    expect([p.status, p.canGive]).toEqual(["invalid", false]);
+    expect((await d!.get<{ votes: unknown[] }>(`/posts/${post.id}/aura`)).body.votes).toEqual([]);
+    expect((await b!.put(`/posts/${post.id}/aura`, { value: "1" })).status).toBe(409);
   });
 
   it("i tentativi di indovinare un codice invito sono limitati", async () => {

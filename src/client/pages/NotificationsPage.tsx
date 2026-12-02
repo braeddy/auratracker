@@ -14,15 +14,15 @@ function describe(n: AppNotification, meId: string) {
   const about = !n.target ? "un amico" : n.target.id === meId ? "te" : n.target.displayName;
   switch (n.type) {
     case "post_about_you":
-      return { icon: "👀", text: <><b className="font-semibold">{who}</b> ha pubblicato un post su di te. Scopri quanta aura rischi!</> };
+      return { icon: "👀", text: <><b className="font-semibold">{who}</b> ha pubblicato un post su di te. Scopri quanta aura ti ha dato!</> };
     case "vote_needed":
-      return { icon: "🗳️", text: <><b className="font-semibold">{who}</b> ha scritto un post su <b className="font-semibold">{about}</b>: manca il tuo voto.</> };
+      return { icon: "✨", text: <><b className="font-semibold">{who}</b> ha scritto un post su <b className="font-semibold">{about}</b>: dai la tua aura.</> };
     case "vote_closed":
       return { icon: "🏁", text: <>Votazione chiusa sul post su <b className="font-semibold">{about}</b>: guarda il risultato.</> };
     case "friend_request":
       return { icon: "🤝", text: <><b className="font-semibold">{who}</b> vuole essere tuo amico. Tocca per accettare.</> };
     case "friend_accepted":
-      return { icon: "🎉", text: <><b className="font-semibold">{who}</b> ha accettato la tua richiesta: ora vedi i post che lo riguardano e puoi votarli.</> };
+      return { icon: "🎉", text: <><b className="font-semibold">{who}</b> ha accettato la tua richiesta: ora vedi i post che lo riguardano e puoi dargli aura.</> };
   }
 }
 
@@ -88,7 +88,7 @@ export function NotificationsPage() {
         {list.isError && <ErrorBox error={list.error} onRetry={() => void list.refetch()} />}
         {list.isSuccess && items.length === 0 && (
           <EmptyState emoji="🔔" title="Nessuna notifica">
-            Qui vedrai i post su di te, le votazioni sui tuoi amici e le richieste di amicizia.
+            Qui vedrai i post su di te, i post sui tuoi amici e le richieste di amicizia.
           </EmptyState>
         )}
         {items.length > 0 && (

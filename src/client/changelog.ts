@@ -1,6 +1,17 @@
 /** Novità dell'app, dalla più recente. Aggiornare insieme alla "version" in package.json. */
 export const CHANGELOG: Array<{ version: string; date: string; items: string[] }> = [
   {
+    version: "1.1.0",
+    date: "2026-12-02",
+    items: [
+      "✨ Addio votazioni: sui post dei tuoi amici dai aura direttamente, e si somma (o si toglie) subito al loro totale.",
+      "✏️ Una sola aggiunta a testa per post, che puoi cambiare o togliere quando vuoi. Il post resta sempre aperto.",
+      "👀 Tutto visibile: sotto ogni post c'è chi ha dato quanta aura.",
+      "🏠 Nella Home vedi quanti post recenti aspettano ancora la tua aura.",
+      "🗂️ I post di prima della 1.0 con la votazione già chiusa restano come erano; i voti di quelli ancora aperti sono diventati aura.",
+    ],
+  },
+  {
     version: "1.0.3",
     date: "2026-12-02",
     items: ["🏁 Quando hanno votato tutti, il risultato compare subito nel feed, senza aspettare qualche minuto."],

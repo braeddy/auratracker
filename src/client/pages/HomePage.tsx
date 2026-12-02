@@ -40,10 +40,10 @@ export function HomePage() {
           )}
           <p className="mt-3 text-white/75">
             {pending === 0 ? (
-              "Sei in pari: nessun voto da dare."
+              "Sei in pari: hai dato aura a tutti i post recenti."
             ) : (
               <>
-                <span className="font-semibold text-white">{pending}</span> {pending === 1 ? "votazione ti aspetta" : "votazioni ti aspettano"}
+                <span className="font-semibold text-white">{pending}</span> {pending === 1 ? "post aspetta la tua aura" : "post aspettano la tua aura"}
               </>
             )}
           </p>

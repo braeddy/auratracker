@@ -70,19 +70,21 @@ export interface Post {
   imageUrl: string | null;
   /** Tipo del file allegato (foto o video), se presente. */
   mediaType: "image" | "video" | null;
-  /** Visibile a tutti solo a votazione chiusa; mentre è aperta solo all'autore. */
-  proposedValue: AuraString | null;
+  /**
+   * "open" = gli amici della persona possono dare aura (per sempre).
+   * "closed" / "invalid" = post nati con le vecchie votazioni: risultato fisso in `result`.
+   */
   status: PostStatus;
   createdAt: number;
-  closesAt: number;
-  closedAt: number | null;
-  votersCount: number;
-  eligibleCount: number;
-  myVote: AuraString | null;
-  /** Puoi votare adesso: sei tra gli aventi diritto (amici dell'interessato alla creazione) e la votazione è aperta. */
-  canVote: boolean;
-  /** Sei tra gli aventi diritto di questo post (anche se la votazione è già chiusa). */
-  isVoter: boolean;
+  /** Aura che il post ha portato alla persona: somma delle aggiunte (o il risultato della vecchia votazione). */
+  auraTotal: AuraString;
+  /** Quanti hanno dato aura (o votato, per i post vecchi). */
+  giversCount: number;
+  /** La tua aggiunta su questo post, se c'è. */
+  myAura: AuraString | null;
+  /** Puoi dare aura adesso: sei amico della persona (non sei lei) e il post è aperto. */
+  canGive: boolean;
+  /** Solo per i post vecchi a votazione chiusa. */
   result: PostResult | null;
   reactions: ReactionCount[];
   commentCount: number;
@@ -93,6 +95,7 @@ export interface Page<T> {
   nextCursor: string | null;
 }
 
+/** Chi ha dato quanta aura su un post (per i post vecchi: chi ha votato cosa). */
 export interface VoteEntry {
   user: UserPublic;
   value: AuraString;
@@ -134,6 +137,7 @@ export interface UserProfile {
 /** Riepilogo per la Home: la tua aura e quante votazioni ti aspettano. */
 export interface MeSummary {
   aura: AuraString;
+  /** Post recenti (ultimi 7 giorni) sui tuoi amici dove non hai ancora dato aura. */
   pendingVotes: number;
 }
 

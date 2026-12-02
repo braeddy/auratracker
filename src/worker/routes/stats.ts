@@ -17,14 +17,14 @@ interface LbRow extends UserRow {
 
 /**
  * Classifica del gruppo sull'aura TOTALE dei membri (ordinata con BigInt: aura_sort REAL serve solo all'indice).
- * L'andamento confronta con le posizioni di 7 giorni fa, calcolate dallo storico unico (aura_ledger).
+ * L'andamento confronta con le posizioni di 7 giorni fa, calcolate dallo storico unico (aura_events).
  */
 export async function leaderboard(db: D1Database, groupId: string, now = Date.now()): Promise<LeaderboardEntry[]> {
   const weekAgo = now - WEEK_MS;
   const { results } = await db
     .prepare(
       `SELECT u.id, u.username, u.display_name, u.avatar_key, u.aura, gm.role, gm.joined_at,
-              (SELECT l.total_after FROM aura_ledger l
+              (SELECT l.total_after FROM aura_events l
                 WHERE l.user_id = u.id AND l.created_at <= ?2
                 ORDER BY l.created_at DESC, l.id DESC LIMIT 1) AS week_ago
          FROM group_members gm JOIN users u ON u.id = gm.user_id
@@ -80,17 +80,19 @@ userProfileRoutes.get("/:userId/profile", async (c) => {
   }
 
   const { results: hist } = await db
-    .prepare("SELECT post_id, delta, total_after, created_at FROM aura_ledger WHERE user_id = ? ORDER BY created_at ASC, id ASC")
+    .prepare("SELECT post_id, delta, total_after, created_at FROM aura_events WHERE user_id = ? ORDER BY created_at ASC, id ASC")
     .bind(userId)
     .all<{ post_id: string; delta: string; total_after: string; created_at: number }>();
   const first = hist[0]?.created_at;
   const history: AuraPoint[] = [...(first !== undefined ? [{ t: first - 1, total: "0" }] : []), ...hist.map((h) => ({ t: h.created_at, total: h.total_after }))];
-  let best: (typeof hist)[number] | null = null;
-  let worst: (typeof hist)[number] | null = null;
-  for (const h of hist) {
-    const d = BigInt(h.delta);
-    if (d > 0n && (!best || d > BigInt(best.delta))) best = h;
-    if (d < 0n && (!worst || d < BigInt(worst.delta))) worst = h;
+  // Record per post: quanto ha portato in tutto (somma di tutte le aggiunte, anche cambiate più volte).
+  const perPost = new Map<string, bigint>();
+  for (const h of hist) perPost.set(h.post_id, (perPost.get(h.post_id) ?? 0n) + BigInt(h.delta));
+  let best: { post_id: string; delta: string } | null = null;
+  let worst: { post_id: string; delta: string } | null = null;
+  for (const [post_id, d] of perPost) {
+    if (d > 0n && (!best || d > BigInt(best.delta))) best = { post_id, delta: d.toString() };
+    if (d < 0n && (!worst || d < BigInt(worst.delta))) worst = { post_id, delta: d.toString() };
   }
 
   const profile: UserProfile = {

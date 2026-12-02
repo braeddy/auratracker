@@ -40,7 +40,8 @@ export function NewPostPage() {
   const errors = {
     target: !target ? "Scegli la persona." : undefined,
     body: !body.trim() ? "Racconta cosa è successo." : undefined,
-    vote: !vote.ok ? (vote.error ?? "Inserisci il tuo voto.") : undefined,
+    // Sui post su di sé l'autore non dà aura: decidono gli amici.
+    vote: target !== me.id && !vote.ok ? (vote.error ?? "Scegli quanta aura dare.") : undefined,
   };
   const valid = !errors.target && !errors.body && !errors.vote;
   const selected = people.find((u) => u.id === target);
@@ -69,15 +70,15 @@ export function NewPostPage() {
           onSubmit={(e) => {
             e.preventDefault();
             setTouched(true);
-            if (!valid || !vote.ok) return;
+            if (!valid) return;
             create.mutate(
-              { targetUserId: target!, body: body.trim(), proposedValue: vote.value, imageKey: photo?.key },
+              { targetUserId: target!, body: body.trim(), proposedValue: target !== me.id && vote.ok ? vote.value : undefined, imageKey: photo?.key },
               { onSuccess: (p) => navigate(`/p/${p.id}`, { replace: true }) },
             );
           }}
         >
           {/* 1. Chi e quanta aura: le due scelte che contano, insieme */}
-          <Section title={target === me.id ? "Su chi e quanta aura proponi" : "Chi e quanta aura"}>
+          <Section title={target === me.id ? "Su chi" : "Chi e quanta aura"}>
             <div className="rounded-2xl bg-card p-4">
               {friends.isPending ? (
                 <Spinner className="text-brand-ink" />
@@ -129,7 +130,7 @@ export function NewPostPage() {
                   </div>
                   {noFriends && (
                     <EmptyState emoji="🤝" title="Ancora nessun amico">
-                      Puoi scrivere solo su di te o sui tuoi amici, e a votare sono gli amici della persona.{" "}
+                      Puoi scrivere solo su di te o sui tuoi amici, e a dare aura sono gli amici della persona.{" "}
                       <Link to="/amici" className="font-semibold text-brand-ink">
                         Trova amici
                       </Link>
@@ -138,18 +139,21 @@ export function NewPostPage() {
                 </>
               )}
               {touched && errors.target && <p className="px-1 text-sm font-semibold text-bad-ink">{errors.target}</p>}
-              {target === me.id && <p className="px-1 text-sm text-muted">È su di te: non puoi votarlo, decideranno i tuoi amici.</p>}
-
-              <div className="mt-3 border-t border-line pt-4">
-                <VoteInput big onChange={setVote} subject={selected ? (selected.id === me.id ? "te" : selected.displayName.split(" ")[0]) : undefined} />
-              </div>
-              {touched && !vote.ok && !vote.error && <p className="mt-2 text-center text-sm font-semibold text-bad-ink">{errors.vote}</p>}
+              {target === me.id ? (
+                <p className="mt-3 border-t border-line px-1 pt-4 text-base text-muted">È su di te: non ti dai aura da solo, te la danno i tuoi amici.</p>
+              ) : (
+                <>
+                  <div className="mt-3 border-t border-line pt-4">
+                    <VoteInput big onChange={setVote} subject={selected ? selected.displayName.split(" ")[0] : undefined} />
+                  </div>
+                  {touched && !vote.ok && !vote.error && <p className="mt-2 text-center text-sm font-semibold text-bad-ink">{errors.vote}</p>}
+                </>
+              )}
             </div>
             <p className="mt-2 px-1 text-sm text-muted">
               {target === me.id
-                ? "Votano i tuoi amici, in segreto."
-                : `È il tuo voto: votano in segreto gli amici di ${selected ? selected.displayName.split(" ")[0] : "chi scegli"}.`}{" "}
-              La votazione resta aperta 24 ore o finché non votano tutti.
+                ? "I tuoi amici potranno aggiungere o togliere aura quando vogliono."
+                : `L'aura che scegli si somma subito a ${selected ? selected.displayName.split(" ")[0] : "quella della persona"}. Poi anche gli altri suoi amici possono aggiungerne o toglierne.`}
             </p>
           </Section>
 
