@@ -2,6 +2,7 @@ import { Link, useParams } from "react-router";
 import { usePost, useVotes } from "../api/posts";
 import { AuraNumber } from "../components/AuraNumber";
 import { Avatar } from "../components/Avatar";
+import { Comments } from "../components/Comments";
 import { PostCard } from "../components/PostCard";
 import { Card, ErrorBox, FullScreenSpinner, Spinner, TopBar } from "../components/ui";
 import { useGroupContext } from "./GroupLayout";
@@ -42,6 +43,7 @@ export function PostPage() {
                 </ul>
               </Card>
             )}
+            <Comments post={post.data} isAdmin={group.role === "admin"} />
           </>
         )}
       </main>

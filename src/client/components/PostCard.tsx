@@ -7,10 +7,11 @@ import { countdown, timeAgo, useNow } from "../lib/time";
 import { AuraNumber } from "./AuraNumber";
 import { Avatar } from "./Avatar";
 import { ClockIcon, CommentIcon } from "./icons";
+import { ReactionBar } from "./ReactionBar";
 import { Button, Card, ErrorBox, cx } from "./ui";
 import { VoteInput, type VoteParse } from "./VoteInput";
 
-export function PostCard({ post, detail = false, footer }: { post: Post; detail?: boolean; footer?: React.ReactNode }) {
+export function PostCard({ post, detail = false }: { post: Post; detail?: boolean }) {
   const now = useNow();
   const link = `/g/${post.groupId}/p/${post.id}`;
   const mustVote = post.canVote && post.myVote === null;
@@ -57,16 +58,14 @@ export function PostCard({ post, detail = false, footer }: { post: Post; detail?
         {post.status === "open" ? <OpenState post={post} now={now} /> : <ClosedState post={post} />}
       </div>
 
-      {(footer !== undefined || !detail) && (
-        <div className="flex items-center gap-2 border-t border-white/5 px-3 py-2">
-          {footer}
-          {!detail && (
-            <Link to={link} className="ml-auto flex items-center gap-1.5 rounded-xl px-2.5 py-1.5 text-sm font-bold text-ink-300 hover:bg-ink-800">
-              <CommentIcon className="size-4" /> {post.commentCount > 0 ? post.commentCount : "Commenta"}
-            </Link>
-          )}
-        </div>
-      )}
+      <div className="flex items-center gap-2 border-t border-white/5 px-3 py-2">
+        <ReactionBar post={post} />
+        {!detail && (
+          <Link to={link} className="ml-auto flex items-center gap-1.5 rounded-xl px-2.5 py-1.5 text-sm font-bold text-ink-300 hover:bg-ink-800">
+            <CommentIcon className="size-4" /> {post.commentCount > 0 ? post.commentCount : "Commenta"}
+          </Link>
+        )}
+      </div>
     </Card>
   );
 }

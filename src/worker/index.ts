@@ -7,6 +7,7 @@ import { authRoutes } from "./routes/auth";
 import { groupRoutes, inviteRoutes } from "./routes/groups";
 import { meRoutes } from "./routes/me";
 import { groupPostRoutes, postRoutes } from "./routes/posts";
+import { commentRoutes, postSocialRoutes } from "./routes/social";
 import { closeExpiredPosts } from "./services/voting";
 import type { AppEnv } from "./types";
 
@@ -33,6 +34,8 @@ app.route("/me", meRoutes);
 app.route("/groups/:groupId/posts", groupPostRoutes);
 app.route("/groups", groupRoutes);
 app.route("/posts", postRoutes);
+app.route("/posts", postSocialRoutes);
+app.route("/comments", commentRoutes);
 app.route("/invites", inviteRoutes);
 
 app.notFound((c) => c.json(errorBody("NOT_FOUND", "Endpoint non trovato."), 404));
