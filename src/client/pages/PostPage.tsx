@@ -54,6 +54,10 @@ export function PostPage() {
                     <>
                       media di <span className="font-semibold text-white">{p.giversCount} voti</span> · votazione di prima della 1.0
                     </>
+                  ) : p.archived ? (
+                    <>
+                      da <span className="font-semibold text-white">{p.giversCount} {p.giversCount === 1 ? "amico" : "amici"}</span> · ricordo di prima dell'azzeramento
+                    </>
                   ) : p.giversCount === 0 ? (
                     "Nessuno ha ancora dato aura."
                   ) : (

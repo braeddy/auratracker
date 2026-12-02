@@ -63,7 +63,9 @@ export function AuraSummary({ post }: { post: Post }) {
         className="text-sm text-muted tabular-nums"
         title={post.result ? `min ${formatFull(post.result.min, true)} · max ${formatFull(post.result.max, true)}` : undefined}
       >
-        {post.status === "closed"
+        {post.archived && post.status === "open"
+          ? `da ${post.giversCount} ${post.giversCount === 1 ? "amico" : "amici"} · ricordo`
+          : post.status === "closed"
           ? `media di ${post.giversCount} voti (prima della 1.0)`
           : post.giversCount === 0
             ? "ancora da nessuno"
@@ -78,6 +80,9 @@ export function GiveArea({ post, primary = false }: { post: Post; primary?: bool
   const me = useCurrentUser();
   const [editing, setEditing] = useState(false);
   const give = useGiveAura(post.id);
+  if (post.archived) {
+    return <p className="text-sm text-muted">📦 Ricordo di prima dell'azzeramento: quest'aura non conta più e non se ne può dare.</p>;
+  }
   if (post.status !== "open") return null;
   if (!post.canGive) {
     if (post.target.id === me.id) return <p className="text-base text-muted">È su di te: l'aura te la danno i tuoi amici.</p>;

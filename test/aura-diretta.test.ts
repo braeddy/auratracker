@@ -5,7 +5,7 @@ import type { Post, VoteEntry } from "../src/shared/types";
 import worker from "../src/worker/index";
 import { auraOf, befriend, circle, createPost, newUser, type User } from "./helpers";
 
-const T = 1_000_000_000_000n;
+const T = 10_000n; // massimo per una singola aggiunta
 
 const give = (u: User, postId: string, value: string) => u.put<{ post: Post }>(`/posts/${postId}/aura`, { value });
 
@@ -112,10 +112,10 @@ describe("aura data direttamente dagli amici", () => {
   it("regole lato server sui valori", async () => {
     const [a, b, c] = await circle(3);
     const post = await createPost(a!, c!.id, "10");
-    for (const bad of ["1000000000001", "1.5", "1e3", 5, "  7"]) {
+    for (const bad of ["10001", "-10001", "1000000000000", "1.5", "1e3", 5, "  7"]) {
       expect((await b!.put(`/posts/${post.id}/aura`, { value: bad })).status).toBe(400);
     }
-    expect((await a!.post("/posts", { targetUserId: c!.id, body: "x", proposedValue: "-1000000000001" })).status).toBe(400);
+    expect((await a!.post("/posts", { targetUserId: c!.id, body: "x", proposedValue: "-10001" })).status).toBe(400);
   });
 
   it("il cron somma una sola volta le aggiunte rimaste indietro (voti dei post vecchi)", async () => {

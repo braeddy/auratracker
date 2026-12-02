@@ -4,6 +4,7 @@ import type { AuraPoint, LeaderboardEntry, Role, UserProfile } from "../../share
 import { ApiError } from "../lib/errors";
 import { requireMember } from "../lib/membership";
 import { friendStatus } from "../services/friends";
+import { seasonStart } from "../services/season";
 import { toUserPublic, type AppEnv, type UserRow } from "../types";
 
 const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
@@ -21,17 +22,18 @@ interface LbRow extends UserRow {
  */
 export async function leaderboard(db: D1Database, groupId: string, now = Date.now()): Promise<LeaderboardEntry[]> {
   const weekAgo = now - WEEK_MS;
+  const since = await seasonStart(db);
   const { results } = await db
     .prepare(
       `SELECT u.id, u.username, u.display_name, u.avatar_key, u.aura, gm.role, gm.joined_at,
               (SELECT l.total_after FROM aura_events l
-                WHERE l.user_id = u.id AND l.created_at <= ?2
+                WHERE l.user_id = u.id AND l.created_at <= ?2 AND l.created_at >= ?3
                 ORDER BY l.created_at DESC, l.id DESC LIMIT 1) AS week_ago
          FROM group_members gm JOIN users u ON u.id = gm.user_id
         WHERE gm.group_id = ?1
         ORDER BY u.aura_sort DESC`,
     )
-    .bind(groupId, weekAgo)
+    .bind(groupId, weekAgo, since)
     .all<LbRow>();
 
   const byName = (a: LbRow, b: LbRow) => a.display_name.localeCompare(b.display_name, "it");
@@ -80,8 +82,9 @@ userProfileRoutes.get("/:userId/profile", async (c) => {
   }
 
   const { results: hist } = await db
-    .prepare("SELECT post_id, delta, total_after, created_at FROM aura_events WHERE user_id = ? ORDER BY created_at ASC, id ASC")
-    .bind(userId)
+    // Solo dall'ultimo azzeramento dell'aura.
+    .prepare("SELECT post_id, delta, total_after, created_at FROM aura_events WHERE user_id = ? AND created_at >= ? ORDER BY created_at ASC, id ASC")
+    .bind(userId, await seasonStart(db))
     .all<{ post_id: string; delta: string; total_after: string; created_at: number }>();
   const first = hist[0]?.created_at;
   const history: AuraPoint[] = [...(first !== undefined ? [{ t: first - 1, total: "0" }] : []), ...hist.map((h) => ({ t: h.created_at, total: h.total_after }))];

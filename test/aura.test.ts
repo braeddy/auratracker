@@ -38,12 +38,12 @@ describe("media con BigInt", () => {
 
 describe("validazione dei voti", () => {
   it("accetta solo stringhe intere entro ±1.000 miliardi", () => {
-    expect(parseVote("1000000000000")).toBe(T);
-    expect(parseVote("-1000000000000")).toBe(-T);
+    expect(parseVote("10000")).toBe(10_000n);
+    expect(parseVote("-10000")).toBe(-10_000n);
     expect(parseVote("+42")).toBe(42n);
     expect(parseVote("0")).toBe(0n);
-    expect(parseVote("1000000000001")).toBeNull();
-    expect(parseVote("-1000000000001")).toBeNull();
+    expect(parseVote("10001")).toBeNull();
+    expect(parseVote("-10001")).toBeNull();
     expect(parseVote("1.5")).toBeNull();
     expect(parseVote("1e12")).toBeNull();
     expect(parseVote(" 5")).toBeNull();
@@ -53,12 +53,12 @@ describe("validazione dei voti", () => {
   });
 
   it("lo schema Zod rifiuta numeri JSON, decimali, notazione scientifica e valori fuori intervallo", () => {
-    expect(voteValueSchema.safeParse("-2500000000").data).toBe("-2500000000");
+    expect(voteValueSchema.safeParse("-2500").data).toBe("-2500");
     expect(voteValueSchema.safeParse("+007").data).toBe("7");
-    for (const bad of [1000, "1.5", "1e9", "1000000000001", "abc", null]) {
+    for (const bad of [1000, "1.5", "1e9", "10001", "1000000000000", "abc", null]) {
       expect(voteValueSchema.safeParse(bad).success).toBe(false);
     }
-    expect(VOTE_LIMIT).toBe(T);
+    expect(VOTE_LIMIT).toBe(10_000n);
   });
 });
 

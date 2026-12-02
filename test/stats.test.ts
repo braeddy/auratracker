@@ -52,6 +52,7 @@ describe("classifica dei gruppi e profilo", () => {
     const { g, users } = await setup(3);
     const [a, b, c] = users;
     await env.DB.prepare("UPDATE group_members SET joined_at = ? WHERE group_id = ?").bind(Date.now() - 10 * DAY, g.id).run();
+    await env.DB.prepare("UPDATE aura_seasons SET started_at = ?").bind(Date.now() - 30 * DAY).run(); // stagione iniziata da un mese
     // 8 giorni fa: a = 100, b = 50 (a primo). Oggi: b = 500 sorpassa a = 100.
     const p1 = await createPost(a!, c!.id, "1");
     const p2 = await createPost(a!, c!.id, "1");
@@ -72,18 +73,18 @@ describe("classifica dei gruppi e profilo", () => {
   it("profilo: totale, storico, miglior guadagno e peggior perdita; visibile ad amici e compagni di gruppo", async () => {
     const [a, b, c, d] = await circle(4);
     await closedPost(a!, [b!, c!], d!.id, "1000");
-    const best = await closedPost(a!, [b!, c!], d!.id, "1000000000000");
-    const worst = await closedPost(a!, [b!, c!], d!.id, "-999999999999");
+    const best = await closedPost(a!, [b!, c!], d!.id, "10000");
+    const worst = await closedPost(a!, [b!, c!], d!.id, "-9999");
     await closedPost(a!, [b!, c!], d!.id, "-3");
 
     const prof = (await b!.get<UserProfile>(`/users/${d!.id}/profile`)).body;
-    expect(prof.aura).toBe((1000n + 1_000_000_000_000n - 999_999_999_999n - 3n).toString());
+    expect(prof.aura).toBe((1000n + 10_000n - 9_999n - 3n).toString());
     expect(prof.friendship).toBe("friends");
     expect(prof.history).toHaveLength(5); // punto iniziale + 4 variazioni
     expect(prof.history[0]!.total).toBe("0");
     expect(prof.history.at(-1)!.total).toBe(prof.aura);
-    expect(prof.bestGain).toEqual({ postId: best.id, delta: "1000000000000" });
-    expect(prof.worstLoss).toEqual({ postId: worst.id, delta: "-999999999999" });
+    expect(prof.bestGain).toEqual({ postId: best.id, delta: "10000" });
+    expect(prof.worstLoss).toEqual({ postId: worst.id, delta: "-9999" });
     expect((await d!.get<UserProfile>(`/users/${d!.id}/profile`)).body.friendship).toBe("self");
 
     const stranger = await newUser();

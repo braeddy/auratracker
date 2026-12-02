@@ -6,6 +6,7 @@ import { readJson } from "../lib/validate";
 import { applyContribution, guard, isGuardFailure } from "../services/contributions";
 import { areFriends, FRIEND_IDS_SQL, friendIdsSql } from "../services/friends";
 import { notificationStmts } from "../services/notifications";
+import { seasonStart } from "../services/season";
 import { decodeCursor, encodeCursor, getPost, queryPosts, requireVisiblePost } from "../services/posts";
 import { toUserPublic, type AppEnv, type UserRow } from "../types";
 import { auraSortKey } from "../../shared/aura";
@@ -120,6 +121,7 @@ async function requireGiver(db: D1Database, meId: string, postId: string) {
   const post = await requireVisiblePost(db, meId, postId);
   if (post.target_user_id === meId) throw new ApiError("FORBIDDEN", "Non puoi darti aura da solo: ci pensano i tuoi amici.");
   if (post.status !== "open") throw new ApiError("CONFLICT", "Questo post è di prima della versione 1.0: la votazione è conclusa.");
+  if (post.archived_at !== null) throw new ApiError("CONFLICT", "Questo post è di prima dell'azzeramento dell'aura: è solo un ricordo.");
   if (!(await areFriends(db, meId, post.target_user_id))) throw new ApiError("FORBIDDEN", "Possono dare aura solo gli amici della persona.");
   return post;
 }
@@ -186,17 +188,19 @@ postRoutes.delete("/:postId", async (c) => {
   const post = await db.prepare("SELECT target_user_id, image_key FROM feed_posts WHERE id = ?").bind(postId).first<{ target_user_id: string; image_key: string | null }>();
   if (!post) throw new ApiError("NOT_FOUND", "Post non trovato.");
   const userId = post.target_user_id;
+  // Contano solo i movimenti dall'ultimo azzeramento: un post di prima non cambia più l'aura.
+  const since = await seasonStart(db);
 
   for (let attempt = 0; attempt < 6; attempt++) {
     const user = await db.prepare("SELECT aura FROM users WHERE id = ?").bind(userId).first<{ aura: string }>();
     const { results: events } = await db
-      .prepare("SELECT id, post_id, delta, total_after FROM aura_events WHERE user_id = ? ORDER BY created_at, id")
-      .bind(userId)
+      .prepare("SELECT id, post_id, delta, total_after FROM aura_events WHERE user_id = ? AND created_at >= ? ORDER BY created_at, id")
+      .bind(userId, since)
       .all<{ id: string; post_id: string; delta: string; total_after: string }>();
     const removed = events.filter((e) => e.post_id === postId).reduce((s, e) => s + BigInt(e.delta), 0n);
     const stmts: D1PreparedStatement[] = [
       // Nessun movimento nuovo nel frattempo (altrimenti si riprova con i numeri aggiornati).
-      guard(db, "(SELECT COUNT(*) FROM aura_events WHERE user_id = ?) = ?", userId, events.length),
+      guard(db, "(SELECT COUNT(*) FROM aura_events WHERE user_id = ? AND created_at >= ?) = ?", userId, since, events.length),
       // Aggiunte non ancora sommate su questo post: l'aggiornamento è in corso, si riprova.
       guard(db, "NOT EXISTS (SELECT 1 FROM feed_votes WHERE post_id = ? AND applied IS NOT value)", postId),
     ];
@@ -239,7 +243,7 @@ export async function pendingVotesCount(db: D1Database, meId: string, now = Date
   const row = await db
     .prepare(
       `SELECT COUNT(*) AS n FROM feed_posts p
-        WHERE p.status = 'open' AND p.created_at > ?2 AND p.target_user_id <> ?1
+        WHERE p.status = 'open' AND p.archived_at IS NULL AND p.created_at > ?2 AND p.target_user_id <> ?1
           AND p.target_user_id IN (${FRIEND_IDS_SQL})
           AND NOT EXISTS (SELECT 1 FROM feed_votes v WHERE v.post_id = p.id AND v.user_id = ?1)`,
     )

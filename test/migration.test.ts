@@ -146,4 +146,43 @@ describe("migrazione 0007 (gruppi → amici)", () => {
     expect(await auraOf(u4.id)).toBe("14");
     expect(await voters("p8")).toEqual([u1.id, u2.id, u5.id].sort());
   });
+
+  it("0010: tutti ripartono da 0, i post esistenti restano come ricordo e non contano più", async () => {
+    const [a, b, c] = [await newUser(), await newUser(), await newUser()];
+    await befriend(a, b, c);
+    const db = env.DB;
+    const create = async (author: typeof a, target: string, v: string) =>
+      (await author.post<{ post: Post }>("/posts", { targetUserId: target, body: "prima", proposedValue: v })).body.post;
+    const old = await create(a, c.id, "500");
+    await b.put(`/posts/${old.id}/aura`, { value: "300" });
+    expect(await auraOf(c.id)).toBe("800");
+
+    // azzeramento (la 0010 rieseguita: nuova stagione da adesso)
+    await new Promise((r) => setTimeout(r, 5));
+    await db.batch(queriesOf("0010").filter((q) => !q.includes("CREATE TABLE") && !q.includes("ALTER TABLE")).map((q) => db.prepare(q)));
+    expect(await auraOf(c.id)).toBe("0");
+
+    // il post vecchio si vede ancora, con totale e chi ha dato quanto, ma è solo un ricordo
+    const p = (await b.get<{ post: Post }>(`/posts/${old.id}`)).body.post;
+    expect([p.archived, p.canGive, p.auraTotal]).toEqual([true, false, "800"]);
+    expect((await b.get<{ votes: unknown[] }>(`/posts/${old.id}/aura`)).body.votes).toHaveLength(2);
+    expect((await b.put(`/posts/${old.id}/aura`, { value: "1" })).status).toBe(409);
+    expect((await b.delete(`/posts/${old.id}/aura`)).status).toBe(409);
+
+    // si riparte con i post nuovi; storico e record contano solo da qui
+    await new Promise((r) => setTimeout(r, 5));
+    const fresh = await create(b, c.id, "70");
+    expect(await auraOf(c.id)).toBe("70");
+    const prof = (await a.get<{ history: Array<{ total: string }>; bestGain: { postId: string } | null }>(`/users/${c.id}/profile`)).body;
+    expect(prof.history.map((h) => h.total)).toEqual(["0", "70"]);
+    expect(prof.bestGain?.postId).toBe(fresh.id);
+    expect((await c.get<{ pendingVotes: number }>("/me/summary")).body.pendingVotes).toBe(0);
+
+    // eliminare il post vecchio non cambia l'aura di adesso
+    expect((await a.delete(`/posts/${old.id}`)).status).toBe(200);
+    expect(await auraOf(c.id)).toBe("70");
+    // il cron non somma niente dei post vecchi
+    await runCron();
+    expect(await auraOf(c.id)).toBe("70");
+  });
 });

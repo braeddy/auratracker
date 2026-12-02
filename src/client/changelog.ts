@@ -1,6 +1,15 @@
 /** Novità dell'app, dalla più recente. Aggiornare insieme alla "version" in package.json. */
 export const CHANGELOG: Array<{ version: string; date: string; items: string[] }> = [
   {
+    version: "1.2.0",
+    date: "2026-12-02",
+    items: [
+      "🔄 Nuova stagione: l'aura di tutti riparte da 0. Grafici, record e classifiche contano da qui.",
+      "📦 I post di prima restano come ricordo, con il loro totale e chi ha dato quanto, ma non contano più e non si può più dare aura su di loro.",
+      "🎯 Su ogni post ognuno può dare al massimo 10.000 aura (da −10.000 a +10.000).",
+    ],
+  },
+  {
     version: "1.1.0",
     date: "2026-12-02",
     items: [

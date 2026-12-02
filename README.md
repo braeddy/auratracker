@@ -1,6 +1,6 @@
 # AuraTracker ✨
 
-Il gioco dell'aura tra amici. È un piccolo social: racconti cosa ha fatto un tuo amico e gli dai **aura** (positiva o negativa, fino a ±1.000 miliardi). Anche gli altri suoi amici possono aggiungerne o toglierne sul post: ogni aggiunta si somma subito alla sua aura (una sola per persona). I **gruppi** servono solo per le classifiche: chi del gruppo ha più aura.
+Il gioco dell'aura tra amici. È un piccolo social: racconti cosa ha fatto un tuo amico e gli dai **aura** (positiva o negativa, fino a ±10.000 per persona e post). Anche gli altri suoi amici possono aggiungerne o toglierne sul post: ogni aggiunta si somma subito alla sua aura (una sola per persona). I **gruppi** servono solo per le classifiche: chi del gruppo ha più aura.
 
 È un'app web installabile (PWA), pensata per il telefono e tutta in italiano. Gira interamente su Cloudflare:
 
@@ -23,8 +23,10 @@ Il gioco dell'aura tra amici. È un piccolo social: racconti cosa ha fatto un tu
 - **Chi vede.** Un post lo vedono l'autore, la persona interessata e gli amici di entrambi. Tutto è visibile: il totale e chi ha dato quanto.
 - **Aura.** Ogni persona ha **un'aura sola**, con lo storico (un movimento per ogni aggiunta, cambio o rimozione) per il grafico e i record (il post che ha portato più aura e quello che ne ha tolta di più). Le classifiche dei gruppi ordinano i membri per aura totale, con il podio e l'andamento rispetto a 7 giorni fa.
 - **Post di prima della 1.1.** Quelli con la vecchia votazione già chiusa restano com'erano (media dei voti, sola lettura). I voti di quelli ancora aperti sono diventati aggiunte e sono stati sommati.
+- **Limite.** Ogni aggiunta va da −10.000 a +10.000.
+- **Stagioni.** Con la `0010` l'aura di tutti è ripartita da 0: i post di prima restano come ricordo (totale e chi ha dato quanto, sola lettura) e non contano più. Grafici, record e andamento delle classifiche considerano solo i movimenti dall'ultimo azzeramento (tabella `aura_seasons`).
 - **Numeri esatti.** Tutti i calcoli usano interi esatti (BigInt: nessuna perdita di precisione oltre 2⁵³).
-- **Inserimento dell'aura.** Si possono usare scorciatoie: `5k`, `2,5M`, `3mld`, `1.500.000`. L'app mostra sempre l'anteprima del numero per esteso.
+- **Inserimento dell'aura.** Numero intero con il segno + o −, con pulsanti rapidi (10, 50, 100… 10K). Si accettano anche `5k` o `2,5k`. L'app mostra sempre l'anteprima del numero per esteso.
 
 ---
 
@@ -90,7 +92,7 @@ npm run db:migrate:remote    # = npx wrangler d1 migrations apply auratracker-db
 npx wrangler d1 migrations list auratracker-db --remote
 ```
 
-Per crearne una nuova: `npx wrangler d1 migrations create auratracker-db descrizione_breve`. Ad oggi: `0001_init`, `0002_uploads` (registro dei file su R2) `0003_vote_rev` (contatore usato per chiudere le votazioni senza perdere voti) `0004_push_settings` (abbonamenti push e impostazioni) `0005_friendships` (amicizie) `0006_friend_notifications` (notifiche di amicizia, in una tabella a parte per non modificare quella esistente) `0007_social_amici` (passaggio dai gruppi agli amici, vedi sotto) `0008_voti_solo_amici` (nei post vecchi ancora aperti votano gli amici della persona più chi aveva già votato) e `0009_aura_diretta` (niente più votazioni: storico `aura_events` con più movimenti per post e colonna `feed_votes.applied`, vedi sotto).
+Per crearne una nuova: `npx wrangler d1 migrations create auratracker-db descrizione_breve`. Ad oggi: `0001_init`, `0002_uploads` (registro dei file su R2) `0003_vote_rev` (contatore usato per chiudere le votazioni senza perdere voti) `0004_push_settings` (abbonamenti push e impostazioni) `0005_friendships` (amicizie) `0006_friend_notifications` (notifiche di amicizia, in una tabella a parte per non modificare quella esistente) `0007_social_amici` (passaggio dai gruppi agli amici, vedi sotto) `0008_voti_solo_amici` (nei post vecchi ancora aperti votano gli amici della persona più chi aveva già votato) `0009_aura_diretta` (niente più votazioni: storico `aura_events` con più movimenti per post e colonna `feed_votes.applied`, vedi sotto) e `0010_azzeramento_aura` (tutti a 0, post esistenti archiviati come ricordo: colonna `feed_posts.archived_at`, tabella `aura_seasons`).
 
 #### La migrazione 0009: aura diretta
 

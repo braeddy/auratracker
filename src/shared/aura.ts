@@ -2,8 +2,8 @@
 // L'aura viaggia SEMPRE come stringa decimale esatta (JSON, database);
 // si converte in BigInt solo per fare calcoli o confronti.
 
-/** Limite per un singolo voto: ±1.000.000.000.000 (mille miliardi). */
-export const VOTE_LIMIT = 1_000_000_000_000n;
+/** Limite per una singola aggiunta di aura (di una persona su un post): ±10.000. */
+export const VOTE_LIMIT = 10_000n;
 
 /** Stringa intera con segno opzionale. Niente decimali, spazi o notazione scientifica. */
 const INTEGER_RE = /^[+-]?\d+$/;

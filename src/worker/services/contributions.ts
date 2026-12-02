@@ -28,13 +28,14 @@ export async function applyContribution(db: D1Database, postId: string, userId: 
   for (let attempt = 0; attempt < MAX_ATTEMPTS; attempt++) {
     const row = await db
       .prepare(
-        `SELECT v.value, v.applied, p.target_user_id, p.status, u.aura
+        `SELECT v.value, v.applied, p.target_user_id, p.status, p.archived_at, u.aura
            FROM feed_votes v JOIN feed_posts p ON p.id = v.post_id JOIN users u ON u.id = p.target_user_id
           WHERE v.post_id = ? AND v.user_id = ?`,
       )
       .bind(postId, userId)
-      .first<{ value: string; applied: string | null; target_user_id: string; status: string; aura: string }>();
-    if (!row || row.status !== "open") return;
+      .first<{ value: string; applied: string | null; target_user_id: string; status: string; archived_at: number | null; aura: string }>();
+    // I post vecchi (votazioni chiuse) e quelli di prima dell'azzeramento non toccano più l'aura.
+    if (!row || row.status !== "open" || row.archived_at !== null) return;
     const delta = BigInt(row.value) - BigInt(row.applied ?? "0");
     const stmts: D1PreparedStatement[] = [
       guard(db, "EXISTS (SELECT 1 FROM feed_votes WHERE post_id = ? AND user_id = ? AND value = ? AND applied IS ?)", postId, userId, row.value, row.applied),
@@ -73,7 +74,7 @@ export async function applyPendingContributions(db: D1Database, limit = 300) {
   const { results } = await db
     .prepare(
       `SELECT v.post_id, v.user_id FROM feed_votes v JOIN feed_posts p ON p.id = v.post_id
-        WHERE p.status = 'open' AND v.applied IS NOT v.value
+        WHERE p.status = 'open' AND p.archived_at IS NULL AND v.applied IS NOT v.value
         ORDER BY v.updated_at LIMIT ?`,
     )
     .bind(limit)

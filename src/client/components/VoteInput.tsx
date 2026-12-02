@@ -3,34 +3,25 @@ import { formatFull, parseShorthand, VOTE_LIMIT } from "../../shared/aura";
 import { MinusIcon, PlusIcon } from "./icons";
 import { chipClass, cx } from "./ui";
 
+/** Valori rapidi, fino al massimo di 10.000. */
 const QUICK: Array<[string, string]> = [
+  ["10", "10"],
+  ["50", "50"],
   ["100", "100"],
-  ["1K", "1k"],
-  ["10K", "10k"],
-  ["100K", "100k"],
-  ["1M", "1M"],
-  ["10M", "10M"],
-  ["100M", "100M"],
-  ["1 Mld", "1mld"],
-  ["10 Mld", "10mld"],
-  ["100 Mld", "100mld"],
+  ["500", "500"],
+  ["1K", "1000"],
+  ["2,5K", "2500"],
+  ["5K", "5000"],
+  ["10K", "10000"],
 ];
-
-/** Unità rapide: con la tastiera numerica non si possono scrivere lettere, quindi i suffissi sono tasti. */
-const UNITS: Array<[string, string]> = [
-  ["mila", "k"],
-  ["Mln", "M"],
-  ["Mld", "mld"],
-];
-const SUFFIX_RE = /\s*([a-zA-Z]+)\s*$/;
 
 export type VoteParse = { ok: true; value: string } | { ok: false; error: string | null };
 
 function evaluate(sign: 1 | -1, text: string): VoteParse {
   if (!text.trim()) return { ok: false, error: null };
   const abs = parseShorthand(text);
-  if (abs === null) return { ok: false, error: "Valore non valido. Usa numeri interi, es. 1500, 5k, 2,5M, 3mld." };
-  if (abs > VOTE_LIMIT) return { ok: false, error: "Il massimo è 1.000 miliardi (in positivo o in negativo)." };
+  if (abs === null) return { ok: false, error: "Valore non valido. Usa numeri interi, es. 150 o 2.500." };
+  if (abs > VOTE_LIMIT) return { ok: false, error: "Il massimo è 10.000 (in positivo o in negativo)." };
   const v = sign === 1 ? abs : -abs;
   return { ok: true, value: v.toString() };
 }
@@ -42,8 +33,8 @@ function splitInitial(initial?: string | null): { sign: 1 | -1; text: string } {
 }
 
 /**
- * Inserimento del voto per numeri enormi: segno con +/−, campo con scorciatoie (5k, 2,5M, 3mld, 3B),
- * pulsanti rapidi e anteprima per esteso. Il valore esce sempre come stringa intera esatta.
+ * Inserimento dell'aura: segno con +/−, campo numerico (accetta anche 5k o 2,5k), pulsanti rapidi
+ * e anteprima per esteso. Massimo ±10.000. Il valore esce sempre come stringa intera esatta.
  */
 export function VoteInput({
   initial,
@@ -78,13 +69,6 @@ export function VoteInput({
   }
 
   const positive = sign === 1;
-  const activeUnit = SUFFIX_RE.exec(text)?.[1]?.toLowerCase() ?? null;
-
-  function setUnit(suffix: string) {
-    const base = text.replace(SUFFIX_RE, "").trim();
-    const same = activeUnit === suffix.toLowerCase();
-    update({ text: same ? base : `${base || "1"}${suffix}` });
-  }
 
   return (
     <div className="space-y-3">
@@ -134,14 +118,6 @@ export function VoteInput({
         />
       </div>
 
-      <div className="grid grid-cols-3 gap-2" role="group" aria-label="Unità">
-        {UNITS.map(([label, suffix]) => (
-          <button key={label} type="button" aria-pressed={activeUnit === suffix.toLowerCase()} onClick={() => setUnit(suffix)} className={cx(chipClass(activeUnit === suffix.toLowerCase()), "justify-center font-semibold")}>
-            × {label}
-          </button>
-        ))}
-      </div>
-
       <div className="no-scrollbar -mx-4 flex gap-1.5 overflow-x-auto px-4" role="group" aria-label="Valori rapidi">
         {QUICK.map(([label, value]) => (
           <button key={label} type="button" onClick={() => update({ text: value })} className={chipClass(false)}>
@@ -168,7 +144,7 @@ export function VoteInput({
         ) : parsed.error ? (
           <span className="font-semibold text-bad-ink">{parsed.error}</span>
         ) : (
-          <span className="text-muted">Scegli + o − e scrivi quanta aura. Per i numeri grandi usa × mila, × Mln o × Mld.</span>
+          <span className="text-muted">Scegli + o − e scrivi quanta aura, fino a 10.000.</span>
         )}
       </p>
     </div>

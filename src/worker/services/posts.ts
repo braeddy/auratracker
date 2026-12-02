@@ -21,6 +21,7 @@ interface PostRow {
   proposed_value: string;
   status: PostStatus;
   created_at: number;
+  archived_at: number | null;
   result_avg: string | null;
   result_voters: number | null;
   result_min: string | null;
@@ -42,7 +43,7 @@ interface PostRow {
 
 /** SELECT dei post con tutto il necessario per la scheda. ?1 = id dell'utente corrente. */
 const POST_SELECT = `
-  SELECT p.id, p.body, p.image_key, p.proposed_value, p.status, p.created_at,
+  SELECT p.id, p.body, p.image_key, p.proposed_value, p.status, p.created_at, p.archived_at,
          p.result_avg, p.result_voters, p.result_min, p.result_max,
          a.id AS a_id, a.username AS a_username, a.display_name AS a_display_name, a.avatar_key AS a_avatar_key,
          t.id AS t_id, t.username AS t_username, t.display_name AS t_display_name, t.avatar_key AS t_avatar_key,
@@ -70,7 +71,8 @@ function serialize(r: PostRow, meId: string, reactions: ReactionCount[]): Post {
     auraTotal: open ? (r.given_total ?? "0") : (r.result_avg ?? "0"),
     giversCount: open ? r.givers_count : (r.result_voters ?? r.givers_count),
     myAura: r.my_vote,
-    canGive: open && r.t_id !== meId && !!r.is_friend,
+    canGive: open && r.archived_at === null && r.t_id !== meId && !!r.is_friend,
+    archived: r.archived_at !== null,
     result:
       r.status === "closed" && r.result_avg !== null
         ? { avg: r.result_avg, voters: r.result_voters ?? 0, min: r.result_min ?? "0", max: r.result_max ?? "0" }
@@ -115,9 +117,9 @@ export async function getPost(db: D1Database, meId: string, postId: string): Pro
 /** Il post esiste e l'utente può vederlo, altrimenti 404 (non diciamo se esiste). */
 export async function requireVisiblePost(db: D1Database, meId: string, postId: string) {
   const row = await db
-    .prepare(`SELECT p.id, p.author_id, p.target_user_id, p.status FROM feed_posts p WHERE p.id = ?2 AND ${VISIBLE_SQL}`)
+    .prepare(`SELECT p.id, p.author_id, p.target_user_id, p.status, p.archived_at FROM feed_posts p WHERE p.id = ?2 AND ${VISIBLE_SQL}`)
     .bind(meId, postId)
-    .first<{ id: string; author_id: string; target_user_id: string; status: PostStatus }>();
+    .first<{ id: string; author_id: string; target_user_id: string; status: PostStatus; archived_at: number | null }>();
   if (!row) throw new ApiError("NOT_FOUND", "Post non trovato.");
   return row;
 }

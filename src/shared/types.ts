@@ -84,6 +84,8 @@ export interface Post {
   myAura: AuraString | null;
   /** Puoi dare aura adesso: sei amico della persona (non sei lei) e il post è aperto. */
   canGive: boolean;
+  /** Post di prima dell'azzeramento dell'aura: un ricordo, non conta più e non si dà più aura. */
+  archived: boolean;
   /** Solo per i post vecchi a votazione chiusa. */
   result: PostResult | null;
   reactions: ReactionCount[];
