@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import { NavLink, Navigate, Outlet, useLocation } from "react-router";
 import { useMe } from "../api/auth";
 import { useUnreadCount } from "../api/notifications";
+import { InstallBanner } from "./InstallBanner";
 import { CurrentUserContext } from "../lib/currentUser";
 import { BellIcon, HomeIcon, UserIcon } from "./icons";
 import { cx, ErrorBox, FullScreenSpinner } from "./ui";
@@ -83,6 +84,7 @@ export function AppShell() {
   return (
     <div className="mx-auto min-h-dvh max-w-lg pb-[calc(4.5rem+env(safe-area-inset-bottom))]">
       <Outlet />
+      <InstallBanner />
       <TabBar />
     </div>
   );

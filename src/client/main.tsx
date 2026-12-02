@@ -4,6 +4,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { RouterProvider } from "react-router";
 import { ApiError, onUnauthorized } from "./api/client";
 import { meKey } from "./api/auth";
+import { registerServiceWorker } from "./pwa";
 import { router } from "./router";
 import "./styles/index.css";
 
@@ -27,3 +28,5 @@ createRoot(document.getElementById("root")!).render(
     </QueryClientProvider>
   </StrictMode>,
 );
+
+registerServiceWorker();
