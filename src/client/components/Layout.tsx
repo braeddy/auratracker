@@ -56,20 +56,20 @@ export function GuestOnly({ children }: { children: ReactNode }) {
 type NavItem = { to: string; label: string; Icon: (p: SVGProps<SVGSVGElement>) => ReactNode; badge?: number; badgeLabel?: string };
 
 /**
- * Una sola navigazione, uguale ovunque: Home · Amici · Gruppi · Profilo, più il «+» per un nuovo post.
- * Le notifiche stanno nella campanella in alto a destra; dentro un gruppo resta attivo «Gruppi».
+ * Una sola navigazione, uguale ovunque: Home · Amici · Classifica · Profilo, più il «+» per un nuovo post.
+ * Le notifiche stanno nella campanella in alto a destra. Dalla 2.0.0 «Classifica» prende il posto dei gruppi.
  */
 function useNav(pathname: string, friendRequests?: number) {
   const items: NavItem[] = [
     { to: "/", label: "Home", Icon: HomeIcon },
     { to: "/amici", label: "Amici", Icon: UsersIcon, badge: friendRequests, badgeLabel: "richieste di amicizia" },
-    { to: "/gruppi", label: "Gruppi", Icon: TrophyIcon },
+    { to: "/classifica", label: "Classifica", Icon: TrophyIcon },
     { to: "/profilo", label: "Profilo", Icon: UserIcon },
   ];
   const active =
     pathname.startsWith("/amici")
       ? 1
-      : pathname.startsWith("/gruppi") || pathname.startsWith("/g/") || pathname.startsWith("/unisciti") || pathname.startsWith("/join/")
+      : pathname.startsWith("/classifica")
         ? 2
         : pathname.startsWith("/profilo") || pathname.startsWith("/impostazioni")
           ? 3
@@ -109,7 +109,7 @@ export function Badge({ n, label = "non lette" }: { n?: number; label?: string }
 }
 
 /** Nelle pagine di scrittura la capsula sparisce: l'azione è «Pubblica» in alto (una sola per schermata). */
-const isComposer = (path: string) => path === "/nuovo" || path === "/gruppi/nuovo";
+const isComposer = (path: string) => path === "/nuovo";
 
 /** Telefono: capsula di vetro in basso con la goccia che scivola, e il cerchio «+» staccato a destra. */
 function TabBar() {

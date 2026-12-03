@@ -17,7 +17,7 @@ export function useFriends() {
   });
 }
 
-/** Persone che potresti conoscere: amici di amici e chi è nei tuoi gruppi. */
+/** Persone che potresti conoscere: amici di amici. */
 export function useFriendSuggestions() {
   return useQuery({
     queryKey: friendKeys.suggestions,

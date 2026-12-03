@@ -311,7 +311,7 @@ function ProfileArt() {
   );
 }
 
-function GroupsArt() {
+function RankingArt() {
   const podium = [
     { who: luca, place: "🥈", h: "h-16", aura: 9180n },
     { who: giulia, place: "🥇", h: "h-24", aura: 12450n },
@@ -408,9 +408,9 @@ function steps(firstName: string): Step[] {
       text: "In «Profilo» trovi la tua aura, i post su di te e quelli che hai scritto, in una griglia. Nella scheda «Aura» c'è l'andamento con i tuoi record.",
     },
     {
-      art: <GroupsArt />,
-      title: "Gruppi e classifiche",
-      text: "In «Gruppi» crei una classifica con chi vuoi e inviti gli amici con un codice o un link. Chi sale sul podio?",
+      art: <RankingArt />,
+      title: "La classifica",
+      text: "In «Classifica» ci sei tu con tutti i tuoi amici, in ordine di aura, con il podio e l'andamento della settimana. Chi sale in cima?",
     },
     {
       art: <AppArt />,

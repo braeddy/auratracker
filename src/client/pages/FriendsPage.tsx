@@ -63,18 +63,15 @@ function readHidden(): string[] {
   }
 }
 
-/** Perché te lo suggeriamo: amici in comune (con qualche nome) o un gruppo in comune. */
+/** Perché te lo suggeriamo: gli amici in comune (con qualche nome). */
 function reason(s: FriendSuggestion) {
-  if (s.mutualCount > 0) {
-    const names = s.mutualFriends.map((u) => u.displayName.split(" ")[0]!);
-    const others = s.mutualCount - names.length;
-    if (others > 0) names.push(others === 1 ? "un altro" : `altri ${others}`);
-    return `In comune: ${joinNames(names)}`;
-  }
-  return s.groupName ? `Nel gruppo «${s.groupName}»` : "Potresti conoscerlo";
+  const names = s.mutualFriends.map((u) => u.displayName.split(" ")[0]!);
+  const others = s.mutualCount - names.length;
+  if (others > 0) names.push(others === 1 ? "un altro" : `altri ${others}`);
+  return `In comune: ${joinNames(names)}`;
 }
 
-/** «Persone che potresti conoscere» (dalla 1.8.0): amici di amici e chi è nei tuoi gruppi. */
+/** «Persone che potresti conoscere» (dalla 1.8.0): amici di amici. */
 function Suggestions() {
   const suggestions = useFriendSuggestions();
   const [hidden, setHidden] = useState(readHidden);

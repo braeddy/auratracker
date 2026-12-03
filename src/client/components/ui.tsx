@@ -315,7 +315,7 @@ export function chipClass(active: boolean) {
 
 /**
  * Barra in alto senza fondo: il velo compare solo quando la pagina scorre.
- * Con `large` il titolo grande sta sotto la barra e, quando esce, compare quello piccolo al centro; se a sinistra non c'è altro (Amici, Gruppi) sta direttamente nella barra.
+ * Con `large` il titolo grande sta sotto la barra e, quando esce, compare quello piccolo al centro; se a sinistra non c'è altro (Amici, Classifica) sta direttamente nella barra.
  */
 export function TopBar({
   title,
@@ -331,7 +331,7 @@ export function TopBar({
   subtitle?: ReactNode;
   back?: string | true;
   right?: ReactNode;
-  /** Al posto della freccia indietro (es. «‹ Gruppi»). */
+  /** Al posto della freccia indietro (es. «‹ Amici»). */
   left?: ReactNode;
   large?: boolean;
   /** Campanella delle notifiche a destra: di base sulle pagine principali (quelle con il titolo grande). */
@@ -340,7 +340,7 @@ export function TopBar({
   smallTitleClassName?: string;
 }) {
   const showBell = bell ?? large;
-  // Amici e Gruppi (titolo grande senza nient'altro a sinistra): il titolo sta nella barra, accanto alla campanella.
+  // Amici e Classifica (titolo grande senza nient'altro a sinistra): il titolo sta nella barra, accanto alla campanella.
   // Prima stava in una riga sua sotto una barra vuota con solo la campanella, e la pagina partiva troppo in basso (1.6.7).
   const titleInBar = large && !left && !back && !subtitle;
   const bigBelow = large && !titleInBar;

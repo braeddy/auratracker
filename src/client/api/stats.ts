@@ -2,10 +2,11 @@ import { useQuery } from "@tanstack/react-query";
 import type { LeaderboardEntry, UserProfile } from "../../shared/types";
 import { get } from "./client";
 
-export function useLeaderboard(groupId: string) {
+/** Classifica tra te e i tuoi amici (dalla 2.0.0). */
+export function useLeaderboard() {
   return useQuery({
-    queryKey: ["leaderboard", groupId],
-    queryFn: ({ signal }) => get<{ leaderboard: LeaderboardEntry[] }>(`/groups/${groupId}/leaderboard`, signal).then((r) => r.leaderboard),
+    queryKey: ["leaderboard", "friends"],
+    queryFn: ({ signal }) => get<{ leaderboard: LeaderboardEntry[] }>("/leaderboard", signal).then((r) => r.leaderboard),
     refetchInterval: 30_000,
   });
 }

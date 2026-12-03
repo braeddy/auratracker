@@ -37,15 +37,41 @@ export async function leaderboard(db: D1Database, groupId: string, now = Date.no
     .bind(groupId, weekAgo, since)
     .all<LbRow>();
 
+  return rank(results, weekAgo);
+}
+
+/**
+ * Classifica tra te e i tuoi amici (dalla 2.0.0, al posto dei gruppi): stessa aura totale e stesso andamento
+ * della classifica dei gruppi. Per le posizioni di 7 giorni fa contano solo gli amici di allora (e tu).
+ */
+export async function friendsLeaderboard(db: D1Database, meId: string, now = Date.now()): Promise<LeaderboardEntry[]> {
+  const weekAgo = now - WEEK_MS;
+  const since = await seasonStart(db);
+  const { results } = await db
+    .prepare(
+      `SELECT u.id, u.username, u.display_name, u.avatar_key, u.aura, 'member' AS role,
+              CASE WHEN u.id = ?1 THEN u.created_at ELSE COALESCE(f.accepted_at, f.created_at) END AS joined_at,
+              (SELECT l.total_after FROM aura_events l
+                WHERE l.user_id = u.id AND l.created_at <= ?2 AND l.created_at >= ?3
+                ORDER BY l.rowid DESC LIMIT 1) AS week_ago
+         FROM users u
+         LEFT JOIN friendships f ON f.user_a = MIN(u.id, ?1) AND f.user_b = MAX(u.id, ?1) AND f.status = 'accepted'
+        WHERE u.id = ?1 OR f.user_a IS NOT NULL`,
+    )
+    .bind(meId, weekAgo, since)
+    .all<LbRow>();
+  return rank(results, weekAgo);
+}
+
+/** Ordina con BigInt (a pari aura per nome) e aggiunge le posizioni di 7 giorni fa. */
+function rank(results: LbRow[], weekAgo: number): LeaderboardEntry[] {
   const byName = (a: LbRow, b: LbRow) => a.display_name.localeCompare(b.display_name, "it");
   const current = [...results].sort((a, b) => compareAura(b.aura, a.aura) || byName(a, b));
-  // Posizioni di 7 giorni fa, solo tra chi era già nel gruppo.
   const past = results
     .filter((r) => r.joined_at <= weekAgo)
     .map((r) => ({ id: r.id, aura: r.week_ago ?? "0", row: r }))
     .sort((a, b) => compareAura(b.aura, a.aura) || byName(a.row, b.row));
   const pastRank = new Map(past.map((p, i) => [p.id, i + 1]));
-
   return current.map((r, i) => ({
     rank: i + 1,
     user: toUserPublic(r),
@@ -55,6 +81,11 @@ export async function leaderboard(db: D1Database, groupId: string, now = Date.no
     weekAgoRank: pastRank.get(r.id) ?? null,
   }));
 }
+
+/** GET /api/leaderboard: la classifica tra te e i tuoi amici. */
+export const leaderboardRoutes = new Hono<AppEnv>();
+
+leaderboardRoutes.get("/", async (c) => c.json({ leaderboard: await friendsLeaderboard(c.env.DB, c.get("user").id) }));
 
 export const statsRoutes = new Hono<AppEnv>();
 

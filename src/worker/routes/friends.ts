@@ -72,8 +72,8 @@ friendRoutes.get("/", async (c) => {
 const SUGGESTIONS_LIMIT = 10;
 
 /**
- * Persone che potresti conoscere (dalla 1.8.0): amici dei tuoi amici e chi è nei tuoi stessi gruppi.
- * Prima chi ha più amici in comune, poi chi condivide più gruppi. Mai te, i tuoi amici o chi ha già
+ * Persone che potresti conoscere (dalla 1.8.0): amici dei tuoi amici, prima chi ne ha di più in comune.
+ * Dalla 2.0.0 non contano più i gruppi, che non si vedono nell'app. Mai te, i tuoi amici o chi ha già
  * una richiesta in sospeso con te (le richieste ricevute e inviate hanno già il loro elenco).
  */
 friendRoutes.get("/suggestions", async (c) => {
@@ -85,34 +85,21 @@ friendRoutes.get("/suggestions", async (c) => {
             fof AS (
               SELECT CASE WHEN f.user_a = m.id THEN f.user_b ELSE f.user_a END AS cand, m.id AS via
                 FROM mine m JOIN friendships f ON (f.user_a = m.id OR f.user_b = m.id) AND f.status = 'accepted'
-            ),
-            grp AS (
-              SELECT other.user_id AS cand, other.group_id
-                FROM group_members mg JOIN group_members other ON other.group_id = mg.group_id
-               WHERE mg.user_id = ?1
-            ),
-            cands AS (
-              SELECT cand, COUNT(DISTINCT via) AS mutual, 0 AS shared_groups FROM fof GROUP BY cand
-              UNION ALL
-              SELECT cand, 0, COUNT(DISTINCT group_id) FROM grp GROUP BY cand
             )
-       SELECT u.id, u.username, u.display_name, u.avatar_key, SUM(c.mutual) AS mutual, SUM(c.shared_groups) AS shared_groups,
-              (SELECT g.name FROM groups g JOIN group_members a ON a.group_id = g.id AND a.user_id = ?1
-                 JOIN group_members b ON b.group_id = g.id AND b.user_id = u.id
-                ORDER BY g.name COLLATE NOCASE LIMIT 1) AS group_name
-         FROM cands c JOIN users u ON u.id = c.cand
+       SELECT u.id, u.username, u.display_name, u.avatar_key, COUNT(DISTINCT c.via) AS mutual
+         FROM fof c JOIN users u ON u.id = c.cand
         WHERE u.id <> ?1
           AND NOT EXISTS (SELECT 1 FROM friendships f WHERE f.user_a = MIN(u.id, ?1) AND f.user_b = MAX(u.id, ?1))
         GROUP BY u.id
-        ORDER BY SUM(c.mutual) DESC, SUM(c.shared_groups) DESC, u.display_name COLLATE NOCASE
+        ORDER BY COUNT(DISTINCT c.via) DESC, u.display_name COLLATE NOCASE
         LIMIT ${SUGGESTIONS_LIMIT}`,
     )
     .bind(me.id)
-    .all<UserRow & { mutual: number; shared_groups: number; group_name: string | null }>();
+    .all<UserRow & { mutual: number }>();
 
   // Alcuni amici in comune per ciascuno: i miei amici che sono anche amici suoi.
   const mutualOf = new Map<string, UserPublic[]>();
-  const withMutual = results.filter((r) => r.mutual > 0).map((r) => r.id);
+  const withMutual = results.map((r) => r.id);
   if (withMutual.length) {
     const { results: pairs } = await db
       .prepare(
@@ -138,7 +125,6 @@ friendRoutes.get("/suggestions", async (c) => {
     user: toUserPublic(r),
     mutualCount: r.mutual,
     mutualFriends: mutualOf.get(r.id) ?? [],
-    groupName: r.shared_groups > 0 ? r.group_name : null,
   }));
   return c.json({ suggestions });
 });

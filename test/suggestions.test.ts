@@ -44,23 +44,15 @@ describe("amici suggeriti", () => {
     expect(await suggestionsOf(me)).toEqual([]);
   });
 
-  it("propone anche chi è nei tuoi gruppi, dopo gli amici in comune", async () => {
+  it("non propone più chi è solo nei tuoi gruppi (dalla 2.0.0 i gruppi non si vedono)", async () => {
     const me = await newUser();
-    const amico = await newUser();
-    const fof = await newUser();
-    const compagno = await newUser(); // solo nello stesso gruppo
-    await befriend(me, amico);
-    await befriend(amico, fof);
+    const compagno = await newUser();
     const g = (await me.post<{ group: GroupDetail }>("/groups", { name: "Calcetto", description: "", emoji: "⚽" })).body.group;
     await compagno.post(`/invites/${g.inviteCode}/join`);
-
-    const list = await suggestionsOf(me);
-    expect(list.map((s) => s.user.id)).toEqual([fof.id, compagno.id]);
-    expect([list[1]!.mutualCount, list[1]!.groupName]).toEqual([0, "Calcetto"]);
-    expect(list[0]!.groupName).toBeNull();
+    expect(await suggestionsOf(me)).toEqual([]);
   });
 
-  it("senza amici né gruppi non c'è nessun suggerimento", async () => {
+  it("senza amici non c'è nessun suggerimento", async () => {
     expect(await suggestionsOf(await newUser())).toEqual([]);
   });
 });

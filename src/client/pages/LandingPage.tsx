@@ -52,7 +52,7 @@ const perks = [
   { emoji: "📱", title: "Si installa come un'app", text: "Dal browser del telefono: «Aggiungi alla schermata Home»." },
   { emoji: "🔔", title: "Notifiche", text: "Sai subito quando qualcuno ti dà aura o scrive su di te." },
   { emoji: "🔒", title: "Solo tra amici", text: "Un post lo vedono l'autore, la persona e i loro amici." },
-  { emoji: "🏆", title: "Gruppi e classifiche", text: "Crea un gruppo, invita gli amici con un link e guarda il podio." },
+  { emoji: "🏆", title: "Classifica tra amici", text: "Tu e tutti i tuoi amici in classifica, con il podio e l'andamento della settimana." },
 ];
 
 function Signed({ value, className }: { value: bigint; className?: string }) {
@@ -137,7 +137,7 @@ export function LandingPage() {
               ✨ Il gioco dell'aura tra amici
             </p>
             <h1 className="text-[2.5rem] leading-[1.05] font-extrabold tracking-[-0.035em] text-balance lg:text-[3.75rem]">
-              Chi ha più aura nel gruppo?
+              Chi ha più aura tra i tuoi amici?
             </h1>
             <p className="mt-4 max-w-xl text-lg text-muted text-pretty">
               Racconta cosa hanno combinato i tuoi amici e dagli aura: tanta se se la meritano, in negativo se proprio no. Gli altri dicono la loro, la classifica fa il resto.
@@ -155,7 +155,7 @@ export function LandingPage() {
               <Avatar user={giulia} size={44} />
               <div className="min-w-0">
                 <p className="font-semibold">Giulia</p>
-                <p className="text-sm text-white/75">@giulia · 1ª nel gruppo «Calcetto»</p>
+                <p className="text-sm text-white/75">@giulia · 1ª tra i suoi amici</p>
               </div>
             </div>
             <p className="mt-6 text-base text-white/75">Aura di questa stagione</p>
@@ -169,7 +169,7 @@ export function LandingPage() {
               aria-valuenow={78}
               aria-valuemin={0}
               aria-valuemax={100}
-              aria-label="Distanza dal record del gruppo"
+              aria-label="Distanza dal suo record"
             >
               <div className="h-full w-[78%] origin-left animate-fill-in rounded-full bg-hero-accent" />
             </div>
@@ -207,7 +207,7 @@ export function LandingPage() {
             </div>
           </Section>
 
-          <Section title="La classifica del gruppo">
+          <Section title="La classifica tra amici">
             <RowList>
               {ranking.map((r) => (
                 <div key={r.who.id} className="flex min-h-14 items-center gap-3 px-4 py-3">

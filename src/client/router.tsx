@@ -3,10 +3,6 @@ import { AppShell, GuestOnly, RequireAuth } from "./components/Layout";
 import { LoginPage, RegisterPage } from "./pages/AuthPages";
 import { ErrorPage } from "./pages/ErrorPage";
 import { FriendsPage } from "./pages/FriendsPage";
-import { CreateGroupPage, InvitePage, JoinWithCodePage } from "./pages/GroupFormPages";
-import { GroupLayout } from "./pages/GroupLayout";
-import { GroupSettingsPage } from "./pages/GroupSettingsPage";
-import { GroupsPage } from "./pages/GroupsPage";
 import { HomePage } from "./pages/HomePage";
 import { LeaderboardPage } from "./pages/LeaderboardPage";
 import { NewPostPage } from "./pages/NewPostPage";
@@ -16,7 +12,10 @@ import { ProfileSettingsPage } from "./pages/ProfilePage";
 import { SettingsPage } from "./pages/SettingsPage";
 import { MyProfilePage, UserProfilePage } from "./pages/UserProfilePage";
 
-/** Vecchi indirizzi dei gruppi (link nelle notifiche push già ricevute, segnalibri): portano alle pagine nuove. */
+/**
+ * Vecchi indirizzi dei gruppi (link nelle notifiche push già ricevute, inviti, segnalibri): portano alle pagine nuove.
+ * Dalla 2.0.0 i gruppi non ci sono più: tutto quello che era un gruppo porta alla classifica tra amici.
+ */
 function OldPostLink() {
   const { postId = "" } = useParams();
   return <Navigate to={`/p/${postId}`} replace />;
@@ -61,24 +60,14 @@ export const router = createBrowserRouter([
               { path: "profilo", element: <MyProfilePage /> },
               { path: "profilo/modifica", element: <ProfileSettingsPage /> },
               { path: "impostazioni", element: <SettingsPage /> },
-              { path: "gruppi", element: <GroupsPage /> },
-              { path: "gruppi/nuovo", element: <CreateGroupPage /> },
-              { path: "unisciti", element: <JoinWithCodePage /> },
-              { path: "join/:code", element: <InvitePage /> },
+              { path: "classifica", element: <LeaderboardPage /> },
               { path: "g/:groupId/p/:postId", element: <OldPostLink /> },
               { path: "g/:groupId/m/:userId", element: <OldMemberLink /> },
               { path: "g/:groupId/nuovo", element: <Navigate to="/nuovo" replace /> },
-              {
-                path: "g/:groupId",
-                element: <GroupLayout />,
-                children: [
-                  { index: true, element: <LeaderboardPage /> },
-                  { path: "membri", element: <GroupSettingsPage /> },
-                  // vecchi indirizzi delle sezioni del gruppo
-                  { path: "classifica", element: <Navigate to=".." replace /> },
-                  { path: "impostazioni", element: <Navigate to="../membri" replace /> },
-                ],
-              },
+              { path: "g/*", element: <Navigate to="/classifica" replace /> },
+              { path: "gruppi/*", element: <Navigate to="/classifica" replace /> },
+              { path: "unisciti", element: <Navigate to="/classifica" replace /> },
+              { path: "join/:code", element: <Navigate to="/classifica" replace /> },
             ],
           },
         ],

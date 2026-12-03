@@ -1,6 +1,15 @@
 /** Novità dell'app, dalla più recente. Aggiornare insieme alla "version" in package.json. */
 export const CHANGELOG: Array<{ version: string; date: string; items: string[] }> = [
   {
+    version: "2.0.0",
+    date: "2026-12-03",
+    items: [
+      "🏆 Al posto dei gruppi c'è «Classifica»: tu e tutti i tuoi amici in ordine di aura, con il podio e l'andamento rispetto a 7 giorni fa. Non serve più creare un gruppo né invitare nessuno.",
+      "🔗 I vecchi link dei gruppi e degli inviti portano alla nuova classifica. L'aura di nessuno cambia.",
+      "🤝 «Persone che potresti conoscere» ora suggerisce solo gli amici dei tuoi amici.",
+    ],
+  },
+  {
     version: "1.9.0",
     date: "2026-12-03",
     items: ["🩺 Dietro le quinte: il bot di monitoraggio avvisa subito se l'app ha un problema e controlla che tutto giri, così gli errori si sistemano prima che ve ne accorgiate."],

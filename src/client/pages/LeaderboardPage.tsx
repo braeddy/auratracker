@@ -5,9 +5,8 @@ import { AuraNumber } from "../components/AuraNumber";
 import { Avatar } from "../components/Avatar";
 import { Hero, HeroLabel } from "../components/Hero";
 import { ArrowDownIcon, ArrowUpIcon } from "../components/icons";
-import { EmptyState, ErrorBox, Page, Section, Spinner, cx } from "../components/ui";
+import { EmptyState, ErrorBox, Page, Section, Spinner, TopBar, cx } from "../components/ui";
 import { useCurrentUser } from "../lib/currentUser";
-import { GroupHeader, useGroupContext } from "./GroupLayout";
 
 /** Andamento rispetto a 7 giorni fa: sempre icona + parola, mai solo il colore. */
 function Trend({ e }: { e: LeaderboardEntry }) {
@@ -29,14 +28,15 @@ const PODIUM = [
   { place: 3, height: "h-10", medal: "🥉", avatar: 56 },
 ];
 
+/** Classifica tra te e i tuoi amici (dalla 2.0.0, al posto dei gruppi). */
 export function LeaderboardPage() {
-  const { group } = useGroupContext();
   const me = useCurrentUser();
-  const lb = useLeaderboard(group.id);
+  const lb = useLeaderboard();
+  const alone = lb.data !== undefined && lb.data.length <= 1;
 
   return (
     <>
-      <GroupHeader group={group} />
+      <TopBar large title="Classifica" />
       <Page className="pt-0">
         {lb.isPending && (
           <div className="grid place-items-center py-10 text-brand-ink">
@@ -44,8 +44,15 @@ export function LeaderboardPage() {
           </div>
         )}
         {lb.isError && <ErrorBox error={lb.error} onRetry={() => void lb.refetch()} />}
-        {lb.data && lb.data.length === 0 && <EmptyState emoji="🏆" title="Ancora nessun membro" />}
-        {lb.data && lb.data.length > 0 && (
+        {alone && (
+          <EmptyState emoji="🏆" title="Ancora nessun amico">
+            Qui gareggi con i tuoi amici: chi ha più aura sale sul podio.{" "}
+            <Link to="/amici" className="font-semibold text-brand-ink">
+              Trova amici
+            </Link>
+          </EmptyState>
+        )}
+        {lb.data && !alone && (
           <>
             <Hero className="pb-0">
               <HeroLabel>Il podio</HeroLabel>
@@ -86,7 +93,7 @@ export function LeaderboardPage() {
                   </Link>
                 ))}
               </div>
-              <p className="mt-2 px-1 text-sm text-muted">Conta l'aura totale di ognuno, guadagnata con i post di tutti i suoi amici. Le frecce confrontano con 7 giorni fa.</p>
+              <p className="mt-2 px-1 text-sm text-muted">Tu e tutti i tuoi amici, per aura totale. Le frecce confrontano con 7 giorni fa.</p>
             </Section>
           </>
         )}

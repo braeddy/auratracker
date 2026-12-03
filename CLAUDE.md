@@ -24,12 +24,12 @@ Il README spiega installazione, deploy e regole del gioco nel dettaglio; qui c'�
 - **Aura sempre esatta:** si scambia come stringa decimale (JSON e database) e i calcoli si fanno con `BigInt` (`src/shared/aura.ts`). `aura_sort REAL` serve solo agli indici; l'ordinamento vero si fa con `compareAura`.
 - **Mai `dangerouslySetInnerHTML`.**
 
-## Le regole del gioco oggi (versione 1.9.0)
+## Le regole del gioco oggi (versione 2.0.0)
 
 - Social tra amici: amicizie con richiesta e accettazione, ricerca solo per @username.
 - **Amici suggeriti** (dalla 1.8.0): `GET /api/friends/suggestions` (in `routes/friends.ts`, prima delle rotte con `:userId`) restituisce al massimo 10 `FriendSuggestion`.
-  - Candidati: amici dei tuoi amici e chi è nei tuoi gruppi. Ordine: amici in comune (`mutualCount`), poi gruppi in comune, poi nome. Esclusi te e chiunque abbia una riga in `friendships` con te (amici e richieste in sospeso, che hanno già i loro elenchi).
-  - Ognuno ha fino a 3 `mutualFriends` e `groupName` (un gruppo in comune, se c'è; il client lo mostra solo quando non ci sono amici in comune): «In comune: Luca, Anna e altri 2» oppure «Nel gruppo «Calcetto»».
+  - Candidati: amici dei tuoi amici (dalla 2.0.0 non più chi è nei tuoi gruppi). Ordine: amici in comune (`mutualCount`), poi nome. Esclusi te e chiunque abbia una riga in `friendships` con te (amici e richieste in sospeso, che hanno già i loro elenchi).
+  - Ognuno ha fino a 3 `mutualFriends`: «In comune: Luca, Anna e altri 2». (`groupName` c'era nella 1.8.x ed è stato tolto.)
   - Nel client: sezione «Persone che potresti conoscere» in `FriendsPage` (`Suggestions`), tra le richieste ricevute e «I tuoi amici», quando non si cerca; 5 e poi «Mostra altri». «Aggiungi» manda la richiesta (la persona sparisce perché `friendKeys.suggestions` sta sotto `friendKeys.all`). La × nasconde il suggerimento solo su quel dispositivo (localStorage `aura:suggerimenti-nascosti`, al massimo 200 id): niente migrazione. Nessuna migrazione nuova in questa versione.
 - **Home:** solo il feed dei post scritti da un amico o su un amico (e su di te), dal più recente. Dalla 1.4.7 niente riquadro scuro in alto (aura, «post che aspettano la tua aura», scorciatoie): ripeteva il profilo e la barra in basso. `GET /api/me/summary` e `useMeSummary` restano, ma la Home non li usa più.
 - **Post** (`+` → `/nuovo`): scegli uno o più amici e/o «Io», scrivi cosa è successo, foto o video facoltativi, scegli l'aura. I post non appartengono ai gruppi.
@@ -59,7 +59,8 @@ Il README spiega installazione, deploy e regole del gioco nel dettaglio; qui c'�
   - Foto, nome, impostazioni e «Esci» stanno in `/profilo/modifica` (`ProfileSettingsPage`), che si apre dall'ingranaggio in alto. Dalla 1.8.1 nel riquadro scuro non c'è più il pulsante «Modifica profilo» (portava nello stesso posto).
   - **Frase sotto l'aura** (dalla 1.8.1, `src/shared/auraPhrases.ts`): sette fasce (≥10.000, ≥1.000, ≥1, 0, fino a −999, fino a −9.999, sotto), 6–8 frasi ciascuna, scritte senza «tu» né «lui/lei» perché compaiono anche sul profilo degli altri. Ne esce una a caso a ogni apertura del profilo (`useMemo` su `p.aura` in `ProfileHero`). Test in `test/aura-phrases.test.ts`.
   - Conteggi (`friendsCount`, `postsAboutCount`, `postsWrittenCount` in `GET /api/users/:id/profile`): i post contano solo quelli che chi guarda può vedere (`VISIBLE_SQL`), come gli elenchi.
-- **Gruppi = solo classifiche:** podio, andamento sui 7 giorni, membri e inviti (codice o link). Uscire non toglie aura.
+- **Classifica tra amici** (dalla 2.0.0, al posto dei gruppi): `/classifica` (`LeaderboardPage`, voce «Classifica» con il trofeo nella barra in basso) mostra te e tutti i tuoi amici per aura totale, con il podio e l'andamento rispetto a 7 giorni fa. API `GET /api/leaderboard` (`friendsLeaderboard` in `routes/stats.ts`; ordinamento e posizioni di 7 giorni fa in `rank()`, condiviso con la vecchia classifica dei gruppi). Per «7 giorni fa» contano solo gli amici di allora (`friendships.accepted_at`, per te `users.created_at`): gli altri sono «Nuovo».
+- **Gruppi tolti dall'app** (dalla 2.0.0): niente più pagine, voce nella barra né `api/groups.ts` nel client. I vecchi indirizzi (`/gruppi/*`, `/g/*`, `/unisciti`, `/join/:code`) portano a `/classifica`; quelli di post e membri (`/g/:id/p/:postId`, `/g/:id/m/:userId`) restano rimandi a post e profili. Nel worker le rotte `/api/groups` e `/api/invites` restano (app vecchie ancora aperte, rollback) e le tabelle `groups`/`group_members` restano intatte, come tutte le tabelle vecchie. Il comando `/gruppi` del bot Telegram resta per chi amministra.
 - **Landing per gli ospiti** (dalla 1.3.0): chi apre `/` senza sessione vede `LandingPage` invece del rimando a `/login`. L'indirizzo resta `/`; chi ha la sessione vede la Home come prima.
 
 ## Architettura
@@ -83,7 +84,7 @@ Un solo Cloudflare Worker serve sia l'API (Hono, `basePath /api`) sia la SPA Rea
 - `feed_post_people` (le persone oltre la prima) e `feed_vote_shares` (le aggiunte divise per persona), dalla 1.7.0.
 - `aura_events`: storico con più movimenti per post. `aura_ledger` è il vecchio storico, non più usato.
 - `user_notifications` (tipi: `post_about_you`, `vote_needed` = «dai la tua aura», `vote_closed` = vecchio, `friend_request`, `friend_accepted`).
-- `groups` e `group_members`: solo per le classifiche.
+- `groups` e `group_members`: non più usati dall'app dalla 2.0.0 (restano per il rollback e per le rotte `/api/groups`).
 - Tabelle vecchie del modello a gruppi (`posts`, `votes`, `aura_history`, `notifications`…): restano intatte per il rollback, il codice non le usa.
 
 ### Meccanismi da conoscere
@@ -110,7 +111,7 @@ Un solo Cloudflare Worker serve sia l'API (Hono, `basePath /api`) sia la SPA Rea
     - `handleError` (500) e i due cron chiamano `recordError`: salva l'errore e avvisa, al massimo una volta ogni 10 minuti (compare-and-set su `error_alert_at`). Non lancia mai.
     - Il cron delle 5 scrive `cron_last_run` alla fine (`markCronRun`): `/salute` e il riepilogo segnalano un cron fermo da più di 15 minuti, aggiunte non sommate, push ferme, foto orfane ed errori.
     - Comandi nuovi: `/settimana` (giorni a mezzanotte di Roma, `romeMidnight`), `/salute`, `/errori`, `/cerca`, `/attivi`, `/soli` (iscritti senza amici), `/gruppi`. Traguardi di iscritti (`isMilestone`) nell'avviso del nuovo utente.
-- **Titolo di Amici e Gruppi nella barra** (dalla 1.6.7): con `TopBar large` senza `left`, `back` né `subtitle` il titolo grande sta nella riga della barra, a sinistra, accanto alla campanella (`titleInBar` in `ui.tsx`), e resta fisso scorrendo. Prima stava in una riga sua sotto una barra vuota con la sola campanella, e la pagina partiva troppo in basso. La Home (con `Wordmark` a sinistra) tiene il titolo grande sotto la barra.
+- **Titolo di Amici e Classifica nella barra** (dalla 1.6.7; «Classifica» al posto di «Gruppi» dalla 2.0.0): con `TopBar large` senza `left`, `back` né `subtitle` il titolo grande sta nella riga della barra, a sinistra, accanto alla campanella (`titleInBar` in `ui.tsx`), e resta fisso scorrendo. Prima stava in una riga sua sotto una barra vuota con la sola campanella, e la pagina partiva troppo in basso. La Home (con `Wordmark` a sinistra) tiene il titolo grande sotto la barra.
 - **Nome dell'app nella Home:** `Wordmark` nello slot `left` della `TopBar`, solo sul telefono (`lg:hidden`). Sul computer il nome sta già nella barra laterale, e la guida vuole ogni informazione in un posto solo. Sul telefono la Home nasconde il titolo piccolo della barra (`smallTitleClassName="max-lg:invisible max-lg:w-0"`), che altrimenti finirebbe attaccato al nome.
 - **Correzione per iOS 26** (`src/client/lib/viewport.ts`, dalla 1.3.1): nelle app installate con la status bar `default`, iOS 26 calcola la pagina più alta della parte visibile (bug WebKit 316008), e la capsula in basso finiva tagliata quando si era in cima alla pagina.
   - `startViewportFix()` (in `main.tsx`) scrive in `--vv-fix` su `<html>` di quanto `visualViewport` finisce sopra `innerHeight`; `--tabbar-bottom` lo aggiunge.

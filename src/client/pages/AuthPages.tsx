@@ -49,7 +49,7 @@ export function LoginPage() {
   }
 
   return (
-    <AuthFrame title="Accedi" subtitle="Chi ha più aura nel gruppo?">
+    <AuthFrame title="Accedi" subtitle="Chi ha più aura tra i tuoi amici?">
       <form onSubmit={onSubmit} className="space-y-4 rounded-2xl bg-card p-4" noValidate>
         <Field label="Username" name="username" autoComplete="username" autoCapitalize="none" autoCorrect="off" error={errors.username} />
         <Field label="Password" name="password" type="password" autoComplete="current-password" error={errors.password} />

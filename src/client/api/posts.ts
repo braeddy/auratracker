@@ -2,7 +2,6 @@ import { useInfiniteQuery, useMutation, useQuery, useQueryClient, type InfiniteD
 import type { CreatePostInput } from "../../shared/schemas";
 import type { MeSummary, Page, Post, VoteEntry } from "../../shared/types";
 import { del, get, post, put } from "./client";
-import { groupKeys } from "./groups";
 
 /** Aggiornamento del feed con polling leggero (solo con la pagina visibile). */
 export const FEED_POLL_MS = 25_000;
@@ -75,7 +74,6 @@ export function upsertPostInCache(qc: QueryClient, updated: Post) {
 /** Dopo una chiusura (o un'eliminazione) cambiano aura, classifiche e profili. */
 function invalidateAura(qc: QueryClient) {
   void qc.invalidateQueries({ queryKey: summaryKey });
-  void qc.invalidateQueries({ queryKey: groupKeys.all });
   void qc.invalidateQueries({ queryKey: ["leaderboard"] });
   void qc.invalidateQueries({ queryKey: ["profile"] });
 }

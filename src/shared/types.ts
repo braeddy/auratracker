@@ -122,7 +122,7 @@ export interface LeaderboardEntry {
   aura: AuraString;
   /** Aura di 7 giorni fa. */
   weekAgoAura: AuraString;
-  /** Posizione di 7 giorni fa (null se non era ancora nel gruppo). */
+  /** Posizione di 7 giorni fa (null se non era ancora nel gruppo, o tra i tuoi amici). */
   weekAgoRank: number | null;
 }
 
@@ -186,8 +186,6 @@ export interface FriendSuggestion {
   mutualCount: number;
   /** Alcuni degli amici in comune (al massimo 3), per scrivere «Amici in comune: Luca e Anna». */
   mutualFriends: UserPublic[];
-  /** Un gruppo in cui siete entrambi, se c'è (conta meno degli amici in comune). */
-  groupName: string | null;
 }
 
 export interface FriendsOverview {
