@@ -9,8 +9,7 @@ import { MAX_VIDEO_MB, useUploadPostMedia, type UploadedMedia } from "../api/upl
 import { Avatar } from "../components/Avatar";
 import { CameraIcon, CheckIcon, CloseIcon, ImageIcon, SearchIcon, VideoIcon } from "../components/icons";
 import { EmptyState, ErrorBox, Page, Spinner, TopBar, cx, inputClass } from "../components/ui";
-import { AuraPicker } from "../components/AuraPicker";
-import { type VoteParse } from "../components/VoteInput";
+import { AuraPicker, type VoteParse } from "../components/AuraPicker";
 import { useCurrentUser } from "../lib/currentUser";
 
 /**

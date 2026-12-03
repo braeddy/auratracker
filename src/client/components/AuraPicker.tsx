@@ -1,7 +1,26 @@
 import { useId, useState } from "react";
+import { parseShorthand, VOTE_LIMIT } from "../../shared/aura";
 import { ArrowDownIcon, ArrowUpIcon } from "./icons";
 import { cx } from "./ui";
-import { evaluate, type VoteParse } from "./VoteInput";
+
+export type VoteParse = { ok: true; value: string } | { ok: false; error: string | null };
+
+/** Segno e testo scritto → valore esatto (stringa intera) o errore. Accetta anche 1k o 0,5k. */
+export function evaluate(sign: 1 | -1, text: string): VoteParse {
+  if (!text.trim()) return { ok: false, error: null };
+  const abs = parseShorthand(text);
+  if (abs === null) return { ok: false, error: "Valore non valido. Usa numeri interi, es. 150 o 2.500." };
+  if (abs > VOTE_LIMIT) return { ok: false, error: "Il massimo è 1.000 (in positivo o in negativo)." };
+  const v = sign === 1 ? abs : -abs;
+  return { ok: true, value: v.toString() };
+}
+
+/** L'aggiunta già data (stringa decimale) → direzione e cifra da mostrare. */
+function splitInitial(initial?: string | null): { sign: 1 | -1; text: string } {
+  if (!initial) return { sign: 1, text: "" };
+  const v = BigInt(initial);
+  return { sign: v < 0n ? -1 : 1, text: (v < 0n ? -v : v).toString() };
+}
 
 /** Cifre pronte: un tocco e sono scelte (la direzione la dicono «Dai aura» / «Togli aura»). */
 const PRESETS: Array<[label: string, value: string]> = [
@@ -17,12 +36,14 @@ const PRESETS: Array<[label: string, value: string]> = [
  * Scelta dell'aura nel nuovo post (dalla 1.7.2, «proposta C»): prima la direzione con due pulsanti
  * con le parole, verde e rosso, poi la cifra con un tocco su quelle pronte. Il numero grande al centro
  * è un campo: toccandolo si scrive a mano (anche 1k o 0,5k; un «-» scritto all'inizio sceglie «Togli»).
- * Massimo ±1.000. Il valore esce come per `VoteInput`, stringa intera esatta.
+ * Massimo ±1.000. Il valore esce sempre come stringa intera esatta.
+ * Dalla 1.8.2 è lo stesso anche per dare o cambiare l'aura nel feed e nella pagina del post
+ * (prima c'era `VoteInput`, con +/− e otto cifre); `initial` è l'aggiunta già data.
  */
-export function AuraPicker({ onChange }: { onChange: (parsed: VoteParse) => void }) {
+export function AuraPicker({ onChange, initial }: { onChange: (parsed: VoteParse) => void; initial?: string | null }) {
   const id = useId();
-  const [sign, setSign] = useState<1 | -1>(1);
-  const [text, setText] = useState("");
+  const [sign, setSign] = useState<1 | -1>(() => splitInitial(initial).sign);
+  const [text, setText] = useState(() => splitInitial(initial).text);
   const parsed = evaluate(sign, text);
   const up = sign === 1;
 

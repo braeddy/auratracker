@@ -13,7 +13,7 @@ import { CommentIcon, SparkIcon } from "./icons";
 import { PostMedia } from "./PostMedia";
 import { ReactionBar } from "./ReactionBar";
 import { Button, ErrorBox, cx } from "./ui";
-import { VoteInput, type VoteParse } from "./VoteInput";
+import { AuraPicker, type VoteParse } from "./AuraPicker";
 
 export const postLink = (post: Post) => `/p/${post.id}`;
 export const profileLink = (userId: string) => `/u/${userId}`;
@@ -198,7 +198,7 @@ function GiveForm({ post, primary, onDone, onCancel }: { post: Post; primary: bo
         if (parsed.ok) give.mutate(parsed.value, { onSuccess: onDone });
       }}
     >
-      <VoteInput initial={post.myAura} onChange={setParsed} subject={recipientsLabel(post)} />
+      <AuraPicker initial={post.myAura} onChange={setParsed} />
       {post.people.length > 1 && (
         <p className="text-sm text-muted">
           {post.recipientIds.length === post.people.length
