@@ -1,0 +1,101 @@
+# AuraTracker: contesto per lavorare al progetto
+
+Istruzioni per Claude Code (e per chi riprende il progetto su un altro computer).
+Il README spiega installazione, deploy e regole del gioco nel dettaglio; qui c'è quello che serve per lavorarci senza rompere niente.
+
+## Come lavorare
+
+- **Rispondi sempre in italiano.** Anche l'interfaccia dell'app è tutta in italiano.
+- **Design:** segui [STILE-AURA.md](STILE-AURA.md) (stile «Liquid Glass»: token in `src/client/styles/index.css`, classi `glass`, `glass-strong`, `glass-tint`, `hero-surface`). Viola del marchio `#6b4fd8`; aura positiva in verde, negativa in rosso.
+- **Prove nel browser:** usa il plugin Chrome DevTools MCP, con telefono emulato (390×844×3, user agent iPhone). Server di sviluppo: `npx vite --port 5173 --strictPort --host 127.0.0.1`.
+- **Prima di dire che è finito:** `npm run build` (typecheck + lint + test + build) deve passare.
+- **Pubblicare:** commit e push su `main`. Il deploy è automatico (Cloudflare Workers Builds): applica le migrazioni remote e poi pubblica il Worker. Non serve `npm run deploy`.
+- **Mai** force push, mai creare un nuovo repository. Se il push fallisce per l'autenticazione GitHub, fermati e chiedi.
+- Se serve un'azione dell'utente (login a Cloudflare, risorse nuove, segreti), fermati e scrivi il comando esatto da lanciare.
+
+## Regole che non si toccano
+
+- **Nessun segreto nel repository.** La chiave privata VAPID per le push sta nel secret del Worker `VAPID_PRIVATE_KEY` e, in locale, in `.dev.vars` (ignorato da git: va copiato a mano su ogni PC). `prompt-auratracker.md` resta fuori da git.
+- **Migrazioni solo additive e retrocompatibili:** tabelle, colonne e indici nuovi, mai `DROP` o rinomine. Vengono applicate da sole a ogni deploy. Per cambiare il significato dei dati si aggiungono tabelle o colonne e si copia (vedi 0007, 0009, 0010).
+- **Aura sempre esatta:** si scambia come stringa decimale (JSON e database) e i calcoli si fanno con `BigInt` (`src/shared/aura.ts`). `aura_sort REAL` serve solo agli indici; l'ordinamento vero si fa con `compareAura`.
+- **Mai `dangerouslySetInnerHTML`.**
+
+## Le regole del gioco oggi (versione 1.2.0)
+
+- Social tra amici: amicizie con richiesta e accettazione, ricerca solo per @username.
+- **Home:** un unico feed dei post scritti da un amico o su un amico (e su di te), dal più recente.
+- **Post** (`+` → `/nuovo`): scegli un amico o «Io», scrivi cosa è successo, foto o video facoltativi, scegli l'aura. I post non appartengono ai gruppi.
+- **Aura diretta, niente votazioni:**
+  - danno aura gli amici di adesso della persona, mai la persona stessa;
+  - una sola aggiunta a testa per post (riga in `feed_votes`), che si può cambiare o togliere;
+  - ogni modifica sposta subito `users.aura` della differenza;
+  - l'aura scelta dall'autore è la sua aggiunta; sui post su di sé l'autore non ne dà;
+  - limite: da −10.000 a +10.000 (`VOTE_LIMIT`);
+  - tutto è visibile (`GET /api/posts/:id/aura`), i post restano aperti per sempre.
+- **Stagioni:** con la migrazione 0010 tutti sono ripartiti da 0. I post precedenti hanno `archived_at`: sono un ricordo in sola lettura e non contano più. Storico, record e andamento delle classifiche considerano solo i movimenti da `MAX(aura_seasons.started_at)` (`services/season.ts`).
+- **Post di prima della 1.0** con `status = 'closed'` o `'invalid'`: vecchie votazioni a media, in sola lettura.
+- **Gruppi = solo classifiche:** podio, andamento sui 7 giorni, membri e inviti (codice o link). Uscire non toglie aura.
+
+## Architettura
+
+Un solo Cloudflare Worker serve sia l'API (Hono, `basePath /api`) sia la SPA React.
+
+| Parte | Dove |
+|---|---|
+| Worker, rotte | `src/worker/index.ts`, `src/worker/routes/*` (feed e post in `posts.ts`, commenti e reazioni in `social.ts`, classifiche e profili in `stats.ts`) |
+| Servizi | `src/worker/services/*`: `contributions.ts` (aggiunte di aura), `posts.ts` (visibilità, serializzazione), `friends.ts`, `notifications.ts`, `push.ts`, `season.ts`, `uploads.ts` |
+| Condiviso client/server | `src/shared/` (aura BigInt, schemi Zod, tipi) |
+| Client | `src/client/` (React, React Router, TanStack Query, Tailwind); API in `src/client/api/`, pagine in `src/client/pages/` |
+| Database | D1 `auratracker-db`, migrazioni in `migrations/` (0001…0010) |
+| File | R2 `auratracker-media` (foto, video, avatar), serviti da `/api/files/*` con controllo di visibilità |
+| Cron | ogni 5 minuti: somma le aggiunte rimaste indietro, pulisce sessioni e upload orfani, invia le push |
+
+### Tabelle principali (modello attuale)
+
+- `users` (con `aura` e `aura_sort`) e `friendships` (coppia con `user_a < user_b`).
+- `feed_posts`, `feed_votes` (le aggiunte; `applied` = quanto è già sommato all'aura), `feed_comments`, `feed_reactions`.
+- `aura_events`: storico con più movimenti per post. `aura_ledger` è il vecchio storico, non più usato.
+- `user_notifications` (tipi: `post_about_you`, `vote_needed` = «dai la tua aura», `vote_closed` = vecchio, `friend_request`, `friend_accepted`).
+- `groups` e `group_members`: solo per le classifiche.
+- Tabelle vecchie del modello a gruppi (`posts`, `votes`, `aura_history`, `notifications`…): restano intatte per il rollback, il codice non le usa.
+
+### Meccanismi da conoscere
+
+- **Guardie nei batch:** `INSERT INTO batch_guard (ok) SELECT NULL WHERE NOT (cond)` viola il NOT NULL e annulla l'intero `db.batch()` (che è una transazione). Si usa per il compare-and-set dell'aura e delle aggiunte; in caso di guardia fallita si rilegge e si riprova.
+- **`applyContribution`:** somma `value − applied` all'aura e scrive l'evento, una volta sola anche con richieste in parallelo. Un'aggiunta portata a "0" viene cancellata.
+- **Visibilità dei post** (`VISIBLE_SQL`): l'autore, la persona, gli amici di entrambi e chi era tra gli aventi diritto delle vecchie votazioni.
+- **PWA:**
+  - `vite-plugin-pwa` con `skipWaiting` e `clientsClaim`; `/api` sempre dalla rete.
+  - Il banner di aggiornamento usa `/api/version` e l'id di build `AURA_BUILD_TIME`, condiviso tra client e worker.
+  - Gli asset hanno `html_handling: "none"`: Safari rifiuta le risposte con redirect servite dal service worker.
+
+## Comandi
+
+```bash
+npm ci                       # dipendenze
+npm run db:migrate:local     # migrazioni sul database locale (.wrangler/)
+npm run dev                  # sviluppo (Vite + Worker)
+npm test                     # test Vitest dentro workerd (database isolato per file)
+npm run build                # typecheck + lint + test + build: deve passare prima di ogni push
+npx wrangler d1 migrations list auratracker-db --remote   # stato delle migrazioni in produzione
+```
+
+Produzione: `https://auratracker.fredduzinthahouse.workers.dev`. Si controlla con `curl …/api/version`.
+
+## Versioni
+
+A ogni rilascio:
+
+- aggiorna `version` in `package.json`;
+- aggiungi la voce in cima a `src/client/changelog.ts` (Impostazioni → Versione e novità);
+- per le novità importanti, aggiorna l'annuncio nella Home (`src/client/components/Announcement.tsx`). Cambia la chiave `aura:annuncio:<versione>` così ricompare una volta a tutti;
+- tieni il README allineato quando cambiano regole o migrazioni.
+
+## Test
+
+- Gli helper sono in `test/helpers.ts`:
+  - `newUser()`: utente registrato con il suo client;
+  - `circle(n)`: n utenti già amici fra loro;
+  - `befriend(...)`, `createPost(autore, targetId, valore)`, `auraOf(userId)`.
+- `test/migration.test.ts` simula dati vecchi e riesegue le query delle migrazioni 0007–0010.
+- Niente `test.only` o `test.skip` nei commit.
