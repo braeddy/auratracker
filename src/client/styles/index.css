@@ -172,6 +172,8 @@
     background: var(--wall-base);
     -webkit-text-size-adjust: 100%;
     color-scheme: light;
+    /* niente rimbalzo della pagina intera: in cima c'è il nostro «tira giù per aggiornare», e la barra in basso resta ferma */
+    overscroll-behavior-y: none;
   }
   [data-tema='scuro'] {
     color-scheme: dark;

@@ -1,6 +1,14 @@
 /** Novità dell'app, dalla più recente. Aggiornare insieme alla "version" in package.json. */
 export const CHANGELOG: Array<{ version: string; date: string; items: string[] }> = [
   {
+    version: "1.3.3",
+    date: "2026-12-03",
+    items: [
+      "🔄 Per aggiornare il feed basta tirare giù di poco dalla cima.",
+      "📌 La barra in basso resta ferma mentre tiri giù per aggiornare.",
+    ],
+  },
+  {
     version: "1.3.2",
     date: "2026-12-03",
     items: [

@@ -39,7 +39,10 @@ function measure(): ViewportInfo {
   const innerHeight = window.innerHeight;
   // con la tastiera aperta la parte visibile si accorcia di proposito: lì non si corregge niente
   const keyboard = !!vv && innerHeight - vv.height > 150;
-  const gap = vv && !keyboard ? Math.round(innerHeight - (vv.offsetTop + vv.height)) : 0;
+  // mentre la pagina rimbalza o si tira giù dalla cima (pull-to-refresh) la parte visibile si sposta per un attimo:
+  // non è il bug, quindi si tiene la correzione di prima e la barra resta ferma
+  const bouncing = !!vv && (vv.offsetTop < 0 || window.scrollY < 0);
+  const gap = bouncing ? (current?.fix ?? 0) : vv && !keyboard ? Math.round(innerHeight - (vv.offsetTop + vv.height)) : 0;
   const sa = safeAreas();
   return {
     innerHeight,

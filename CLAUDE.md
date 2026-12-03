@@ -20,7 +20,7 @@ Il README spiega installazione, deploy e regole del gioco nel dettaglio; qui c'�
 - **Aura sempre esatta:** si scambia come stringa decimale (JSON e database) e i calcoli si fanno con `BigInt` (`src/shared/aura.ts`). `aura_sort REAL` serve solo agli indici; l'ordinamento vero si fa con `compareAura`.
 - **Mai `dangerouslySetInnerHTML`.**
 
-## Le regole del gioco oggi (versione 1.3.2)
+## Le regole del gioco oggi (versione 1.3.3)
 
 - Social tra amici: amicizie con richiesta e accettazione, ricerca solo per @username.
 - **Home:** un unico feed dei post scritti da un amico o su un amico (e su di te), dal più recente.
@@ -74,11 +74,13 @@ Un solo Cloudflare Worker serve sia l'API (Hono, `basePath /api`) sia la SPA Rea
 - **Correzione per iOS 26** (`src/client/lib/viewport.ts`, dalla 1.3.1): nelle app installate con la status bar `default`, iOS 26 calcola la pagina più alta della parte visibile (bug WebKit 316008), e la capsula in basso finiva tagliata quando si era in cima alla pagina.
   - `startViewportFix()` (in `main.tsx`) scrive in `--vv-fix` su `<html>` di quanto `visualViewport` finisce sopra `innerHeight`; `--tabbar-bottom` lo aggiunge.
   - Con la tastiera aperta (differenza oltre 150px) non corregge. Dove non c'è il bug vale 0.
+  - Durante un rimbalzo (`visualViewport.offsetTop < 0` o `scrollY < 0`) tiene il valore di prima: altrimenti la barra saliva mentre si tirava giù per aggiornare (1.3.3). Per lo stesso motivo `html` ha `overscroll-behavior-y: none`.
   - In Impostazioni → Info, «Misure dello schermo» mostra i valori dal vivo: è la prima cosa da chiedere se la barra è ancora fuori posto. Non è verificata su un iPhone vero.
   - Non passare a `black-translucent` per risolvere: le scritte della status bar diventerebbero sempre bianche, e varrebbe solo per chi reinstalla l'app.
 - **Foto e video dei post** (`PostMedia`, dalla 1.3.2): niente riquadro fisso né `object-cover`. Tengono le loro proporzioni: larghi al massimo quanto la scheda, alti al massimo `min(75dvh, 40rem)`, centrati se stretti. Vale per il feed e per la pagina del post.
 - **Scheda del post nel feed** (`PostCard`): un tocco in qualsiasi punto apre il post (`onClick` sull'`article`). Non lo aprono i tocchi su link, pulsanti, campi, video e moduli (`KEEPS_TAP`): quindi la foto (apre `MediaViewer`), la foto profilo, le reazioni e «Dai aura» funzionano come prima. Non lo apre nemmeno un tocco che finisce di selezionare del testo. Nella scheda i nomi non sono link (`PostHeader linkNames={false}`): toccarli apre il post.
 - **Scroll tra le pagine:** `ScrollRestoration` di React Router nella radice del router (`Root` in `src/client/router.tsx`). Ogni pagina nuova si apre in cima; con indietro/avanti si torna al punto di prima (il feed non perde il segno).
+- **Tira giù per aggiornare** (`src/client/lib/usePullToRefresh.ts`, solo nella Home): l'indicatore segue il dito a 0,75 e aggiorna da 56px, quindi bastano circa 75px di trascinamento.
 - **Visibilità dei post** (`VISIBLE_SQL`): l'autore, la persona, gli amici di entrambi e chi era tra gli aventi diritto delle vecchie votazioni.
 - **PWA:**
   - `vite-plugin-pwa` con `skipWaiting` e `clientsClaim`; `/api` sempre dalla rete.
