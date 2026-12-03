@@ -177,6 +177,31 @@ Come funzionano:
 - **iPhone.** Le push arrivano solo se AuraTracker è stato **aggiunto alla schermata Home** (iOS 16.4 o successivo).
 - **Invio.** Le notifiche partono subito dopo l'azione che le genera, con un ripasso ogni 5 minuti dal cron. Ogni notifica viene inviata una volta sola.
 
+## Bot Telegram di monitoraggio
+
+Un bot Telegram tiene d'occhio l'app: vive nello stesso Worker (`src/worker/services/telegram.ts`, webhook su `/api/telegram/webhook`), quindi non serve un altro server. Senza i segreti è spento e l'app funziona come sempre.
+
+- **Avvisi:** a ogni nuova registrazione, e ogni mattina alle 7:00 UTC un riepilogo delle ultime 24 ore (cron `0 7 * * *`).
+- **Comandi**, solo nella chat dell'amministratore: `/stato` (utenti, attivi, post, aura data, commenti, amicizie, dispositivi con le push, gruppi), `/utenti [n]` (ultimi iscritti), `/utente @username` (scheda), `/classifica`, `/post` (ultimi post), `/id`, `/aiuto`. Dalle altre chat risponde solo a `/id`.
+
+### Attivarlo (una sola volta)
+
+1. Su Telegram scrivi a **@BotFather** → `/newbot` e copia il token che ti dà.
+2. Salva i segreti del Worker (il terzo è una stringa casuale, generala con `openssl rand -hex 32`):
+   ```bash
+   npx wrangler secret put TELEGRAM_BOT_TOKEN
+   npx wrangler secret put TELEGRAM_WEBHOOK_SECRET
+   ```
+3. Collega il webhook e i comandi:
+   ```bash
+   TELEGRAM_BOT_TOKEN=... TELEGRAM_WEBHOOK_SECRET=... node scripts/telegram-webhook.mjs
+   ```
+4. Scrivi `/id` al bot, copia il numero e salvalo:
+   ```bash
+   npx wrangler secret put TELEGRAM_CHAT_ID
+   ```
+   Da quel momento i comandi funzionano e arrivano gli avvisi. Per riceverli in un gruppo, aggiungi il bot al gruppo e usa l'id del gruppo (negativo).
+
 ## Sviluppo in locale
 
 ```bash

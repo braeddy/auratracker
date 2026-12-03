@@ -6,3 +6,9 @@
 # In produzione NON va qui ma nei segreti del Worker:
 #   npx wrangler secret put VAPID_PRIVATE_KEY
 VAPID_PRIVATE_KEY=
+
+# Bot Telegram di monitoraggio (facoltativo, vedi README «Bot Telegram»).
+# In produzione: npx wrangler secret put TELEGRAM_BOT_TOKEN (e lo stesso per gli altri due).
+TELEGRAM_BOT_TOKEN=
+TELEGRAM_CHAT_ID=
+TELEGRAM_WEBHOOK_SECRET=

@@ -5,6 +5,7 @@ import { ApiError } from "../lib/errors";
 import { clearLoginFailures, countLoginAttempt, hitLimit } from "../lib/ratelimit";
 import { createSession, destroySession, loadSession } from "../lib/session";
 import { readJson } from "../lib/validate";
+import { notifyNewUser } from "../services/telegram";
 import { toUserPublic, type UserRow } from "../types";
 
 export const authRoutes = new Hono<{ Bindings: Env }>();
@@ -35,6 +36,10 @@ authRoutes.post("/register", async (c) => {
     throw err;
   }
   await createSession(c, id);
+  // Avviso al bot Telegram di monitoraggio (se configurato), senza rallentare la risposta.
+  c.executionCtx.waitUntil(
+    notifyNewUser(c.env, { username: input.username, displayName: input.displayName }).catch((err) => console.error("Telegram: avviso fallito", err)),
+  );
   return c.json({ user: toUserPublic({ id, username: input.username, display_name: input.displayName, avatar_key: null }) }, 201);
 });
 

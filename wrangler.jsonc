@@ -24,8 +24,9 @@
   // Foto dei post e avatar. Il bucket va creato una volta con: npx wrangler r2 bucket create auratracker-media
   "r2_buckets": [{ "binding": "BUCKET", "bucket_name": "auratracker-media" }],
   "triggers": {
-    // Chiude le votazioni scadute ogni 5 minuti.
-    "crons": ["*/5 * * * *"]
+    // Ogni 5 minuti: aggiunte rimaste indietro, pulizie, push.
+    // Alle 7:00 UTC: riepilogo del bot Telegram (DAILY_SUMMARY_CRON in src/worker/services/telegram.ts).
+    "crons": ["*/5 * * * *", "0 7 * * *"]
   },
   "observability": { "enabled": true },
   "preview_urls": true

@@ -16,6 +16,7 @@ import { statsRoutes, userProfileRoutes } from "./routes/stats";
 import { flushPush } from "./services/push";
 import { cleanupOrphanUploads } from "./services/uploads";
 import { applyPendingContributions } from "./services/contributions";
+import { DAILY_SUMMARY_CRON, handleUpdate, sameSecret, sendDailySummary, type TelegramEnv, type TelegramUpdate } from "./services/telegram";
 import type { AppEnv } from "./types";
 
 const app = new Hono<AppEnv>().basePath("/api");
@@ -48,6 +49,34 @@ app.get("/version", (c) =>
 
 app.route("/auth", authRoutes);
 
+// Webhook del bot Telegram di monitoraggio: lo chiama solo Telegram, con il segreto nell'header.
+// La risposta contiene direttamente il messaggio da mandare (niente chiamata in più a Telegram).
+app.post("/telegram/webhook", async (c) => {
+  const env = c.env as TelegramEnv;
+  const secret = c.req.header("x-telegram-bot-api-secret-token") ?? "";
+  if (!env.TELEGRAM_WEBHOOK_SECRET || !sameSecret(secret, env.TELEGRAM_WEBHOOK_SECRET)) {
+    return c.json(errorBody("NOT_FOUND", "Endpoint non trovato."), 404);
+  }
+  let update: TelegramUpdate;
+  try {
+    update = await c.req.json<TelegramUpdate>();
+  } catch {
+    return c.json({ ok: true });
+  }
+  const reply = await handleUpdate(env, update).catch((err) => {
+    console.error("Telegram: comando fallito", err);
+    return "Qualcosa è andato storto, riprova.";
+  });
+  if (!reply || !update.message) return c.json({ ok: true });
+  return c.json({
+    method: "sendMessage",
+    chat_id: update.message.chat.id,
+    text: reply,
+    parse_mode: "HTML",
+    link_preview_options: { is_disabled: true },
+  });
+});
+
 // Da qui in poi serve una sessione valida.
 app.use("*", requireAuth);
 app.route("/me", meRoutes);
@@ -73,7 +102,12 @@ app.onError(handleError);
 export default {
   fetch: app.fetch,
   // Cron Trigger (ogni 5 minuti): chiude le votazioni scadute e pulisce le sessioni vecchie.
-  async scheduled(_controller, env, ctx) {
+  async scheduled(controller, env, ctx) {
+    // Riepilogo del mattino per il bot Telegram: un cron a parte, solo quello.
+    if (controller.cron === DAILY_SUMMARY_CRON) {
+      ctx.waitUntil(sendDailySummary(env).catch((err) => console.error("Telegram: riepilogo fallito", err)));
+      return;
+    }
     ctx.waitUntil(
       (async () => {
         const now = Date.now();
