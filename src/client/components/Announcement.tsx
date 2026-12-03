@@ -1,9 +1,9 @@
 import { useState } from "react";
-import { Link } from "react-router";
+import { openTutorial } from "../lib/tutorial";
 import { CloseIcon } from "./icons";
 
 /** Annuncio dell'ultima versione: compare nella Home finché non lo chiudi con la croce, poi mai più (su questo dispositivo). */
-const KEY = "aura:annuncio:1.4.0";
+const KEY = "aura:annuncio:1.5.0";
 
 function seen() {
   try {
@@ -13,19 +13,27 @@ function seen() {
   }
 }
 
+/** Chi si è appena registrato vede già il tutorial: l'annuncio per lui non serve. */
+export function markAnnouncementSeen() {
+  try {
+    localStorage.setItem(KEY, "1");
+  } catch {
+    // pazienza
+  }
+}
+
 export function Announcement() {
   const [hidden, setHidden] = useState(seen);
   if (hidden) return null;
   const close = () => {
-    try {
-      localStorage.setItem(KEY, "1");
-    } catch {
-      // senza localStorage l'annuncio torna alla prossima apertura: pazienza
-    }
+    markAnnouncementSeen();
     setHidden(true);
   };
   return (
-    <section aria-label="Novità della versione 1.4" className="animate-rise-in relative mb-6 rounded-2xl bg-brand-soft p-4 pr-14">
+    <section
+      aria-label="Novità della versione 1.5"
+      className="animate-rise-in relative mb-6 rounded-2xl bg-brand-soft p-4 pr-14"
+    >
       <button
         type="button"
         onClick={close}
@@ -34,16 +42,34 @@ export function Announcement() {
       >
         <CloseIcon className="size-5" />
       </button>
-      <p className="text-sm font-semibold text-brand-ink">Novità · versione 1.4 ✨</p>
-      <h2 className="mt-1 text-lg leading-snug font-bold">Nuovo profilo, aura più preziosa</h2>
+      <p className="text-sm font-semibold text-brand-ink">
+        Novità · versione 1.5 ✨
+      </p>
+      <h2 className="mt-1 text-lg leading-snug font-bold">
+        Come funziona AuraTracker
+      </h2>
       <ul className="mt-2 space-y-1 text-base leading-snug">
-        <li>🎯 Su ogni post ora puoi dare da −1.000 a +1.000 aura: ogni punto conta di più.</li>
-        <li>👤 Il profilo è tutto nuovo: amici, post su di te, post che hai scritto e la tua aura nel tempo.</li>
-        <li>⚙️ Foto, nome e impostazioni li trovi in «Modifica profilo».</li>
+        <li>
+          🧭 Un tutorial di pochi passi spiega amici, post, aura, profilo e
+          gruppi.
+        </li>
+        <li>
+          ⚙️ Puoi rivederlo quando vuoi da «Modifica profilo» → «Come funziona».
+        </li>
+        <li>
+          🖼️ Nel profilo i post sono in griglia, e la Home ora è solo il feed.
+        </li>
       </ul>
-      <Link to="/profilo" className="mt-3 inline-flex min-h-11 items-center font-semibold text-brand-ink">
-        Guarda il tuo profilo →
-      </Link>
+      <button
+        type="button"
+        onClick={() => {
+          close();
+          openTutorial();
+        }}
+        className="mt-3 inline-flex min-h-11 items-center font-semibold text-brand-ink"
+      >
+        Guarda il tutorial →
+      </button>
     </section>
   );
 }

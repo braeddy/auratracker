@@ -4,6 +4,7 @@ import { useLogout, useUpdateMe } from "../api/auth";
 import { useRemoveAvatar, useUploadAvatar } from "../api/uploads";
 import { Avatar } from "../components/Avatar";
 import { ShareAppRow } from "../components/ShareApp";
+import { openTutorial } from "../lib/tutorial";
 import { CameraIcon } from "../components/icons";
 import { Button, ErrorBox, Field, Page, RowButton, RowLink, RowList, Section, Spinner, TopBar } from "../components/ui";
 import { useCurrentUser } from "../lib/currentUser";
@@ -80,6 +81,7 @@ export function ProfileSettingsPage() {
           <RowList>
             <RowLink to="/impostazioni?tab=generali" icon="🎨" title="Aspetto e preferenze" detail="Tema, grandezza del testo, effetto vetro" />
             <RowLink to="/impostazioni?tab=notifiche" icon="🔔" title="Notifiche" />
+            <RowButton onClick={openTutorial} icon="🧭" title="Come funziona" detail="Rivedi il tutorial" />
             <RowLink to="/impostazioni?tab=info" icon="ℹ️" title="Versione e novità" value={__APP_VERSION__} />
             <ShareAppRow />
           </RowList>

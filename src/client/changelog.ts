@@ -1,6 +1,15 @@
 /** Novità dell'app, dalla più recente. Aggiornare insieme alla "version" in package.json. */
 export const CHANGELOG: Array<{ version: string; date: string; items: string[] }> = [
   {
+    version: "1.5.0",
+    date: "2026-12-03",
+    items: [
+      "🧭 Nuovo tutorial: in pochi passi spiega amici, post, aura, profilo, gruppi e notifiche, con esempi disegnati.",
+      "👋 Si apre da solo la prima volta che entri dopo esserti registrato.",
+      "⚙️ Puoi rivederlo quando vuoi da «Modifica profilo» → «Come funziona».",
+    ],
+  },
+  {
     version: "1.4.8",
     date: "2026-12-03",
     items: ["🖼️ Nel profilo i post della griglia sono riquadri ben separati, con angoli e bordo: le foto vicine non sembrano più un'unica immagine."],

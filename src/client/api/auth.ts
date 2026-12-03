@@ -2,6 +2,8 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { LoginInput, RegisterInput } from "../../shared/schemas";
 import type { UserPublic } from "../../shared/types";
 import { ApiError, get, patch, post } from "./client";
+import { markAnnouncementSeen } from "../components/Announcement";
+import { markTutorialPending } from "../lib/tutorial";
 
 export const meKey = ["me"] as const;
 
@@ -41,7 +43,12 @@ export function useRegister() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (input: RegisterInput) => post<{ user: UserPublic }>("/auth/register", input),
-    onSuccess: ({ user }) => switchUser(qc, user),
+    onSuccess: ({ user }) => {
+      // account nuovo: il tutorial si apre da solo appena si entra
+      markTutorialPending(user.id);
+      markAnnouncementSeen();
+      switchUser(qc, user);
+    },
   });
 }
 

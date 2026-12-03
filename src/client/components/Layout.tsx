@@ -14,6 +14,7 @@ import { InstallBanner } from "./InstallBanner";
 import { UpdateBanner } from "./UpdateBanner";
 import { Wordmark } from "./Wordmark";
 import { cx, ErrorBox, FullScreenSpinner } from "./ui";
+import { TutorialHost } from "./Tutorial";
 
 /** Protegge le rotte: senza sessione rimanda al login con ?next=. */
 export function RequireAuth() {
@@ -35,6 +36,7 @@ export function RequireAuth() {
   return (
     <CurrentUserContext.Provider value={me.data}>
       <Outlet />
+      <TutorialHost />
     </CurrentUserContext.Provider>
   );
 }
