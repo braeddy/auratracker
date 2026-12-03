@@ -1,6 +1,11 @@
 /** Novità dell'app, dalla più recente. Aggiornare insieme alla "version" in package.json. */
 export const CHANGELOG: Array<{ version: string; date: string; items: string[] }> = [
   {
+    version: "1.6.3",
+    date: "2026-12-03",
+    items: ["📱 iPhone con iOS 26, app sulla schermata Home: il sistema non sfoca più il logo, i titoli e i pulsanti in alto. Se lo vedi ancora, chiudi l'app del tutto e riaprila."],
+  },
+  {
     version: "1.6.2",
     date: "2026-12-03",
     items: ["📱 Nell'app installata sulla schermata Home lo sfondo in alto è uniforme: niente più sfumatura che passa dietro il logo e i titoli."],

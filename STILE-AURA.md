@@ -88,6 +88,14 @@ Palette già pronte (tutte controllate con il bianco):
   --color-fill-strong: #dfe4df;
   --color-thumb: #ffffff;          /* la pillola che scivola nei selettori */
 
+  /* app installata su iPhone (iOS 26): la barra in alto è sempre piena, senza velo. Così WebKit estende
+     il suo colore sotto la striscia dell'ora invece di disegnare la sua sfocatura su logo e pulsanti */
+  @media (display-mode: standalone) {
+    .edge-top { background-color: var(--wall-base); }
+    .edge-top::before { display: none; }
+    .edge-top[data-scrolled] { box-shadow: 0 1px 0 var(--color-line); }
+  }
+
   /* il riquadro scuro: testo bianco vero, numeri colorati */
   --color-hero: color-mix(in oklab, var(--color-brand) 18%, #0c1411);
   --color-hero-accent: var(--color-brand-light);

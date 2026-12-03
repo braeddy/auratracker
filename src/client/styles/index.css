@@ -302,6 +302,39 @@
     mask-image: linear-gradient(to top, #000 40%, transparent);
   }
 
+  /* App installata su iPhone (iOS 26): il sistema disegna una sua sfocatura «Liquid Glass» sopra la striscia
+     dell'ora e per circa 40pt sotto, anche da fermi: sfocava logo, titoli e pulsanti della barra in alto.
+     WebKit la salta solo se, sondando il centro del bordo alto, risale a un contenitore fixed/sticky largo
+     (≥ 90%) con uno sfondo di colore pieno, senza backdrop-filter né maschere: allora estende quel colore.
+     Quindi qui la barra è sempre piena (stesso colore dello sfondo e del theme-color) e senza velo;
+     scorrendo compare solo una riga sottile. Dalla 1.6.3. */
+  @media (display-mode: standalone) {
+    .edge-top {
+      background-color: var(--wall-base);
+      transition: box-shadow 0.25s var(--ease-soft);
+    }
+    .edge-top::before {
+      display: none;
+    }
+    .edge-top[data-scrolled] {
+      box-shadow: 0 1px 0 var(--color-line);
+    }
+    /* riserva per le pagine senza barra (accesso, errori): una striscia fissa piena in cima.
+       Dove c'è la barra non serve (è lei il contenitore pieno) e la coprirebbe: #root è isolate,
+       quindi qualsiasi fixed nel body con z-index sta sopra tutta l'app */
+    body:not(:has(header.edge-top)) .ios-top-edge {
+      display: block;
+      position: fixed;
+      inset: 0 0 auto 0;
+      z-index: 10;
+      height: max(12px, env(safe-area-inset-top));
+      background-color: var(--wall-base);
+    }
+  }
+  .ios-top-edge {
+    display: none;
+  }
+
   /* il riquadro scuro: uno solo per pagina, scuro in entrambi i temi */
   .hero-surface {
     --glow-a: color-mix(in srgb, var(--color-brand-light) 34%, transparent);
