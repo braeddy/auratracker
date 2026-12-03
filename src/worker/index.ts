@@ -16,7 +16,7 @@ import { statsRoutes, userProfileRoutes } from "./routes/stats";
 import { flushPush } from "./services/push";
 import { cleanupOrphanUploads } from "./services/uploads";
 import { applyPendingContributions } from "./services/contributions";
-import { DAILY_SUMMARY_CRON, handleUpdate, sameSecret, sendDailySummary, sendTelegramTo, type TelegramEnv, type TelegramUpdate } from "./services/telegram";
+import { DAILY_SUMMARY_CRON, handleUpdate, markCronRun, recordError, sameSecret, sendDailySummary, sendTelegramTo, type TelegramEnv, type TelegramUpdate } from "./services/telegram";
 import type { AppEnv } from "./types";
 
 const app = new Hono<AppEnv>().basePath("/api");
@@ -107,7 +107,12 @@ export default {
   async scheduled(controller, env, ctx) {
     // Riepilogo del mattino per il bot Telegram: un cron a parte, solo quello.
     if (controller.cron === DAILY_SUMMARY_CRON) {
-      ctx.waitUntil(sendDailySummary(env).catch((err) => console.error("Telegram: riepilogo fallito", err)));
+      ctx.waitUntil(
+        sendDailySummary(env).catch(async (err) => {
+          console.error("Telegram: riepilogo fallito", err);
+          await recordError(env, "cron riepilogo", err);
+        }),
+      );
       return;
     }
     ctx.waitUntil(
@@ -121,8 +126,12 @@ export default {
         ]);
         const orphans = await cleanupOrphanUploads(env.DB, env.BUCKET, now);
         await flushPush(env, now);
+        await markCronRun(env.DB, now);
         console.log(`Cron: ${applied} aggiunte di aura sommate, ${orphans} foto inutilizzate eliminate`);
-      })(),
+      })().catch(async (err) => {
+        console.error("Cron fallito", err);
+        await recordError(env, "cron */5", err);
+      }),
     );
   },
 } satisfies ExportedHandler<Env>;

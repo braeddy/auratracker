@@ -182,8 +182,19 @@ Come funzionano:
 
 Un bot Telegram tiene d'occhio l'app: vive nello stesso Worker (`src/worker/services/telegram.ts`, webhook su `/api/telegram/webhook`), quindi non serve un altro server. Senza i segreti è spento e l'app funziona come sempre.
 
-- **Avvisi:** a ogni nuova registrazione, e ogni mattina alle 7:00 UTC un riepilogo delle ultime 24 ore (cron `0 7 * * *`).
-- **Comandi**, solo nella chat dell'amministratore: `/stato` (utenti, attivi, post, aura data, commenti, amicizie, dispositivi con le push, gruppi), `/utenti [n]` (ultimi iscritti), `/utente @username` (scheda), `/classifica`, `/post` (ultimi post), `/id`, `/aiuto`. Dalle altre chat risponde solo a `/id`.
+- **Avvisi:**
+  - a ogni nuova registrazione, con i traguardi (10, 25, 50, 100… utenti);
+  - quando il Worker o il cron hanno un errore non gestito (al massimo un avviso ogni 10 minuti; gli errori restano 30 giorni nella tabella `monitor_errors`);
+  - ogni mattina alle 7:00 UTC, un riepilogo delle ultime 24 ore con quello che c'è da controllare (cron `0 7 * * *`).
+- **Comandi**, solo nella chat dell'amministratore (dalle altre risponde solo a `/id`):
+  - `/stato`: utenti, attivi, post, aura data, commenti, amicizie, dispositivi con le push, gruppi;
+  - `/settimana`: iscritti, post, aura data e attivi giorno per giorno;
+  - `/salute`: database, ultimo giro del cron, aggiunte da sommare, push ferme, foto orfane, errori, chiave VAPID;
+  - `/errori`: gli ultimi 10 errori;
+  - `/utenti [n]`, `/utente @username`, `/cerca testo`;
+  - `/attivi` (chi ha fatto più cose in 7 giorni) e `/soli` (iscritti senza amici);
+  - `/classifica`, `/post`, `/gruppi`, `/id`, `/aiuto`.
+- L'elenco dei comandi che Telegram mostra col «/» il bot lo aggiorna da solo (a ogni `/aiuto` e a ogni riepilogo).
 
 ### Attivarlo (una sola volta)
 

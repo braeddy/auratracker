@@ -1,7 +1,7 @@
 import { SELF } from "cloudflare:test";
 import { env } from "cloudflare:workers";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { BOT_COMMANDS, escapeHtml, notifyNewUser, sendDailySummary, type TelegramEnv } from "../src/worker/services/telegram";
+import { BOT_COMMANDS, escapeHtml, isMilestone, markCronRun, notifyNewUser, recordError, romeMidnight, sendDailySummary, type TelegramEnv } from "../src/worker/services/telegram";
 import { circle, createPost, newUser } from "./helpers";
 
 const ADMIN = 4242; // TELEGRAM_CHAT_ID in vitest.config.ts
@@ -102,7 +102,9 @@ describe("bot Telegram", () => {
     const on = { ...env, TELEGRAM_BOT_TOKEN: "123:abc" } as TelegramEnv;
     await notifyNewUser(on, { username: "nuovo", displayName: "Nuovo <3" });
     await sendDailySummary(on);
-    expect(calls).toHaveLength(2);
+    // Il riepilogo riallinea anche l'elenco dei comandi (setMyCommands), poi scrive.
+    expect(calls.map((c) => c.url.split("/").pop())).toEqual(["sendMessage", "setMyCommands", "sendMessage"]);
+    calls.splice(1, 1);
     expect(calls[0]!.url).toBe("https://api.telegram.org/bot123:abc/sendMessage");
     expect(calls[0]!.body.chat_id).toBe("4242");
     expect(calls[0]!.body.text).toContain("Nuovo &lt;3 (@nuovo)");
@@ -112,5 +114,76 @@ describe("bot Telegram", () => {
   it("escapeHtml e l'elenco dei comandi", () => {
     expect(escapeHtml("a<b>&c")).toBe("a&lt;b&gt;&amp;c");
     expect(BOT_COMMANDS.map((c) => c.command)).toContain("utenti");
+  });
+
+  it("/settimana mostra sette giorni e i totali", async () => {
+    const [a, b] = await circle(2);
+    await createPost(a!, b!.id, "10");
+    const text = (await reply("/settimana")).text!;
+    expect(text).toContain("<pre>");
+    const lines = text.split("\n").filter((l) => /^\S+ \d{2}\/\d{2}/.test(l));
+    expect(lines).toHaveLength(7);
+    expect(text).toMatch(/totale\s+\d+\s+[1-9]\d*/);
+  });
+
+  it("/attivi, /soli, /cerca e /gruppi", async () => {
+    const [a, b] = await circle(2);
+    await createPost(a!, b!.id, "10");
+    const solo = await newUser();
+    expect((await reply("/attivi")).text).toContain(`@${a!.username}`);
+    const soli = (await reply("/soli")).text!;
+    expect(soli).toContain(`@${solo.username}`);
+    expect(soli).not.toContain(`@${a!.username}`);
+    expect((await reply(`/cerca ${solo.username.slice(0, 8)}`)).text).toContain(`@${solo.username}`);
+    expect((await reply("/cerca 100%_")).text).toContain("Nessun utente");
+    expect((await reply("/cerca a")).text).toContain("almeno due lettere");
+    await a!.post("/groups", { name: "Calcetto" });
+    expect((await reply("/gruppi")).text).toContain("Calcetto");
+  });
+
+  it("/salute segnala il cron fermo, poi è contento", async () => {
+    await env.DB.prepare("DELETE FROM monitor_state WHERE key = 'cron_last_run'").run();
+    expect((await reply("/salute")).text).toContain("nessun giro registrato");
+    await markCronRun(env.DB);
+    const text = (await reply("/salute")).text!;
+    expect(text).toMatch(/✅ Cron: ultimo giro \d+ min fa/);
+    expect(text).toContain("Database");
+  });
+
+  it("gli errori non gestiti finiscono in /errori e avvisano una volta sola ogni 10 minuti", async () => {
+    await env.DB.prepare("DELETE FROM monitor_state WHERE key = 'error_alert_at'").run();
+    const sent: string[] = [];
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (_input, init) => {
+      sent.push(JSON.parse(String(init?.body)).text);
+      return new Response(JSON.stringify({ ok: true }));
+    });
+    const on = { ...env, TELEGRAM_BOT_TOKEN: "123:abc" } as TelegramEnv;
+    const now = Date.now();
+    await recordError(on, "GET /api/feed", new Error("D1 <boom>"), now);
+    await recordError(on, "GET /api/feed", new Error("di nuovo"), now + 1000);
+    expect(sent).toHaveLength(1);
+    expect(sent[0]).toContain("D1 &lt;boom&gt;");
+    await recordError(on, "cron */5", new Error("più tardi"), now + 11 * 60 * 1000);
+    expect(sent).toHaveLength(2);
+    vi.restoreAllMocks();
+    const text = (await reply("/errori")).text!;
+    expect(text).toContain("più tardi");
+    expect(text).toContain("di nuovo");
+  });
+
+  it("traguardi e mezzanotte italiana", () => {
+    expect([10, 25, 100, 2000].every(isMilestone)).toBe(true);
+    expect([11, 99, 1500].some(isMilestone)).toBe(false);
+    // 3 dicembre 2026, 15:30 UTC = 16:30 a Roma → mezzanotte di Roma = 2 dicembre, 23:00 UTC
+    expect(new Date(romeMidnight(Date.UTC(2026, 11, 3, 15, 30))).toISOString()).toBe("2026-12-02T23:00:00.000Z");
+    // d'estate (UTC+2): 1 luglio 2026, 00:30 UTC = 2:30 a Roma → 30 giugno, 22:00 UTC
+    expect(new Date(romeMidnight(Date.UTC(2026, 6, 1, 0, 30))).toISOString()).toBe("2026-06-30T22:00:00.000Z");
+  });
+
+  it("l'elenco dei comandi copre tutti i casi gestiti", async () => {
+    for (const { command } of BOT_COMMANDS) {
+      if (command === "utente" || command === "id") continue;
+      expect((await reply(`/${command}`)).text).not.toContain("non riconosciuto");
+    }
   });
 });

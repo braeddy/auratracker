@@ -24,7 +24,7 @@ Il README spiega installazione, deploy e regole del gioco nel dettaglio; qui c'�
 - **Aura sempre esatta:** si scambia come stringa decimale (JSON e database) e i calcoli si fanno con `BigInt` (`src/shared/aura.ts`). `aura_sort REAL` serve solo agli indici; l'ordinamento vero si fa con `compareAura`.
 - **Mai `dangerouslySetInnerHTML`.**
 
-## Le regole del gioco oggi (versione 1.8.2)
+## Le regole del gioco oggi (versione 1.9.0)
 
 - Social tra amici: amicizie con richiesta e accettazione, ricerca solo per @username.
 - **Amici suggeriti** (dalla 1.8.0): `GET /api/friends/suggestions` (in `routes/friends.ts`, prima delle rotte con `:userId`) restituisce al massimo 10 `FriendSuggestion`.
@@ -72,7 +72,7 @@ Un solo Cloudflare Worker serve sia l'API (Hono, `basePath /api`) sia la SPA Rea
 | Servizi | `src/worker/services/*`: `contributions.ts` (aggiunte di aura), `posts.ts` (visibilità, serializzazione), `friends.ts`, `notifications.ts`, `push.ts`, `season.ts`, `uploads.ts` |
 | Condiviso client/server | `src/shared/` (aura BigInt, schemi Zod, tipi) |
 | Client | `src/client/` (React, React Router, TanStack Query, Tailwind); API in `src/client/api/`, pagine in `src/client/pages/` |
-| Database | D1 `auratracker-db`, migrazioni in `migrations/` (0001…0011) |
+| Database | D1 `auratracker-db`, migrazioni in `migrations/` (0001…0012) |
 | File | R2 `auratracker-media` (foto, video, avatar), serviti da `/api/files/*` con controllo di visibilità |
 | Cron | ogni 5 minuti: somma le aggiunte rimaste indietro, pulisce sessioni e upload orfani, invia le push; alle 7:00 UTC il riepilogo del bot Telegram |
 
@@ -103,9 +103,13 @@ Un solo Cloudflare Worker serve sia l'API (Hono, `basePath /api`) sia la SPA Rea
   - Le «immagini» sono piccole schermate finte disegnate con i componenti dell'app (persone di esempio come nella landing): niente file da scaricare, giuste col tema scuro. Come per la landing, se cambiano le regole del gioco (limite, schede, nomi delle sezioni) aggiorna anche i testi del tutorial.
 - **Bot Telegram di monitoraggio** (dalla 1.6.0): `src/worker/services/telegram.ts`, istruzioni nel README («Bot Telegram di monitoraggio»).
   - Segreti facoltativi `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID`, `TELEGRAM_WEBHOOK_SECRET`: senza token e chat il bot è spento (nei test non c'è il token, quindi niente chiamate a Telegram).
-  - Webhook `POST /api/telegram/webhook`, prima di `requireAuth`: senza l'header `x-telegram-bot-api-secret-token` giusto risponde 404. La risposta al comando va nel corpo della risposta (`method: "sendMessage"`), senza chiamare Telegram.
-  - Comandi solo dalla chat `TELEGRAM_CHAT_ID`; dalle altre `/id` e, per ogni altro comando, «chat non autorizzata» con il numero da salvare (dalla 1.6.1: prima taceva e non si capiva il problema). Con il token la risposta parte con `sendMessage` (errori nei log), altrimenti nel corpo della risposta. L'elenco sta in `BOT_COMMANDS` e, uguale, in `scripts/telegram-webhook.mjs` (che imposta webhook e comandi).
+  - Webhook `POST /api/telegram/webhook`, prima di `requireAuth`: senza l'header `x-telegram-bot-api-secret-token` giusto risponde 404.
+  - Comandi solo dalla chat `TELEGRAM_CHAT_ID`; dalle altre `/id` e, per ogni altro comando, «chat non autorizzata» con il numero da salvare (dalla 1.6.1: prima taceva e non si capiva il problema). Con il token la risposta parte con `sendMessage` (errori nei log), altrimenti nel corpo della risposta. L'elenco sta solo in `BOT_COMMANDS`: `scripts/telegram-webhook.mjs` (che imposta il webhook) lo legge dal file, e dalla 1.9.0 il bot lo manda a Telegram da solo (`syncCommands`, a ogni `/aiuto` e riepilogo). Per un comando nuovo basta aggiungerlo lì e allo `switch` di `handleUpdate` (un test controlla che ogni comando dell'elenco abbia risposta).
   - Avvisi: nuova registrazione (`notifyNewUser` in `waitUntil` da `/auth/register`) e riepilogo del mattino dal secondo cron `0 7 * * *` (`DAILY_SUMMARY_CRON`; `scheduled` lo distingue con `controller.cron`). I testi scritti dagli utenti passano da `escapeHtml` (`parse_mode: HTML`).
+  - Dalla 1.9.0 (migrazione 0012): `monitor_errors` (errori non gestiti, tenuti 30 giorni) e `monitor_state` (`cron_last_run`, `error_alert_at`).
+    - `handleError` (500) e i due cron chiamano `recordError`: salva l'errore e avvisa, al massimo una volta ogni 10 minuti (compare-and-set su `error_alert_at`). Non lancia mai.
+    - Il cron delle 5 scrive `cron_last_run` alla fine (`markCronRun`): `/salute` e il riepilogo segnalano un cron fermo da più di 15 minuti, aggiunte non sommate, push ferme, foto orfane ed errori.
+    - Comandi nuovi: `/settimana` (giorni a mezzanotte di Roma, `romeMidnight`), `/salute`, `/errori`, `/cerca`, `/attivi`, `/soli` (iscritti senza amici), `/gruppi`. Traguardi di iscritti (`isMilestone`) nell'avviso del nuovo utente.
 - **Titolo di Amici e Gruppi nella barra** (dalla 1.6.7): con `TopBar large` senza `left`, `back` né `subtitle` il titolo grande sta nella riga della barra, a sinistra, accanto alla campanella (`titleInBar` in `ui.tsx`), e resta fisso scorrendo. Prima stava in una riga sua sotto una barra vuota con la sola campanella, e la pagina partiva troppo in basso. La Home (con `Wordmark` a sinistra) tiene il titolo grande sotto la barra.
 - **Nome dell'app nella Home:** `Wordmark` nello slot `left` della `TopBar`, solo sul telefono (`lg:hidden`). Sul computer il nome sta già nella barra laterale, e la guida vuole ogni informazione in un posto solo. Sul telefono la Home nasconde il titolo piccolo della barra (`smallTitleClassName="max-lg:invisible max-lg:w-0"`), che altrimenti finirebbe attaccato al nome.
 - **Correzione per iOS 26** (`src/client/lib/viewport.ts`, dalla 1.3.1): nelle app installate con la status bar `default`, iOS 26 calcola la pagina più alta della parte visibile (bug WebKit 316008), e la capsula in basso finiva tagliata quando si era in cima alla pagina.

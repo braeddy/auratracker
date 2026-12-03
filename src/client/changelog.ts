@@ -1,6 +1,11 @@
 /** Novità dell'app, dalla più recente. Aggiornare insieme alla "version" in package.json. */
 export const CHANGELOG: Array<{ version: string; date: string; items: string[] }> = [
   {
+    version: "1.9.0",
+    date: "2026-12-03",
+    items: ["🩺 Dietro le quinte: il bot di monitoraggio avvisa subito se l'app ha un problema e controlla che tutto giri, così gli errori si sistemano prima che ve ne accorgiate."],
+  },
+  {
     version: "1.8.2",
     date: "2026-12-03",
     items: ["🎚️ Anche nel feed e nella pagina del post l'aura si dà come nel nuovo post: «Dai aura» o «Togli aura», poi una cifra pronta o scritta a mano."],

@@ -6,6 +6,8 @@
 // Facoltativo: APP_URL (predefinito: l'indirizzo di produzione).
 // Imposta il webhook su <APP_URL>/api/telegram/webhook e l'elenco dei comandi mostrato da Telegram.
 
+import { readFileSync } from "node:fs";
+
 const token = process.env.TELEGRAM_BOT_TOKEN;
 const secret = process.env.TELEGRAM_WEBHOOK_SECRET;
 const appUrl = (process.env.APP_URL ?? "https://auratracker.fredduzinthahouse.workers.dev").replace(/\/$/, "");
@@ -15,16 +17,12 @@ if (!token || !secret) {
   process.exit(1);
 }
 
-// Tenuto allineato con BOT_COMMANDS in src/worker/services/telegram.ts.
-const commands = [
-  { command: "stato", description: "Numeri dell'app: utenti, post, attività" },
-  { command: "utenti", description: "Ultimi iscritti (es. /utenti 20)" },
-  { command: "utente", description: "Scheda di un utente (es. /utente @mario)" },
-  { command: "classifica", description: "Le 10 aure più alte e le 3 più basse" },
-  { command: "post", description: "Ultimi post pubblicati" },
-  { command: "id", description: "Il chat id di questa chat" },
-  { command: "aiuto", description: "Elenco dei comandi" },
-];
+// I comandi si leggono da BOT_COMMANDS in src/worker/services/telegram.ts (un elenco solo).
+// (Il bot li riallinea anche da solo, a ogni /aiuto e a ogni riepilogo del mattino.)
+const source = readFileSync(new URL("../src/worker/services/telegram.ts", import.meta.url), "utf8");
+const block = source.slice(source.indexOf("export const BOT_COMMANDS"), source.indexOf("] as const;"));
+const commands = [...block.matchAll(/\{ command: "([^"]+)", description: "([^"]+)" \}/g)].map(([, command, description]) => ({ command, description }));
+if (!commands.length) throw new Error("Elenco dei comandi non trovato in telegram.ts");
 
 async function call(method, body) {
   const res = await fetch(`https://api.telegram.org/bot${token}/${method}`, {

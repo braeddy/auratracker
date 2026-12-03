@@ -2,6 +2,7 @@ import type { Context } from "hono";
 import { HTTPException } from "hono/http-exception";
 import type { ContentfulStatusCode } from "hono/utils/http-status";
 import { z } from "zod";
+import { recordError } from "../services/telegram";
 
 export type ErrorCode =
   | "BAD_REQUEST"
@@ -81,5 +82,11 @@ export function handleError(err: Error, c: Context) {
     return c.json(errorBody("BAD_REQUEST", "Il corpo della richiesta non è un JSON valido."), 400);
   }
   console.error("Errore non gestito", err);
+  // Lo segna per il bot Telegram di monitoraggio (/errori) e, se è il primo da un po', avvisa.
+  try {
+    c.executionCtx.waitUntil(recordError(c.env as Env, `${c.req.method} ${c.req.path}`, err));
+  } catch {
+    /* fuori da una richiesta vera (nessun executionCtx): niente monitoraggio */
+  }
   return c.json(errorBody("INTERNAL"), 500);
 }
