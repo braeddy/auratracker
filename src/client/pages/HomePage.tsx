@@ -2,7 +2,7 @@ import { Link } from "react-router";
 import { useFeed, useMeSummary } from "../api/posts";
 import { Announcement } from "../components/Announcement";
 import { AuraNumber } from "../components/AuraNumber";
-import { Hero, HeroLabel, HeroShortcuts, heroAuraClass, heroNumberClass } from "../components/Hero";
+import { Hero, HeroLabel, HeroShortcuts, heroNumberClass } from "../components/Hero";
 import { LoaderIcon, PlusIcon, UsersIcon } from "../components/icons";
 import { LoadMore } from "../components/InfiniteList";
 import { PostCard } from "../components/PostCard";
@@ -55,7 +55,7 @@ export function HomePage() {
           <Hero>
             <HeroLabel>La tua aura</HeroLabel>
             {summary.data ? (
-              <AuraNumber value={summary.data.aura} signed colored className={cx(heroAuraClass, "mt-1")} />
+              <AuraNumber value={summary.data.aura} signed colored className={cx(heroNumberClass, "mt-1")} />
             ) : (
               <p className={cx(heroNumberClass, "mt-1")}>…</p>
             )}

@@ -3,7 +3,7 @@ import { useDeletePost, useGivers, usePost } from "../api/posts";
 import { AuraNumber } from "../components/AuraNumber";
 import { Avatar } from "../components/Avatar";
 import { Comments } from "../components/Comments";
-import { Hero, HeroLabel, heroAuraClass, heroNumberClass } from "../components/Hero";
+import { Hero, HeroLabel, heroNumberClass } from "../components/Hero";
 import { AuraSummary, GiveArea, PostHeader } from "../components/PostCard";
 import { PostMedia } from "../components/PostMedia";
 import { ReactionBar } from "../components/ReactionBar";
@@ -48,7 +48,7 @@ export function PostPage() {
             ) : (
               <>
                 <HeroLabel>{total >= 0n ? "Aura guadagnata" : "Aura persa"}</HeroLabel>
-                <AuraNumber value={p.auraTotal} signed colored className={cx(heroAuraClass, "mt-1")} />
+                <AuraNumber value={p.auraTotal} signed colored className={cx(heroNumberClass, "mt-1")} />
                 <p className="mt-3 text-white/75">
                   {p.status === "closed" ? (
                     <>

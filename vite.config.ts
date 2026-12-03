@@ -43,8 +43,7 @@ export default defineConfig({
       },
       workbox: {
         // Shell dell'app in cache; navigazioni → index.html (SPA), tranne le API.
-        // dei caratteri basta il latino (gli altri alfabeti si scaricano solo se servono)
-        globPatterns: ["**/*.{js,css,html,svg,png,ico}", "**/*-latin-wght-normal-*.woff2"],
+        globPatterns: ["**/*.{js,css,html,svg,png,ico}"],
         navigateFallback: "/index.html",
         navigateFallbackDenylist: [/^\/api\//],
         cleanupOutdatedCaches: true,

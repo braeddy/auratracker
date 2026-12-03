@@ -379,9 +379,9 @@ export const systemNoGlass = () => matchMedia('(prefers-reduced-transparency: re
 
 ## 4. Tipografia
 
-**Un carattere per il testo:** `ui-rounded` (il San Francisco arrotondato di Apple), con ripiego sul sans del sistema. Gerarchia fatta con peso e dimensione, non con caratteri diversi.
+**Un carattere solo:** `ui-rounded` (il San Francisco arrotondato di Apple), con ripiego sul sans del sistema. Niente font da scaricare (provati e scartati per i numeri dell'aura: Bangers e Unbounded, 1.4.2–1.4.3). Gerarchia fatta con peso e dimensione, non con caratteri diversi.
 
-**Unica eccezione, i numeri dell'aura** (dalla 1.4.2): `font-aura`, Unbounded (`@fontsource-variable/unbounded`, salvato nell'app; in cache offline solo il latino). Lo mette già `AuraNumber`, con `font-extrabold tracking-[-0.02em]`. È largo: le misure sono un filo più piccole del sans. Nel riquadro scuro il numero usa `heroAuraClass` invece di `heroNumberClass`. L'aura è **sempre** verde se positiva e rossa se negativa, anche dentro `hero-surface`: lì `--color-up-ink` e `--color-down-ink` sono ridefiniti più chiari.
+**L'aura è sempre verde se positiva e rossa se negativa**, anche dentro `hero-surface`: lì `--color-up-ink` e `--color-down-ink` sono ridefiniti più chiari, quindi basta `AuraNumber colored` (mai `text-white`).
 
 | Ruolo | Classi | Note |
 |---|---|---|

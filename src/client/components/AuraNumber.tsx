@@ -77,7 +77,7 @@ export function AuraNumber({
       title={formatFull(big, signed) + " aura"}
       aria-label={`${formatFull(big, signed)} aura`}
       className={cx(
-        "inline-block max-w-full font-aura font-extrabold tracking-[-0.02em] tabular-nums [overflow-wrap:anywhere] transition-transform",
+        "inline-block max-w-full font-extrabold tabular-nums [overflow-wrap:anywhere] transition-transform",
         pop && "animate-bump",
         color,
         className,

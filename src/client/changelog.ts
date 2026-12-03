@@ -1,6 +1,11 @@
 /** Novità dell'app, dalla più recente. Aggiornare insieme alla "version" in package.json. */
 export const CHANGELOG: Array<{ version: string; date: string; items: string[] }> = [
   {
+    version: "1.4.4",
+    date: "2026-12-03",
+    items: ["🔤 I numeri dell'aura tornano al carattere di sempre, ma restano verdi o rossi anche nel profilo e nella Home."],
+  },
+  {
     version: "1.4.3",
     date: "2026-12-03",
     items: ["✨ Nuovo carattere per i numeri dell'aura: più pulito e moderno, al posto di quello da fumetto."],

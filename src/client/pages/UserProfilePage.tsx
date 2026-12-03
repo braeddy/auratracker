@@ -7,7 +7,7 @@ import { useUserProfile } from "../api/stats";
 import { AuraChart } from "../components/AuraChart";
 import { AuraNumber } from "../components/AuraNumber";
 import { Avatar } from "../components/Avatar";
-import { HeroLabel, heroAuraClass } from "../components/Hero";
+import { HeroLabel, heroNumberClass } from "../components/Hero";
 import { ChevronRightIcon, SettingsIcon } from "../components/icons";
 import { LoadMore } from "../components/InfiniteList";
 import { PostCard } from "../components/PostCard";
@@ -151,7 +151,7 @@ function ProfileHero({ p, first, onTab }: { p: UserProfile; first: string; onTab
       <div className="mt-5">
         <HeroLabel>{isMe ? "La tua aura" : `Aura di ${first}`}</HeroLabel>
         {/* verde o rosso come ovunque: dentro hero-surface i due colori diventano più chiari (index.css) */}
-        <AuraNumber value={p.aura} signed colored className={cx(heroAuraClass, "mt-1")} />
+        <AuraNumber value={p.aura} signed colored className={cx(heroNumberClass, "mt-1")} />
       </div>
 
       <div className="mt-5 grid grid-cols-3 gap-2">

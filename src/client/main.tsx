@@ -7,7 +7,6 @@ import { meKey } from "./api/auth";
 import { startViewportFix } from "./lib/viewport";
 import { registerServiceWorker } from "./pwa";
 import { router } from "./router";
-import "@fontsource-variable/unbounded";
 import "./styles/index.css";
 // tema, vetro e grandezza del testo: applicati prima del primo disegno
 import "./lib/prefs";
