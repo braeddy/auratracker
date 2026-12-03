@@ -1,24 +1,23 @@
 import { Link } from "react-router";
-import { useFeed, useMeSummary } from "../api/posts";
+import { useFeed } from "../api/posts";
 import { Announcement } from "../components/Announcement";
-import { AuraNumber } from "../components/AuraNumber";
-import { Hero, HeroLabel, HeroShortcuts, heroNumberClass } from "../components/Hero";
-import { LoaderIcon, PlusIcon, UsersIcon } from "../components/icons";
+import { LoaderIcon } from "../components/icons";
 import { LoadMore } from "../components/InfiniteList";
 import { PostCard } from "../components/PostCard";
-import { EmptyState, ErrorBox, Page, Section, Spinner, TopBar, cx } from "../components/ui";
+import { EmptyState, ErrorBox, Page, Spinner, TopBar, cx } from "../components/ui";
 import { Wordmark } from "../components/Wordmark";
 import { useCurrentUser } from "../lib/currentUser";
 import { PULL_THRESHOLD, usePullToRefresh } from "../lib/usePullToRefresh";
 
-/** Home: la tua aura e un unico feed con i post scritti dai tuoi amici o su di loro (e su di te). */
+/**
+ * Home: solo il feed, con i post scritti dai tuoi amici o su di loro (e su di te).
+ * Niente riquadro scuro (tolto nella 1.4.7): l'aura sta nel profilo, «+» e «Amici» nella barra in basso.
+ */
 export function HomePage() {
   const me = useCurrentUser();
-  const summary = useMeSummary();
   const feed = useFeed();
-  const ptr = usePullToRefresh(() => Promise.all([feed.refetch(), summary.refetch()]));
+  const ptr = usePullToRefresh(() => feed.refetch());
   const posts = feed.data?.pages.flatMap((p) => p.items) ?? [];
-  const pending = summary.data?.pendingVotes ?? 0;
   const offset = ptr.refreshing ? Math.max(ptr.pull, 48) : ptr.pull;
 
   return (
@@ -52,31 +51,7 @@ export function HomePage() {
         </div>
         <Page className="pt-0">
           <Announcement />
-          <Hero>
-            <HeroLabel>La tua aura</HeroLabel>
-            {summary.data ? (
-              <AuraNumber value={summary.data.aura} signed colored className={cx(heroNumberClass, "mt-1")} />
-            ) : (
-              <p className={cx(heroNumberClass, "mt-1")}>…</p>
-            )}
-            <p className="mt-3 text-white/75">
-              {pending === 0 ? (
-                "Sei in pari: hai dato aura a tutti i post recenti."
-              ) : (
-                <>
-                  <span className="font-semibold text-white">{pending}</span> {pending === 1 ? "post aspetta la tua aura" : "post aspettano la tua aura"}
-                </>
-              )}
-            </p>
-            <HeroShortcuts
-              items={[
-                { to: "/nuovo", icon: <PlusIcon className="size-6" strokeWidth={2.6} />, label: "Nuovo post" },
-                { to: "/amici", icon: <UsersIcon className="size-6" />, label: "Trova amici" },
-              ]}
-            />
-          </Hero>
-
-          <Section title="Dai tuoi amici">
+          <section aria-label="Feed">
             {feed.isPending && (
               <div className="grid place-items-center py-10 text-brand-ink">
                 <Spinner />
@@ -99,7 +74,7 @@ export function HomePage() {
               ))}
             </div>
             <LoadMore hasMore={!!feed.hasNextPage} loading={feed.isFetchingNextPage} onLoad={() => void feed.fetchNextPage()} />
-          </Section>
+          </section>
         </Page>
       </div>
     </>

@@ -1,5 +1,4 @@
 import type { ReactNode } from "react";
-import { Link } from "react-router";
 import { cx } from "./ui";
 
 /** Il riquadro scuro con la luce dentro: uno solo per pagina, in cima. */
@@ -20,24 +19,6 @@ export function HeroBar({ pct, label }: { pct: number; label: string }) {
   return (
     <div className="mt-4 h-3 overflow-hidden rounded-full bg-white/12" role="meter" aria-valuenow={v} aria-valuemin={0} aria-valuemax={100} aria-label={label}>
       <div className="h-full origin-left animate-fill-in rounded-full bg-hero-accent" style={{ width: `${v}%` }} />
-    </div>
-  );
-}
-
-/** Pulsanti scorciatoia in fondo al riquadro scuro: icona sopra il nome. Massimo 3 per riga. */
-export function HeroShortcuts({ items }: { items: Array<{ to: string; icon: ReactNode; label: string }> }) {
-  return (
-    <div className={cx("mt-5 grid gap-2", items.length === 2 || items.length === 4 ? "grid-cols-2" : "grid-cols-3")}>
-      {items.map((it) => (
-        <Link
-          key={it.to}
-          to={it.to}
-          className="flex min-h-16 flex-col items-center justify-center gap-1 rounded-2xl bg-white/10 px-2 py-2 text-center text-sm font-semibold transition-[transform,background-color] duration-300 ease-spring hover:bg-white/15 active:scale-[.97]"
-        >
-          {it.icon}
-          {it.label}
-        </Link>
-      ))}
     </div>
   );
 }
