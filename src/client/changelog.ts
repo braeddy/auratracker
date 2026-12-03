@@ -1,6 +1,11 @@
 /** Novità dell'app, dalla più recente. Aggiornare insieme alla "version" in package.json. */
 export const CHANGELOG: Array<{ version: string; date: string; items: string[] }> = [
   {
+    version: "1.6.1",
+    date: "2026-12-03",
+    items: ["🤖 Il bot di monitoraggio ora dice chiaramente quando una chat non è autorizzata, invece di restare in silenzio."],
+  },
+  {
     version: "1.6.0",
     date: "2026-12-03",
     items: ["🤖 Dietro le quinte: un bot Telegram avvisa chi gestisce l'app dei nuovi iscritti e manda ogni mattina un riepilogo, così ci si accorge subito se qualcosa non va."],

@@ -16,7 +16,7 @@ import { statsRoutes, userProfileRoutes } from "./routes/stats";
 import { flushPush } from "./services/push";
 import { cleanupOrphanUploads } from "./services/uploads";
 import { applyPendingContributions } from "./services/contributions";
-import { DAILY_SUMMARY_CRON, handleUpdate, sameSecret, sendDailySummary, type TelegramEnv, type TelegramUpdate } from "./services/telegram";
+import { DAILY_SUMMARY_CRON, handleUpdate, sameSecret, sendDailySummary, sendTelegramTo, type TelegramEnv, type TelegramUpdate } from "./services/telegram";
 import type { AppEnv } from "./types";
 
 const app = new Hono<AppEnv>().basePath("/api");
@@ -50,11 +50,12 @@ app.get("/version", (c) =>
 app.route("/auth", authRoutes);
 
 // Webhook del bot Telegram di monitoraggio: lo chiama solo Telegram, con il segreto nell'header.
-// La risposta contiene direttamente il messaggio da mandare (niente chiamata in più a Telegram).
+// La risposta parte con una chiamata a sendMessage (così gli errori di Telegram finiscono nei log);
+// solo senza token la si mette nel corpo della risposta al webhook.
 app.post("/telegram/webhook", async (c) => {
   const env = c.env as TelegramEnv;
   const secret = c.req.header("x-telegram-bot-api-secret-token") ?? "";
-  if (!env.TELEGRAM_WEBHOOK_SECRET || !sameSecret(secret, env.TELEGRAM_WEBHOOK_SECRET)) {
+  if (!env.TELEGRAM_WEBHOOK_SECRET || !sameSecret(secret, env.TELEGRAM_WEBHOOK_SECRET.trim())) {
     return c.json(errorBody("NOT_FOUND", "Endpoint non trovato."), 404);
   }
   let update: TelegramUpdate;
@@ -68,6 +69,7 @@ app.post("/telegram/webhook", async (c) => {
     return "Qualcosa è andato storto, riprova.";
   });
   if (!reply || !update.message) return c.json({ ok: true });
+  if (env.TELEGRAM_BOT_TOKEN && (await sendTelegramTo(env, update.message.chat.id, reply))) return c.json({ ok: true });
   return c.json({
     method: "sendMessage",
     chat_id: update.message.chat.id,

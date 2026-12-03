@@ -63,11 +63,17 @@ function truncate(text: string, max: number): string {
 /** Invia un messaggio nella chat dell'amministratore. Non lancia mai: il monitoraggio non deve rompere l'app. */
 export async function sendTelegram(env: TelegramEnv, text: string): Promise<boolean> {
   if (!telegramEnabled(env)) return false;
+  return sendTelegramTo(env, env.TELEGRAM_CHAT_ID!.trim(), text);
+}
+
+/** Invia un messaggio a una chat qualsiasi (le risposte ai comandi). Registra nei log ogni errore di Telegram. */
+export async function sendTelegramTo(env: TelegramEnv, chatId: string | number, text: string): Promise<boolean> {
+  if (!env.TELEGRAM_BOT_TOKEN) return false;
   try {
-    const res = await fetch(`https://api.telegram.org/bot${env.TELEGRAM_BOT_TOKEN}/sendMessage`, {
+    const res = await fetch(`https://api.telegram.org/bot${env.TELEGRAM_BOT_TOKEN.trim()}/sendMessage`, {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ chat_id: env.TELEGRAM_CHAT_ID, text, parse_mode: "HTML", link_preview_options: { is_disabled: true } }),
+      body: JSON.stringify({ chat_id: chatId, text, parse_mode: "HTML", link_preview_options: { is_disabled: true } }),
     });
     if (!res.ok) console.error("Telegram: invio fallito", res.status, await res.text());
     return res.ok;
@@ -250,13 +256,15 @@ export async function handleUpdate(env: TelegramEnv, update: TelegramUpdate, now
   if (!msg?.text) return null;
   const [rawCommand = "", ...rest] = msg.text.trim().split(/\s+/);
   // "/stato@NomeBot" nei gruppi: il nome del bot non ci interessa.
-  const command = rawCommand.toLowerCase().split("@")[0];
+  const command = rawCommand.toLowerCase().split("@")[0] ?? "";
   const arg = rest.join(" ");
   const chatId = String(msg.chat.id);
 
   if (command === "/id") return `Il chat id di questa chat è <code>${escapeHtml(chatId)}</code>.`;
-  if (!env.TELEGRAM_CHAT_ID || chatId !== env.TELEGRAM_CHAT_ID) {
-    return command === "/start" ? "Questo bot è privato. Scrivi /id per vedere il chat id di questa chat." : null;
+  if (!command.startsWith("/")) return null;
+  if (!env.TELEGRAM_CHAT_ID || chatId !== env.TELEGRAM_CHAT_ID.trim()) {
+    // Lo dice chiaramente (con il numero da salvare), invece di tacere: altrimenti non si capisce cosa non va.
+    return `Questo bot è privato e questa chat non è autorizzata.\nSe sei tu l'amministratore, salva come segreto TELEGRAM_CHAT_ID il numero <code>${escapeHtml(chatId)}</code>.`;
   }
 
   switch (command) {

@@ -22,7 +22,7 @@ Il README spiega installazione, deploy e regole del gioco nel dettaglio; qui c'�
 - **Aura sempre esatta:** si scambia come stringa decimale (JSON e database) e i calcoli si fanno con `BigInt` (`src/shared/aura.ts`). `aura_sort REAL` serve solo agli indici; l'ordinamento vero si fa con `compareAura`.
 - **Mai `dangerouslySetInnerHTML`.**
 
-## Le regole del gioco oggi (versione 1.6.0)
+## Le regole del gioco oggi (versione 1.6.1)
 
 - Social tra amici: amicizie con richiesta e accettazione, ricerca solo per @username.
 - **Home:** solo il feed dei post scritti da un amico o su un amico (e su di te), dal più recente. Dalla 1.4.7 niente riquadro scuro in alto (aura, «post che aspettano la tua aura», scorciatoie): ripeteva il profilo e la barra in basso. `GET /api/me/summary` e `useMeSummary` restano, ma la Home non li usa più.
@@ -86,7 +86,7 @@ Un solo Cloudflare Worker serve sia l'API (Hono, `basePath /api`) sia la SPA Rea
 - **Bot Telegram di monitoraggio** (dalla 1.6.0): `src/worker/services/telegram.ts`, istruzioni nel README («Bot Telegram di monitoraggio»).
   - Segreti facoltativi `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID`, `TELEGRAM_WEBHOOK_SECRET`: senza token e chat il bot è spento (nei test non c'è il token, quindi niente chiamate a Telegram).
   - Webhook `POST /api/telegram/webhook`, prima di `requireAuth`: senza l'header `x-telegram-bot-api-secret-token` giusto risponde 404. La risposta al comando va nel corpo della risposta (`method: "sendMessage"`), senza chiamare Telegram.
-  - Comandi solo dalla chat `TELEGRAM_CHAT_ID`; dalle altre solo `/id`. L'elenco sta in `BOT_COMMANDS` e, uguale, in `scripts/telegram-webhook.mjs` (che imposta webhook e comandi).
+  - Comandi solo dalla chat `TELEGRAM_CHAT_ID`; dalle altre `/id` e, per ogni altro comando, «chat non autorizzata» con il numero da salvare (dalla 1.6.1: prima taceva e non si capiva il problema). Con il token la risposta parte con `sendMessage` (errori nei log), altrimenti nel corpo della risposta. L'elenco sta in `BOT_COMMANDS` e, uguale, in `scripts/telegram-webhook.mjs` (che imposta webhook e comandi).
   - Avvisi: nuova registrazione (`notifyNewUser` in `waitUntil` da `/auth/register`) e riepilogo del mattino dal secondo cron `0 7 * * *` (`DAILY_SUMMARY_CRON`; `scheduled` lo distingue con `controller.cron`). I testi scritti dagli utenti passano da `escapeHtml` (`parse_mode: HTML`).
 - **Nome dell'app nella Home:** `Wordmark` nello slot `left` della `TopBar`, solo sul telefono (`lg:hidden`). Sul computer il nome sta già nella barra laterale, e la guida vuole ogni informazione in un posto solo. Sul telefono la Home nasconde il titolo piccolo della barra (`smallTitleClassName="max-lg:invisible max-lg:w-0"`), che altrimenti finirebbe attaccato al nome.
 - **Correzione per iOS 26** (`src/client/lib/viewport.ts`, dalla 1.3.1): nelle app installate con la status bar `default`, iOS 26 calcola la pagina più alta della parte visibile (bug WebKit 316008), e la capsula in basso finiva tagliata quando si era in cima alla pagina.

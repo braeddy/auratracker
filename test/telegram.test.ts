@@ -37,8 +37,10 @@ describe("bot Telegram", () => {
     const id = await reply("/id", 999);
     expect(id.text).toContain("999");
     expect(id.chat_id).toBe(999);
-    expect((await reply("/stato", 999)).method).toBeUndefined();
-    expect((await reply("/start", 999)).text).toContain("privato");
+    const denied = await reply("/stato", 999);
+    expect(denied.text).toContain("non è autorizzata");
+    expect(denied.text).toContain("<code>999</code>");
+    expect((await reply("ciao", 999)).method).toBeUndefined();
   });
 
   it("/stato conta utenti e post", async () => {
