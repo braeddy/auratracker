@@ -1,3 +1,4 @@
+import { useMemo } from "react";
 import { Link, Navigate, useLocation, useParams, useSearchParams } from "react-router";
 import { formatFull } from "../../shared/aura";
 import type { UserProfile } from "../../shared/types";
@@ -12,6 +13,7 @@ import { ChevronRightIcon, SettingsIcon } from "../components/icons";
 import { LoadMore } from "../components/InfiniteList";
 import { PostGrid } from "../components/PostGrid";
 import { Button, EmptyState, ErrorBox, FullScreenSpinner, Page, Section, Segmented, Spinner, TopBar, buttonClass, cx } from "../components/ui";
+import { randomAuraPhrase } from "../../shared/auraPhrases";
 import { useCurrentUser } from "../lib/currentUser";
 
 type Tab = "su" | "scritti" | "aura";
@@ -26,7 +28,7 @@ export function UserProfilePage() {
   return <ProfileView userId={userId} />;
 }
 
-/** /profilo — il tuo profilo, con «Modifica profilo» e le impostazioni dietro l'ingranaggio. */
+/** /profilo — il tuo profilo; foto, nome e impostazioni dietro l'ingranaggio in alto (il pulsante «Modifica profilo» non c'è più dalla 1.7.4). */
 export function MyProfilePage() {
   const me = useCurrentUser();
   return <ProfileView userId={me.id} />;
@@ -124,6 +126,8 @@ function ProfileView({ userId }: { userId: string }) {
 
 /** Il riquadro scuro: chi è, l'aura, i numeri e l'azione principale. */
 function ProfileHero({ p, first, onTab }: { p: UserProfile; first: string; onTab: (t: Tab) => void }) {
+  // una frase a caso della fascia giusta, scelta una volta per profilo (dalla 1.7.4); cambia solo se cambia l'aura
+  const phrase = useMemo(() => randomAuraPhrase(p.aura), [p.aura]);
   const friend = useFriendAction();
   const isMe = p.friendship === "self";
   const stat = (n: number, label: string) => (
@@ -152,6 +156,7 @@ function ProfileHero({ p, first, onTab }: { p: UserProfile; first: string; onTab
         <HeroLabel>{isMe ? "La tua aura" : `Aura di ${first}`}</HeroLabel>
         {/* verde o rosso come ovunque: dentro hero-surface i due colori diventano più chiari (index.css) */}
         <AuraNumber value={p.aura} signed colored className={cx(heroNumberClass, "mt-1")} />
+        <p className="mt-1.5 text-[0.9375rem] leading-snug text-white/80">{phrase}</p>
       </div>
 
       <div className="mt-5 grid grid-cols-3 gap-2">
@@ -170,24 +175,22 @@ function ProfileHero({ p, first, onTab }: { p: UserProfile; first: string; onTab
         </button>
       </div>
 
-      <div className="mt-4">
-        {isMe && (
-          <Link to="/profilo/modifica" className="flex min-h-11 w-full items-center justify-center rounded-full bg-white/10 px-4 font-semibold transition-[transform,background-color] duration-300 ease-spring hover:bg-white/15 active:scale-[.97]">
-            Modifica profilo
-          </Link>
-        )}
-        {p.friendship === "friends" && (
-          <Link to={`/nuovo?persona=${p.user.id}`} className={cx(buttonClass("primary", "sm"), "w-full")}>
-            Crea un post su {first}
-          </Link>
-        )}
-        {(p.friendship === "none" || p.friendship === "incoming") && (
-          <Button size="sm" className="w-full" loading={friend.isPending} onClick={() => friend.mutate({ userId: p.user.id, action: "add" })}>
-            {p.friendship === "incoming" ? `Accetta la richiesta di ${first}` : "Aggiungi agli amici"}
-          </Button>
-        )}
-        {p.friendship === "outgoing" && <p className="text-center text-sm text-white/75">Richiesta di amicizia inviata</p>}
-      </div>
+      {/* niente «Modifica profilo» dalla 1.7.4: portava dove porta già l'ingranaggio in alto */}
+      {!isMe && (
+        <div className="mt-4">
+          {p.friendship === "friends" && (
+            <Link to={`/nuovo?persona=${p.user.id}`} className={cx(buttonClass("primary", "sm"), "w-full")}>
+              Crea un post su {first}
+            </Link>
+          )}
+          {(p.friendship === "none" || p.friendship === "incoming") && (
+            <Button size="sm" className="w-full" loading={friend.isPending} onClick={() => friend.mutate({ userId: p.user.id, action: "add" })}>
+              {p.friendship === "incoming" ? `Accetta la richiesta di ${first}` : "Aggiungi agli amici"}
+            </Button>
+          )}
+          {p.friendship === "outgoing" && <p className="text-center text-sm text-white/75">Richiesta di amicizia inviata</p>}
+        </div>
+      )}
       {friend.error && (
         <div className="mt-3">
           <ErrorBox error={friend.error} />
