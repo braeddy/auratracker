@@ -8,11 +8,12 @@ import { cx } from "./ui";
  * Griglia dei post del profilo, come su Instagram: tre colonne di riquadri quadrati.
  * Foto e video riempiono il riquadro (solo qui: nel feed e nel post tengono le loro proporzioni),
  * i post senza media mostrano l'inizio del testo. In basso l'aura che il post ha portato.
- * Un tocco apre il post.
+ * Un tocco apre il post. Ogni riquadro ha angoli e bordo suoi, con un po' di spazio in mezzo:
+ * con le foto attaccate tre immagini sembravano una sola foto lunga.
  */
 export function PostGrid({ posts, by }: { posts: Post[]; by: "about" | "author" }) {
   return (
-    <ul className="grid grid-cols-3 gap-0.5 overflow-hidden rounded-2xl">
+    <ul className="grid grid-cols-3 gap-1.5">
       {posts.map((post) => (
         <li key={post.id} className="animate-rise-in">
           <PostTile post={post} by={by} />
@@ -36,7 +37,7 @@ function PostTile({ post, by }: { post: Post; by: "about" | "author" }) {
     <Link
       to={`/p/${post.id}`}
       aria-label={label}
-      className="group relative block aspect-square overflow-hidden bg-fill outline-offset-[-3px] transition-opacity active:opacity-80"
+      className="group relative block aspect-square overflow-hidden rounded-xl bg-fill outline-offset-[-3px] transition-opacity active:opacity-80"
     >
       {post.imageUrl && post.mediaType === "video" ? (
         // #t=0.1 fa mostrare a iOS il primo fotogramma come anteprima
@@ -57,6 +58,9 @@ function PostTile({ post, by }: { post: Post; by: "about" | "author" }) {
           <p className="mt-1 line-clamp-4 text-[0.8125rem] leading-snug font-medium text-ink [overflow-wrap:anywhere] sm:line-clamp-6 sm:text-sm">{post.body}</p>
         </div>
       )}
+
+      {/* bordo sopra la foto: un'immagine scura non si confonde con lo sfondo né con la vicina */}
+      <span aria-hidden className="pointer-events-none absolute inset-0 rounded-xl ring-1 ring-line ring-inset" />
 
       {post.mediaType === "video" && post.imageUrl && (
         <span className="absolute top-1.5 right-1.5 grid size-7 place-items-center rounded-full bg-black/45 text-white">

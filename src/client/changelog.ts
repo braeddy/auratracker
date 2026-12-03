@@ -1,6 +1,11 @@
 /** Novità dell'app, dalla più recente. Aggiornare insieme alla "version" in package.json. */
 export const CHANGELOG: Array<{ version: string; date: string; items: string[] }> = [
   {
+    version: "1.4.8",
+    date: "2026-12-03",
+    items: ["🖼️ Nel profilo i post della griglia sono riquadri ben separati, con angoli e bordo: le foto vicine non sembrano più un'unica immagine."],
+  },
+  {
     version: "1.4.7",
     date: "2026-12-03",
     items: ["🧹 La Home ora è solo il feed: niente più riquadro scuro in alto. La tua aura la trovi nel profilo, il «+» e gli amici nella barra in basso."],
