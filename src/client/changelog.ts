@@ -1,6 +1,15 @@
 /** Novità dell'app, dalla più recente. Aggiornare insieme alla "version" in package.json. */
 export const CHANGELOG: Array<{ version: string; date: string; items: string[] }> = [
   {
+    version: "1.7.1",
+    date: "2026-12-03",
+    items: [
+      "✍️ Nuovo post: tornano le foto grandi degli amici con l'aura sotto, e la foto o il video con il racconto stanno insieme in un'unica scheda. I titoli sono dentro le schede.",
+      "👍 «Pubblica» ora è in basso, a portata di pollice.",
+      "🖼️ La foto aperta a tutto schermo si chiude trascinandola verso il basso.",
+    ],
+  },
+  {
     version: "1.7.0",
     date: "2026-12-03",
     items: [
