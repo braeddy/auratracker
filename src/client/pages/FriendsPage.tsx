@@ -3,7 +3,8 @@ import type { FriendStatus, UserPublic } from "../../shared/types";
 import { useFriendAction, useFriends, useUserSearch } from "../api/friends";
 import { FriendRow } from "../components/FriendRow";
 import { CloseIcon } from "../components/icons";
-import { EmptyState, ErrorBox, Page, Section, Spinner, TopBar, cx, inputClass } from "../components/ui";
+import { ShareAppRow } from "../components/ShareApp";
+import { EmptyState, ErrorBox, Page, RowList, Section, Spinner, TopBar, cx, inputClass } from "../components/ui";
 import { useToast } from "../lib/toast";
 
 function ActionButton({ user, status }: { user: UserPublic; status: FriendStatus }) {
@@ -87,6 +88,14 @@ export function FriendsPage() {
             )}
           </div>
         </Section>
+
+        {!searching && (
+          <Section>
+            <RowList>
+              <ShareAppRow detail="Chi non è ancora su AuraTracker lo trova qui" />
+            </RowList>
+          </Section>
+        )}
 
         {searching ? (
           <Section title="Risultati">

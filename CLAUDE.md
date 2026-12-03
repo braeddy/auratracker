@@ -91,6 +91,7 @@ Un solo Cloudflare Worker serve sia l'API (Hono, `basePath /api`) sia la SPA Rea
   - mentre il dito tira niente transizione; al rilascio la molla (`ease-spring`) e, se aggiorna, il contenuto resta a 48px con la rotellina, visibile almeno 0,6 s;
   - `refresh()` fa la stessa animazione senza trascinare: il tocco su «Home» quando sei già nella Home manda l'evento `HOME_REFRESH_EVENT`, che la Home ascolta (da un'altra pagina invece porta alla Home e invalida il feed).
 - **Rotellina** (`Spinner` in `ui.tsx`): gira lo `span` che contiene l'SVG, con `will-change: transform`, così l'animazione la fa la GPU anche su iPhone. Non mettere `animate-spin` direttamente su un SVG.
+- **Condividere l'app** (`src/client/components/ShareApp.tsx`, dalla 1.4.1): `ShareAppRow` in Amici (sotto la ricerca, quando non si cerca) e in «Modifica profilo» → App. Usa `shareOrCopy` (`lib/share.ts`) con l'indirizzo base, dove gli ospiti trovano la landing; senza foglio di condivisione copia il link.
 - **Visibilità dei post** (`VISIBLE_SQL`): l'autore, la persona, gli amici di entrambi e chi era tra gli aventi diritto delle vecchie votazioni.
 - **PWA:**
   - `vite-plugin-pwa` con `skipWaiting` e `clientsClaim`; `/api` sempre dalla rete.

@@ -1,6 +1,11 @@
 /** Novità dell'app, dalla più recente. Aggiornare insieme alla "version" in package.json. */
 export const CHANGELOG: Array<{ version: string; date: string; items: string[] }> = [
   {
+    version: "1.4.1",
+    date: "2026-12-03",
+    items: ["📣 In Amici e in «Modifica profilo» puoi condividere il link dell'app con chi non è ancora su AuraTracker."],
+  },
+  {
     version: "1.4.0",
     date: "2026-12-03",
     items: [
