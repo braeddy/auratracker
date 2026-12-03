@@ -2,22 +2,31 @@ import { useState } from "react";
 import type { Post } from "../../shared/types";
 import { MediaViewer } from "./MediaViewer";
 
-/** Foto (tocca per aprirla a tutto schermo) o video con i controlli nativi (schermo intero compreso). */
+/**
+ * Foto (tocca per aprirla a tutto schermo) o video con i controlli nativi (schermo intero compreso).
+ * Niente riquadro fisso: foto e video tengono le loro proporzioni, larghi al massimo quanto la scheda
+ * e alti al massimo tre quarti dello schermo; quelli molto stretti restano centrati.
+ */
+const mediaSize = "mx-auto block h-auto w-auto max-w-full max-h-[min(75dvh,40rem)] rounded-xl";
+
 export function PostMedia({ post }: { post: Post }) {
   const [open, setOpen] = useState(false);
   if (!post.imageUrl) return null;
   if (post.mediaType === "video") {
     return (
-      <div className="mt-3 overflow-hidden rounded-xl bg-black">
-        {/* #t=0.1 fa mostrare a iOS il primo fotogramma come anteprima */}
-        <video src={`${post.imageUrl}#t=0.1`} controls playsInline preload="metadata" className="max-h-[28rem] w-full" aria-label="Video del post" />
-      </div>
+      // #t=0.1 fa mostrare a iOS il primo fotogramma come anteprima
+      <video src={`${post.imageUrl}#t=0.1`} controls playsInline preload="metadata" className={`mt-3 bg-black ${mediaSize}`} aria-label="Video del post" />
     );
   }
   return (
     <>
-      <button type="button" onClick={() => setOpen(true)} className="mt-3 block w-full overflow-hidden rounded-xl bg-fill" aria-label="Apri la foto a tutto schermo">
-        <img src={post.imageUrl} alt="Foto del post" loading="lazy" className="max-h-96 w-full object-cover" />
+      <button
+        type="button"
+        onClick={() => setOpen(true)}
+        className="mx-auto mt-3 block w-fit max-w-full rounded-xl transition-transform duration-300 ease-spring active:scale-[.99]"
+        aria-label="Apri la foto a tutto schermo"
+      >
+        <img src={post.imageUrl} alt="Foto del post" loading="lazy" className={`bg-fill ${mediaSize}`} />
       </button>
       {open && <MediaViewer src={post.imageUrl} alt="Foto del post" onClose={() => setOpen(false)} />}
     </>

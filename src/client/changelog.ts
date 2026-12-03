@@ -1,6 +1,15 @@
 /** Novità dell'app, dalla più recente. Aggiornare insieme alla "version" in package.json. */
 export const CHANGELOG: Array<{ version: string; date: string; items: string[] }> = [
   {
+    version: "1.3.2",
+    date: "2026-12-03",
+    items: [
+      "🖼️ Foto e video si vedono interi, con le loro proporzioni: niente più riquadro che li taglia.",
+      "👆 Nel feed tocca un punto qualsiasi del post per aprirlo (la foto si apre a tutto schermo, la foto profilo porta al profilo).",
+      "⬆️ Ogni pagina si apre dall'inizio; tornando indietro ritrovi il feed dove l'avevi lasciato.",
+    ],
+  },
+  {
     version: "1.3.1",
     date: "2026-12-03",
     items: [

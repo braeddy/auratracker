@@ -1,4 +1,4 @@
-import { Navigate, createBrowserRouter, useParams } from "react-router";
+import { Navigate, Outlet, ScrollRestoration, createBrowserRouter, useParams } from "react-router";
 import { AppShell, GuestOnly, RequireAuth } from "./components/Layout";
 import { LoginPage, RegisterPage } from "./pages/AuthPages";
 import { ErrorPage } from "./pages/ErrorPage";
@@ -26,8 +26,22 @@ function OldMemberLink() {
   return <Navigate to={`/u/${userId}`} replace />;
 }
 
+/**
+ * Ogni pagina nuova si apre in cima. Tornando indietro (freccia o gesto) si ritrova invece il punto
+ * in cui si era, così nel feed non si perde il segno.
+ */
+function Root() {
+  return (
+    <>
+      <Outlet />
+      <ScrollRestoration />
+    </>
+  );
+}
+
 export const router = createBrowserRouter([
   {
+    element: <Root />,
     errorElement: <ErrorPage />,
     children: [
       { path: "/login", element: <GuestOnly><LoginPage /></GuestOnly> },

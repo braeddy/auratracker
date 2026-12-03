@@ -1,5 +1,6 @@
 import { useState } from "react";
-import { Link } from "react-router";
+import type { MouseEvent } from "react";
+import { Link, useNavigate } from "react-router";
 import { formatFull } from "../../shared/aura";
 import type { Post } from "../../shared/types";
 import { useGiveAura } from "../api/posts";
@@ -18,8 +19,11 @@ export const profileLink = (userId: string) => `/u/${userId}`;
 /** Puoi dare aura e non l'hai ancora fatto. */
 export const canStillGive = (post: Post) => post.canGive && post.myAura === null;
 
-/** Chi riguarda il post e chi l'ha scritto. */
-export function PostHeader({ post, onDark = false }: { post: Post; onDark?: boolean }) {
+/**
+ * Chi riguarda il post e chi l'ha scritto.
+ * Con `linkNames={false}` (scheda del feed) i nomi non sono link: toccarli apre il post. La foto profilo resta un link.
+ */
+export function PostHeader({ post, onDark = false, linkNames = true }: { post: Post; onDark?: boolean; linkNames?: boolean }) {
   const now = useNow();
   const sameUser = post.author.id === post.target.id;
   return (
@@ -28,11 +32,16 @@ export function PostHeader({ post, onDark = false }: { post: Post; onDark?: bool
         <Avatar user={post.target} size={52} />
       </Link>
       <div className="min-w-0 flex-1">
-        <Link to={profileLink(post.target.id)} className="block font-semibold break-words">
-          {post.target.displayName}
-        </Link>
+        {linkNames ? (
+          <Link to={profileLink(post.target.id)} className="block font-semibold break-words">
+            {post.target.displayName}
+          </Link>
+        ) : (
+          <p className="font-semibold break-words">{post.target.displayName}</p>
+        )}
         <p className={cx("text-sm", onDark ? "text-white/75" : "text-muted")}>
-          {sameUser ? "su sé stesso" : <>da <Link to={profileLink(post.author.id)}>{post.author.displayName}</Link></>} · {timeAgo(post.createdAt, now)}
+          {sameUser ? "su sé stesso" : <>da {linkNames ? <Link to={profileLink(post.author.id)}>{post.author.displayName}</Link> : post.author.displayName}</>} ·{" "}
+          {timeAgo(post.createdAt, now)}
         </p>
       </div>
     </header>
@@ -154,14 +163,28 @@ function GiveForm({ post, primary, onDone, onCancel }: { post: Post; primary: bo
   );
 }
 
-/** Scheda del post nel feed. */
+/** Tocchi che restano a chi li riceve (foto, foto profilo, pulsanti, campi, video): non aprono il post. */
+const KEEPS_TAP = "a, button, input, textarea, select, label, video, form, summary, [role='button'], [role='dialog']";
+
+/** Scheda del post nel feed: un tocco in qualsiasi punto apre il post, tranne foto, foto profilo e controlli. */
 export function PostCard({ post }: { post: Post }) {
   const link = postLink(post);
+  const navigate = useNavigate();
+  const openPost = (e: MouseEvent<HTMLElement>) => {
+    if (e.defaultPrevented || e.button !== 0) return;
+    const target = e.target as HTMLElement;
+    // fuori dalla scheda (es. la foto aperta a tutto schermo, che sta in un portale) o su un controllo: niente
+    if (!e.currentTarget.contains(target) || target.closest(KEEPS_TAP)) return;
+    // chi sta selezionando del testo non vuole cambiare pagina
+    if (window.getSelection()?.toString()) return;
+    if (e.metaKey || e.ctrlKey) window.open(link, "_blank");
+    else navigate(link);
+  };
   return (
-    <article className="rounded-2xl bg-card p-4">
+    <article className="cursor-pointer rounded-2xl bg-card p-4" onClick={openPost}>
       <div className="flex items-start gap-2">
         <div className="min-w-0 flex-1">
-          <PostHeader post={post} />
+          <PostHeader post={post} linkNames={false} />
         </div>
         {canStillGive(post) && (
           <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-warn-soft px-2.5 py-1 text-sm font-semibold text-warn-ink">
