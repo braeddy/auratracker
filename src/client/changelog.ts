@@ -1,6 +1,11 @@
 /** Novità dell'app, dalla più recente. Aggiornare insieme alla "version" in package.json. */
 export const CHANGELOG: Array<{ version: string; date: string; items: string[] }> = [
   {
+    version: "1.6.5",
+    date: "2026-12-03",
+    items: ["📱 iPhone, app sulla schermata Home: in alto un po' meno spazio vuoto, logo e pulsanti risalgono leggermente e restano nitidi."],
+  },
+  {
     version: "1.6.4",
     date: "2026-12-03",
     items: ["📱 iPhone, app sulla schermata Home: logo, titoli e pulsanti partono un po' più in basso, fuori dalla fascia che iOS 26 sfoca sotto l'ora. Così restano sempre nitidi."],
