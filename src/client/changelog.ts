@@ -1,6 +1,11 @@
 /** Novità dell'app, dalla più recente. Aggiornare insieme alla "version" in package.json. */
 export const CHANGELOG: Array<{ version: string; date: string; items: string[] }> = [
   {
+    version: "1.6.8",
+    date: "2026-12-03",
+    items: ["✍️ Nuova pagina per creare i post, come nel tutorial: scegli su chi con le pastiglie, racconta cosa è successo, aggiungi una foto e poi decidi quanta aura dare."],
+  },
+  {
     version: "1.6.7",
     date: "2026-12-03",
     items: [

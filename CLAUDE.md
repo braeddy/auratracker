@@ -22,11 +22,12 @@ Il README spiega installazione, deploy e regole del gioco nel dettaglio; qui c'�
 - **Aura sempre esatta:** si scambia come stringa decimale (JSON e database) e i calcoli si fanno con `BigInt` (`src/shared/aura.ts`). `aura_sort REAL` serve solo agli indici; l'ordinamento vero si fa con `compareAura`.
 - **Mai `dangerouslySetInnerHTML`.**
 
-## Le regole del gioco oggi (versione 1.6.7)
+## Le regole del gioco oggi (versione 1.6.8)
 
 - Social tra amici: amicizie con richiesta e accettazione, ricerca solo per @username.
 - **Home:** solo il feed dei post scritti da un amico o su un amico (e su di te), dal più recente. Dalla 1.4.7 niente riquadro scuro in alto (aura, «post che aspettano la tua aura», scorciatoie): ripeteva il profilo e la barra in basso. `GET /api/me/summary` e `useMeSummary` restano, ma la Home non li usa più.
 - **Post** (`+` → `/nuovo`): scegli un amico o «Io», scrivi cosa è successo, foto o video facoltativi, scegli l'aura. I post non appartengono ai gruppi.
+  - Dalla 1.6.8 `NewPostPage` riprende la schermata del tutorial (`PostArt` in `Tutorial.tsx`): una scheda bianca con «Su chi?» a pastiglie (foto e nome, quella scelta viola; ricerca sopra con più di 6 persone), il racconto in un riquadro grigio con il contatore dentro (il testo di esempio dice «Cosa ha fatto <nome>?») e la riga «Aggiungi una foto o un video»; sotto, una scheda «Quanta aura a <nome>?» con `VoteInput big`. Su Android la riga ha tre riquadri (fotocamera, videocamera, galleria).
 - **Aura diretta, niente votazioni:**
   - danno aura gli amici di adesso della persona, mai la persona stessa;
   - una sola aggiunta a testa per post (riga in `feed_votes`), che si può cambiare o togliere;
