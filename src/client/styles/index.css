@@ -200,13 +200,12 @@
       radial-gradient(80% 45% at 50% 100%, var(--wall-c), transparent 70%),
       var(--wall-base);
   }
-  /* app installata su iPhone: nessuno stacco sotto la striscia dell'ora */
+  /* app installata (iPhone): in alto lo sfondo resta uniforme, dello stesso colore della striscia dell'ora,
+     e la tinta calda resta solo in basso. Fino alla 1.6.1 una fascia piena sfumava in 9rem sopra le macchie
+     di colore: il bordo della sfumatura passava dietro logo e titolo e sembrava sovrapporsi alle scritte. */
   @media (display-mode: standalone) {
     body::before {
       background:
-        linear-gradient(to bottom, var(--wall-base), transparent 9rem),
-        radial-gradient(70% 45% at 0% 0%, var(--wall-a), transparent 70%),
-        radial-gradient(65% 40% at 100% 4%, var(--wall-b), transparent 72%),
         radial-gradient(80% 45% at 50% 100%, var(--wall-c), transparent 70%),
         var(--wall-base);
     }

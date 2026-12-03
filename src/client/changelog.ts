@@ -1,6 +1,11 @@
 /** Novità dell'app, dalla più recente. Aggiornare insieme alla "version" in package.json. */
 export const CHANGELOG: Array<{ version: string; date: string; items: string[] }> = [
   {
+    version: "1.6.2",
+    date: "2026-12-03",
+    items: ["📱 Nell'app installata sulla schermata Home lo sfondo in alto è uniforme: niente più sfumatura che passa dietro il logo e i titoli."],
+  },
+  {
     version: "1.6.1",
     date: "2026-12-03",
     items: ["🤖 Il bot di monitoraggio ora dice chiaramente quando una chat non è autorizzata, invece di restare in silenzio."],

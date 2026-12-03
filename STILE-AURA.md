@@ -197,14 +197,12 @@ Palette già pronte (tutte controllate con il bianco):
       radial-gradient(80% 45% at 50% 100%, var(--wall-c), transparent 70%),
       var(--wall-base);
   }
-  /* app installata su iPhone: la striscia dell'ora è di colore pieno (theme-color = --wall-base);
-     la sfumatura parte da quel colore e si accende piano, così sotto non c'è uno stacco */
+  /* app installata su iPhone: la striscia dell'ora è di colore pieno (theme-color = --wall-base).
+     In alto lo sfondo resta uniforme dello stesso colore, la tinta calda solo in basso: una fascia
+     che sfuma sopra le macchie (la versione fino alla 1.6.1) si vedeva passare dietro logo e titolo */
   @media (display-mode: standalone) {
     body::before {
       background:
-        linear-gradient(to bottom, var(--wall-base), transparent 9rem),
-        radial-gradient(70% 45% at 0% 0%,   var(--wall-a), transparent 70%),
-        radial-gradient(65% 40% at 100% 4%, var(--wall-b), transparent 72%),
         radial-gradient(80% 45% at 50% 100%, var(--wall-c), transparent 70%),
         var(--wall-base);
     }
