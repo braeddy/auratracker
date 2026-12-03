@@ -194,7 +194,7 @@ postRoutes.delete("/:postId", async (c) => {
   for (let attempt = 0; attempt < 6; attempt++) {
     const user = await db.prepare("SELECT aura FROM users WHERE id = ?").bind(userId).first<{ aura: string }>();
     const { results: events } = await db
-      .prepare("SELECT id, post_id, delta, total_after FROM aura_events WHERE user_id = ? AND created_at >= ? ORDER BY created_at, id")
+      .prepare("SELECT id, post_id, delta, total_after FROM aura_events WHERE user_id = ? AND created_at >= ? ORDER BY rowid")
       .bind(userId, since)
       .all<{ id: string; post_id: string; delta: string; total_after: string }>();
     const removed = events.filter((e) => e.post_id === postId).reduce((s, e) => s + BigInt(e.delta), 0n);

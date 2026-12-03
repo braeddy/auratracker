@@ -28,7 +28,7 @@ export async function leaderboard(db: D1Database, groupId: string, now = Date.no
       `SELECT u.id, u.username, u.display_name, u.avatar_key, u.aura, gm.role, gm.joined_at,
               (SELECT l.total_after FROM aura_events l
                 WHERE l.user_id = u.id AND l.created_at <= ?2 AND l.created_at >= ?3
-                ORDER BY l.created_at DESC, l.id DESC LIMIT 1) AS week_ago
+                ORDER BY l.rowid DESC LIMIT 1) AS week_ago
          FROM group_members gm JOIN users u ON u.id = gm.user_id
         WHERE gm.group_id = ?1
         ORDER BY u.aura_sort DESC`,
@@ -83,7 +83,7 @@ userProfileRoutes.get("/:userId/profile", async (c) => {
 
   const { results: hist } = await db
     // Solo dall'ultimo azzeramento dell'aura.
-    .prepare("SELECT post_id, delta, total_after, created_at FROM aura_events WHERE user_id = ? AND created_at >= ? ORDER BY created_at ASC, id ASC")
+    .prepare("SELECT post_id, delta, total_after, created_at FROM aura_events WHERE user_id = ? AND created_at >= ? ORDER BY rowid")
     .bind(userId, await seasonStart(db))
     .all<{ post_id: string; delta: string; total_after: string; created_at: number }>();
   const first = hist[0]?.created_at;

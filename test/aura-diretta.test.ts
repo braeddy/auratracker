@@ -16,7 +16,7 @@ async function runCron() {
 }
 
 const events = async (userId: string) =>
-  (await env.DB.prepare("SELECT delta, total_after FROM aura_events WHERE user_id = ? ORDER BY created_at, id").bind(userId).all<{ delta: string; total_after: string }>())
+  (await env.DB.prepare("SELECT delta, total_after FROM aura_events WHERE user_id = ? ORDER BY rowid").bind(userId).all<{ delta: string; total_after: string }>())
     .results;
 
 describe("aura data direttamente dagli amici", () => {

@@ -1,6 +1,11 @@
 /** Novità dell'app, dalla più recente. Aggiornare insieme alla "version" in package.json. */
 export const CHANGELOG: Array<{ version: string; date: string; items: string[] }> = [
   {
+    version: "1.2.1",
+    date: "2026-12-03",
+    items: ["🛠️ Quando tanti amici danno aura alla stessa persona nello stesso momento, ora il totale è sempre giusto subito (prima a volte serviva qualche minuto)."],
+  },
+  {
     version: "1.2.0",
     date: "2026-12-02",
     items: [
