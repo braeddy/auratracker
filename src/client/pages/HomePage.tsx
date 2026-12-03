@@ -7,6 +7,7 @@ import { PlusIcon, UsersIcon } from "../components/icons";
 import { LoadMore } from "../components/InfiniteList";
 import { PostCard } from "../components/PostCard";
 import { EmptyState, ErrorBox, Page, Section, Spinner, TopBar, cx } from "../components/ui";
+import { Wordmark } from "../components/Wordmark";
 import { useCurrentUser } from "../lib/currentUser";
 import { usePullToRefresh } from "../lib/usePullToRefresh";
 
@@ -21,7 +22,14 @@ export function HomePage() {
 
   return (
     <>
-      <TopBar large title={`Ciao, ${me.displayName.split(" ")[0]}`} />
+      {/* il nome dell'app in alto a sinistra solo sul telefono (sul computer sta già nella barra laterale);
+          lì il titolo piccolo non serve, il saluto resta nel titolo grande */}
+      <TopBar
+        large
+        title={`Ciao, ${me.displayName.split(" ")[0]}`}
+        left={<Wordmark className="pl-1 text-[1.625rem] lg:hidden" />}
+        smallTitleClassName="max-lg:invisible max-lg:w-0"
+      />
       <div
         aria-hidden={!ptr.pull && !ptr.refreshing}
         className="grid place-items-center overflow-hidden text-brand-ink transition-[height]"

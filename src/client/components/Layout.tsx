@@ -5,6 +5,7 @@ import { useMe } from "../api/auth";
 import { useFriends } from "../api/friends";
 import { summaryKey } from "../api/posts";
 import { CurrentUserContext, useCurrentUser } from "../lib/currentUser";
+import { LandingPage } from "../pages/LandingPage";
 import { ToastProvider } from "../lib/toast";
 import { Avatar } from "./Avatar";
 import { HomeIcon, PlusIcon, TrophyIcon, UserIcon, UsersIcon } from "./icons";
@@ -26,6 +27,8 @@ export function RequireAuth() {
     );
   if (!me.data) {
     const next = location.pathname + location.search;
+    // Sull'indirizzo base gli ospiti vedono la presentazione; dall'app installata si va dritti al login.
+    if (location.pathname === "/" && !matchMedia("(display-mode: standalone)").matches) return <LandingPage />;
     return <Navigate to={next === "/" ? "/login" : `/login?next=${encodeURIComponent(next)}`} replace />;
   }
   return (

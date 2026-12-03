@@ -320,6 +320,7 @@ export function TopBar({
   left,
   large = false,
   bell,
+  smallTitleClassName,
 }: {
   title: string;
   subtitle?: ReactNode;
@@ -330,6 +331,8 @@ export function TopBar({
   large?: boolean;
   /** Campanella delle notifiche a destra: di base sulle pagine principali (quelle con il titolo grande). */
   bell?: boolean;
+  /** Classi in più per il titolo piccolo al centro (es. nasconderlo sul telefono quando a sinistra c'è il nome dell'app). */
+  smallTitleClassName?: string;
 }) {
   const showBell = bell ?? large;
   const navigate = useNavigate();
@@ -369,7 +372,7 @@ export function TopBar({
         <div className="mx-auto grid min-h-15 max-w-2xl grid-cols-[1fr_minmax(0,auto)_1fr] items-center gap-2 px-3">
           <div className="flex justify-start">{left ?? backButton}</div>
           <div
-            className={cx("min-w-0 text-center transition-[opacity,transform] duration-300 ease-soft", smallTitle ? "opacity-100" : "translate-y-1 opacity-0")}
+            className={cx("min-w-0 text-center transition-[opacity,transform] duration-300 ease-soft", smallTitle ? "opacity-100" : "translate-y-1 opacity-0", smallTitleClassName)}
             aria-hidden={large && !smallTitle}
           >
             <p className="truncate text-[1.0625rem] font-semibold">{title}</p>

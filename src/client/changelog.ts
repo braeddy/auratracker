@@ -1,6 +1,14 @@
 /** Novità dell'app, dalla più recente. Aggiornare insieme alla "version" in package.json. */
 export const CHANGELOG: Array<{ version: string; date: string; items: string[] }> = [
   {
+    version: "1.3.0",
+    date: "2026-12-03",
+    items: [
+      "👋 Chi apre il sito senza aver fatto l'accesso trova una pagina di benvenuto che spiega il gioco, con esempi di post e di classifica.",
+      "✨ Sul telefono, in cima alla Home c'è il nome auratracker.",
+    ],
+  },
+  {
     version: "1.2.1",
     date: "2026-12-03",
     items: ["🛠️ Quando tanti amici danno aura alla stessa persona nello stesso momento, ora il totale è sempre giusto subito (prima a volte serviva qualche minuto)."],

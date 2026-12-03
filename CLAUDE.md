@@ -20,7 +20,7 @@ Il README spiega installazione, deploy e regole del gioco nel dettaglio; qui c'�
 - **Aura sempre esatta:** si scambia come stringa decimale (JSON e database) e i calcoli si fanno con `BigInt` (`src/shared/aura.ts`). `aura_sort REAL` serve solo agli indici; l'ordinamento vero si fa con `compareAura`.
 - **Mai `dangerouslySetInnerHTML`.**
 
-## Le regole del gioco oggi (versione 1.2.0)
+## Le regole del gioco oggi (versione 1.3.0)
 
 - Social tra amici: amicizie con richiesta e accettazione, ricerca solo per @username.
 - **Home:** un unico feed dei post scritti da un amico o su un amico (e su di te), dal più recente.
@@ -35,6 +35,7 @@ Il README spiega installazione, deploy e regole del gioco nel dettaglio; qui c'�
 - **Stagioni:** con la migrazione 0010 tutti sono ripartiti da 0. I post precedenti hanno `archived_at`: sono un ricordo in sola lettura e non contano più. Storico, record e andamento delle classifiche considerano solo i movimenti da `MAX(aura_seasons.started_at)` (`services/season.ts`).
 - **Post di prima della 1.0** con `status = 'closed'` o `'invalid'`: vecchie votazioni a media, in sola lettura.
 - **Gruppi = solo classifiche:** podio, andamento sui 7 giorni, membri e inviti (codice o link). Uscire non toglie aura.
+- **Landing per gli ospiti** (dalla 1.3.0): chi apre `/` senza sessione vede `LandingPage` invece del rimando a `/login`. L'indirizzo resta `/`; chi ha la sessione vede la Home come prima.
 
 ## Architettura
 
@@ -63,6 +64,13 @@ Un solo Cloudflare Worker serve sia l'API (Hono, `basePath /api`) sia la SPA Rea
 
 - **Guardie nei batch:** `INSERT INTO batch_guard (ok) SELECT NULL WHERE NOT (cond)` viola il NOT NULL e annulla l'intero `db.batch()` (che è una transazione). Si usa per il compare-and-set dell'aura e delle aggiunte; in caso di guardia fallita si rilegge e si riprova.
 - **`applyContribution`:** somma `value − applied` all'aura e scrive l'evento, una volta sola anche con richieste in parallelo. Un'aggiunta portata a "0" viene cancellata.
+- **Landing e accesso** (`RequireAuth` in `src/client/components/Layout.tsx`):
+  - senza sessione su `/` mostra `src/client/pages/LandingPage.tsx`;
+  - dall'app installata (`display-mode: standalone`) va invece dritta a `/login`;
+  - sulle altre rotte resta il rimando a `/login?next=…`.
+
+  La landing usa solo dati finti scritti nel file (persone, post e classifica di esempio), non chiama l'API e ha un solo `hero-surface` e un solo `glass-tint` («Crea il tuo account»). Se cambiano le regole del gioco (limite, stagioni…), aggiorna anche i suoi testi.
+- **Nome dell'app nella Home:** `Wordmark` nello slot `left` della `TopBar`, solo sul telefono (`lg:hidden`). Sul computer il nome sta già nella barra laterale, e la guida vuole ogni informazione in un posto solo. Sul telefono la Home nasconde il titolo piccolo della barra (`smallTitleClassName="max-lg:invisible max-lg:w-0"`), che altrimenti finirebbe attaccato al nome.
 - **Visibilità dei post** (`VISIBLE_SQL`): l'autore, la persona, gli amici di entrambi e chi era tra gli aventi diritto delle vecchie votazioni.
 - **PWA:**
   - `vite-plugin-pwa` con `skipWaiting` e `clientsClaim`; `/api` sempre dalla rete.
