@@ -199,7 +199,7 @@ function Sidebar() {
           <SideLink key={item.to} item={item} active={i === nav.active} />
         ))}
       </nav>
-      <Link to={`/u/${me.id}`} className="mt-auto flex items-center gap-3 rounded-full p-2 hover:bg-ink/[.05]">
+      <Link to="/profilo" className="mt-auto flex items-center gap-3 rounded-full p-2 hover:bg-ink/[.05]">
         <Avatar user={me} size={40} />
         <span className="min-w-0">
           <span className="block truncate font-semibold">{me.displayName}</span>

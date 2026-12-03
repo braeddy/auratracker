@@ -3,16 +3,16 @@ import { formatFull, parseShorthand, VOTE_LIMIT } from "../../shared/aura";
 import { MinusIcon, PlusIcon } from "./icons";
 import { chipClass, cx } from "./ui";
 
-/** Valori rapidi, fino al massimo di 10.000. */
+/** Valori rapidi, fino al massimo di 1.000. */
 const QUICK: Array<[string, string]> = [
   ["10", "10"],
+  ["25", "25"],
   ["50", "50"],
   ["100", "100"],
+  ["250", "250"],
   ["500", "500"],
+  ["750", "750"],
   ["1K", "1000"],
-  ["2,5K", "2500"],
-  ["5K", "5000"],
-  ["10K", "10000"],
 ];
 
 export type VoteParse = { ok: true; value: string } | { ok: false; error: string | null };
@@ -21,7 +21,7 @@ function evaluate(sign: 1 | -1, text: string): VoteParse {
   if (!text.trim()) return { ok: false, error: null };
   const abs = parseShorthand(text);
   if (abs === null) return { ok: false, error: "Valore non valido. Usa numeri interi, es. 150 o 2.500." };
-  if (abs > VOTE_LIMIT) return { ok: false, error: "Il massimo è 10.000 (in positivo o in negativo)." };
+  if (abs > VOTE_LIMIT) return { ok: false, error: "Il massimo è 1.000 (in positivo o in negativo)." };
   const v = sign === 1 ? abs : -abs;
   return { ok: true, value: v.toString() };
 }
@@ -33,8 +33,8 @@ function splitInitial(initial?: string | null): { sign: 1 | -1; text: string } {
 }
 
 /**
- * Inserimento dell'aura: segno con +/−, campo numerico (accetta anche 5k o 2,5k), pulsanti rapidi
- * e anteprima per esteso. Massimo ±10.000. Il valore esce sempre come stringa intera esatta.
+ * Inserimento dell'aura: segno con +/−, campo numerico (accetta anche 1k o 0,5k), pulsanti rapidi
+ * e anteprima per esteso. Massimo ±1.000. Il valore esce sempre come stringa intera esatta.
  */
 export function VoteInput({
   initial,
@@ -144,7 +144,7 @@ export function VoteInput({
         ) : parsed.error ? (
           <span className="font-semibold text-bad-ink">{parsed.error}</span>
         ) : (
-          <span className="text-muted">Scegli + o − e scrivi quanta aura, fino a 10.000.</span>
+          <span className="text-muted">Scegli + o − e scrivi quanta aura, fino a 1.000.</span>
         )}
       </p>
     </div>

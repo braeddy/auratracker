@@ -3,7 +3,8 @@ import { compareAura } from "../../shared/aura";
 import type { AuraPoint, LeaderboardEntry, Role, UserProfile } from "../../shared/types";
 import { ApiError } from "../lib/errors";
 import { requireMember } from "../lib/membership";
-import { friendStatus } from "../services/friends";
+import { friendIdsSql, friendStatus } from "../services/friends";
+import { VISIBLE_SQL } from "../services/posts";
 import { seasonStart } from "../services/season";
 import { toUserPublic, type AppEnv, type UserRow } from "../types";
 
@@ -98,10 +99,23 @@ userProfileRoutes.get("/:userId/profile", async (c) => {
     if (d < 0n && (!worst || d < BigInt(worst.delta))) worst = { post_id, delta: d.toString() };
   }
 
+  // Numeri del profilo. I post contano solo quelli che chi guarda può vedere, come gli elenchi.
+  const counts = await db
+    .prepare(
+      `SELECT (SELECT COUNT(*) FROM (${friendIdsSql("?2")})) AS friends,
+              (SELECT COUNT(*) FROM feed_posts p WHERE p.target_user_id = ?2 AND ${VISIBLE_SQL}) AS about,
+              (SELECT COUNT(*) FROM feed_posts p WHERE p.author_id = ?2 AND p.target_user_id <> ?2 AND ${VISIBLE_SQL}) AS written`,
+    )
+    .bind(me.id, userId)
+    .first<{ friends: number; about: number; written: number }>();
+
   const profile: UserProfile = {
     user: toUserPublic(user),
     aura: user.aura,
     friendship,
+    friendsCount: counts?.friends ?? 0,
+    postsAboutCount: counts?.about ?? 0,
+    postsWrittenCount: counts?.written ?? 0,
     history,
     bestGain: best ? { postId: best.post_id, delta: best.delta } : null,
     worstLoss: worst ? { postId: worst.post_id, delta: worst.delta } : null,

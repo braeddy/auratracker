@@ -16,7 +16,7 @@ const marco = { id: "demo-marco", displayName: "Marco", avatarUrl: null };
 const steps = [
   { emoji: "👋", title: "Aggiungi i tuoi amici", text: "Li cerchi per @username e mandi una richiesta." },
   { emoji: "✍️", title: "Racconta cosa è successo", text: "Scegli un amico, scrivi il fatto e, se vuoi, aggiungi una foto o un video." },
-  { emoji: "✨", title: "Dai aura", text: "Da −10K a +10K. Anche gli altri suoi amici possono aggiungerne o toglierne." },
+  { emoji: "✨", title: "Dai aura", text: "Da −1.000 a +1.000. Anche gli altri suoi amici possono aggiungerne o toglierne." },
 ];
 
 const posts = [
@@ -26,7 +26,7 @@ const posts = [
     text: "Ha portato la torta per tutto l'ufficio senza che nessuno glielo chiedesse.",
     gifts: [
       { who: marco, aura: 1000n },
-      { who: sara, aura: 2000n },
+      { who: sara, aura: 800n },
       { who: giulia, aura: 150n },
     ],
   },
@@ -35,8 +35,8 @@ const posts = [
     about: marco,
     text: "Ha messo l'ananas sulla pizza. Davanti a un napoletano.",
     gifts: [
-      { who: sara, aura: -2500n },
-      { who: luca, aura: -1700n },
+      { who: sara, aura: -900n },
+      { who: luca, aura: -650n },
     ],
   },
 ];

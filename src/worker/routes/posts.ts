@@ -16,7 +16,8 @@ const PENDING_WINDOW_MS = 7 * 24 * 60 * 60 * 1000;
 
 /**
  * GET /api/feed: post che riguardano un tuo amico o sono scritti da un tuo amico (più i tuoi), dal più recente.
- * ?user=<id> → solo i post su quella persona (profilo), sempre tra quelli che puoi vedere.
+ * ?user=<id> → solo i post su quella persona; ?author=<id> → solo quelli scritti da lei su altri (profilo).
+ * Sempre e solo tra quelli che puoi vedere.
  */
 export const feedRoutes = new Hono<AppEnv>();
 
@@ -27,6 +28,7 @@ feedRoutes.get("/", async (c) => {
   const cursor = cursorParam ? decodeCursor(cursorParam) : null;
   if (cursorParam && !cursor) throw new ApiError("BAD_REQUEST", "Cursore di paginazione non valido.");
   const userFilter = c.req.query("user");
+  const authorFilter = c.req.query("author");
 
   const where = ["1"];
   const binds: unknown[] = [];
@@ -37,6 +39,11 @@ feedRoutes.get("/", async (c) => {
   if (userFilter) {
     where.push(`p.target_user_id = ?${binds.length + 2}`);
     binds.push(userFilter);
+  }
+  if (authorFilter) {
+    // i post su di sé stanno già tra quelli «su» di lei
+    where.push(`p.author_id = ?${binds.length + 2} AND p.target_user_id <> ?${binds.length + 2}`);
+    binds.push(authorFilter);
   }
   const rows = await queryPosts(db, me.id, where.join(" AND "), binds, `ORDER BY p.created_at DESC, p.id DESC LIMIT ${PAGE_SIZE + 1}`);
   const items = rows.slice(0, PAGE_SIZE);

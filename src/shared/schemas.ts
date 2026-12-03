@@ -53,11 +53,11 @@ export const updateMeSchema = z.object({
   displayName: displayNameSchema,
 });
 
-/** Aura data: SOLO stringa intera (niente numeri JSON, decimali o notazione scientifica), entro ±10.000. */
+/** Aura data: SOLO stringa intera (niente numeri JSON, decimali o notazione scientifica), entro ±1.000. */
 export const voteValueSchema = z
   .string({ error: "L'aura deve essere un numero intero scritto come testo." })
   .regex(/^[+-]?\d+$/, { error: "L'aura deve essere un numero intero (niente decimali)." })
-  .refine((v) => parseVote(v) !== null, { error: "Puoi dare da −10.000 a +10.000 aura." })
+  .refine((v) => parseVote(v) !== null, { error: "Puoi dare da −1.000 a +1.000 aura." })
   .transform((v) => parseVote(v)!.toString());
 
 export const groupSchema = z.object({

@@ -131,6 +131,12 @@ export interface UserProfile {
   user: UserPublic;
   aura: AuraString;
   friendship: FriendStatus | "self";
+  /** Amici confermati. */
+  friendsCount: number;
+  /** Post su questa persona che chi guarda può vedere. */
+  postsAboutCount: number;
+  /** Post scritti da questa persona su altri, che chi guarda può vedere. */
+  postsWrittenCount: number;
   history: AuraPoint[];
   bestGain: { postId: string; delta: AuraString } | null;
   worstLoss: { postId: string; delta: AuraString } | null;

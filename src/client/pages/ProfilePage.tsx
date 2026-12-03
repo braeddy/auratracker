@@ -8,7 +8,8 @@ import { Button, ErrorBox, Field, Page, RowButton, RowLink, RowList, Section, Sp
 import { useCurrentUser } from "../lib/currentUser";
 import { useToast } from "../lib/toast";
 
-export function ProfilePage() {
+/** /profilo/modifica — foto, nome, impostazioni dell'app e uscita. Il profilo vero e proprio sta su /profilo. */
+export function ProfileSettingsPage() {
   const me = useCurrentUser();
   const update = useUpdateMe();
   const logout = useLogout();
@@ -27,8 +28,8 @@ export function ProfilePage() {
 
   return (
     <>
-      <TopBar large title="Profilo" />
-      <Page className="pt-0">
+      <TopBar title="Modifica profilo" back="/profilo" />
+      <Page>
         {/* La tua scheda */}
         <section className="mb-6 flex items-center gap-4 rounded-2xl bg-card p-4">
           <label className="relative shrink-0 cursor-pointer rounded-full transition-transform duration-300 ease-spring active:scale-95" aria-label="Cambia foto profilo">
@@ -63,12 +64,6 @@ export function ProfilePage() {
             <ErrorBox error={uploadAvatar.error ?? removeAvatar.error} />
           </div>
         )}
-
-        <Section>
-          <RowList>
-            <RowLink to={`/u/${me.id}`} icon="✨" title="La tua aura" detail="Andamento, record e post su di te" />
-          </RowList>
-        </Section>
 
         <Section title="Il tuo nome">
           <form onSubmit={onSubmit} className="space-y-4 rounded-2xl bg-card p-4" noValidate>

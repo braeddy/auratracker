@@ -72,19 +72,19 @@ describe("classifica dei gruppi e profilo", () => {
 
   it("profilo: totale, storico, miglior guadagno e peggior perdita; visibile ad amici e compagni di gruppo", async () => {
     const [a, b, c, d] = await circle(4);
-    await closedPost(a!, [b!, c!], d!.id, "1000");
-    const best = await closedPost(a!, [b!, c!], d!.id, "10000");
-    const worst = await closedPost(a!, [b!, c!], d!.id, "-9999");
+    await closedPost(a!, [b!, c!], d!.id, "100");
+    const best = await closedPost(a!, [b!, c!], d!.id, "1000");
+    const worst = await closedPost(a!, [b!, c!], d!.id, "-999");
     await closedPost(a!, [b!, c!], d!.id, "-3");
 
     const prof = (await b!.get<UserProfile>(`/users/${d!.id}/profile`)).body;
-    expect(prof.aura).toBe((1000n + 10_000n - 9_999n - 3n).toString());
+    expect(prof.aura).toBe((100n + 1_000n - 999n - 3n).toString());
     expect(prof.friendship).toBe("friends");
     expect(prof.history).toHaveLength(5); // punto iniziale + 4 variazioni
     expect(prof.history[0]!.total).toBe("0");
     expect(prof.history.at(-1)!.total).toBe(prof.aura);
-    expect(prof.bestGain).toEqual({ postId: best.id, delta: "10000" });
-    expect(prof.worstLoss).toEqual({ postId: worst.id, delta: "-9999" });
+    expect(prof.bestGain).toEqual({ postId: best.id, delta: "1000" });
+    expect(prof.worstLoss).toEqual({ postId: worst.id, delta: "-999" });
     expect((await d!.get<UserProfile>(`/users/${d!.id}/profile`)).body.friendship).toBe("self");
 
     const stranger = await newUser();
@@ -93,5 +93,28 @@ describe("classifica dei gruppi e profilo", () => {
     const g = (await d!.post<{ group: GroupDetail }>("/groups", { name: "Insieme" })).body.group;
     await stranger.post(`/invites/${g.inviteCode}/join`);
     expect((await stranger.get<UserProfile>(`/users/${d!.id}/profile`)).body.friendship).toBe("none");
+  });
+
+  it("profilo social: numero di amici, post su di lui e post scritti, contati tra quelli visibili", async () => {
+    const [a, b, c] = await circle(3);
+    const x = await newUser(); // amico solo di b
+    await befriend(b!, x);
+    await createPost(a!, b!.id, "10");
+    await createPost(c!, b!.id, "20");
+    await createPost(b!, b!.id, "0"); // su di sé: conta tra i post su di lui, non tra gli scritti
+    await createPost(b!, a!.id, "5");
+    await createPost(b!, x.id, "7"); // a non è amico di x, ma è amico dell'autore b: lo vede
+
+    const prof = (await a!.get<UserProfile>(`/users/${b!.id}/profile`)).body;
+    expect([prof.friendsCount, prof.postsAboutCount, prof.postsWrittenCount]).toEqual([3, 3, 2]);
+    expect((await b!.get<UserProfile>(`/users/${b!.id}/profile`)).body.friendsCount).toBe(3);
+
+    // gli elenchi del profilo: ?user= post su di lui, ?author= post scritti da lui
+    const about = (await a!.get<{ items: Array<{ target: { id: string } }> }>(`/feed?user=${b!.id}`)).body.items;
+    const written = (await a!.get<{ items: Array<{ author: { id: string }; target: { id: string } }> }>(`/feed?author=${b!.id}`)).body.items;
+    expect(about).toHaveLength(3);
+    expect(about.every((p) => p.target.id === b!.id)).toBe(true);
+    expect(written).toHaveLength(2);
+    expect(written.every((p) => p.author.id === b!.id && p.target.id !== b!.id)).toBe(true);
   });
 });

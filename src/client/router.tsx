@@ -12,9 +12,9 @@ import { LeaderboardPage } from "./pages/LeaderboardPage";
 import { NewPostPage } from "./pages/NewPostPage";
 import { NotificationsPage } from "./pages/NotificationsPage";
 import { PostPage } from "./pages/PostPage";
-import { ProfilePage } from "./pages/ProfilePage";
+import { ProfileSettingsPage } from "./pages/ProfilePage";
 import { SettingsPage } from "./pages/SettingsPage";
-import { UserProfilePage } from "./pages/UserProfilePage";
+import { MyProfilePage, UserProfilePage } from "./pages/UserProfilePage";
 
 /** Vecchi indirizzi dei gruppi (link nelle notifiche push già ricevute, segnalibri): portano alle pagine nuove. */
 function OldPostLink() {
@@ -58,7 +58,8 @@ export const router = createBrowserRouter([
               { path: "u/:userId", element: <UserProfilePage /> },
               { path: "notifiche", element: <NotificationsPage /> },
               { path: "amici", element: <FriendsPage /> },
-              { path: "profilo", element: <ProfilePage /> },
+              { path: "profilo", element: <MyProfilePage /> },
+              { path: "profilo/modifica", element: <ProfileSettingsPage /> },
               { path: "impostazioni", element: <SettingsPage /> },
               { path: "gruppi", element: <GroupsPage /> },
               { path: "gruppi/nuovo", element: <CreateGroupPage /> },

@@ -20,7 +20,7 @@ Il README spiega installazione, deploy e regole del gioco nel dettaglio; qui c'�
 - **Aura sempre esatta:** si scambia come stringa decimale (JSON e database) e i calcoli si fanno con `BigInt` (`src/shared/aura.ts`). `aura_sort REAL` serve solo agli indici; l'ordinamento vero si fa con `compareAura`.
 - **Mai `dangerouslySetInnerHTML`.**
 
-## Le regole del gioco oggi (versione 1.3.4)
+## Le regole del gioco oggi (versione 1.4.0)
 
 - Social tra amici: amicizie con richiesta e accettazione, ricerca solo per @username.
 - **Home:** un unico feed dei post scritti da un amico o su un amico (e su di te), dal più recente.
@@ -30,10 +30,15 @@ Il README spiega installazione, deploy e regole del gioco nel dettaglio; qui c'�
   - una sola aggiunta a testa per post (riga in `feed_votes`), che si può cambiare o togliere;
   - ogni modifica sposta subito `users.aura` della differenza;
   - l'aura scelta dall'autore è la sua aggiunta; sui post su di sé l'autore non ne dà;
-  - limite: da −10.000 a +10.000 (`VOTE_LIMIT`);
+  - limite: da −1.000 a +1.000 (`VOTE_LIMIT`, dalla 1.4.0; prima ±10.000). Le aggiunte già salvate oltre il limite restano valide; chi le cambia deve stare nel limite nuovo;
   - tutto è visibile (`GET /api/posts/:id/aura`), i post restano aperti per sempre.
 - **Stagioni:** con la migrazione 0010 tutti sono ripartiti da 0. I post precedenti hanno `archived_at`: sono un ricordo in sola lettura e non contano più. Storico, record e andamento delle classifiche considerano solo i movimenti da `MAX(aura_seasons.started_at)` (`services/season.ts`).
 - **Post di prima della 1.0** con `status = 'closed'` o `'invalid'`: vecchie votazioni a media, in sola lettura.
+- **Profilo social** (dalla 1.4.0): `/profilo` è il tuo profilo, `/u/:id` quello degli altri (il tuo id rimanda a `/profilo`).
+  - Nel riquadro scuro: foto, nome, @username, aura e tre numeri: post su di lui, amici, post scritti su altri. Toccare «post» o «scritti» apre la scheda corrispondente; «amici» sul tuo profilo porta ad `/amici`.
+  - Sotto, tre schede (`?vista=` nell'indirizzo, così indietro le ritrova): «Su …» (`/api/feed?user=`), «Scritti» (`/api/feed?author=`, esclusi i post su di sé) e «Aura» (grafico e record).
+  - Foto, nome, impostazioni e «Esci» stanno in `/profilo/modifica` (`ProfileSettingsPage`).
+  - Conteggi (`friendsCount`, `postsAboutCount`, `postsWrittenCount` in `GET /api/users/:id/profile`): i post contano solo quelli che chi guarda può vedere (`VISIBLE_SQL`), come gli elenchi.
 - **Gruppi = solo classifiche:** podio, andamento sui 7 giorni, membri e inviti (codice o link). Uscire non toglie aura.
 - **Landing per gli ospiti** (dalla 1.3.0): chi apre `/` senza sessione vede `LandingPage` invece del rimando a `/login`. L'indirizzo resta `/`; chi ha la sessione vede la Home come prima.
 
@@ -69,7 +74,7 @@ Un solo Cloudflare Worker serve sia l'API (Hono, `basePath /api`) sia la SPA Rea
   - dall'app installata (`display-mode: standalone`) va invece dritta a `/login`;
   - sulle altre rotte resta il rimando a `/login?next=…`.
 
-  La landing usa solo dati finti scritti nel file (persone, post e classifica di esempio), non chiama l'API e ha un solo `hero-surface` e un solo `glass-tint` («Crea il tuo account»). Se cambiano le regole del gioco (limite, stagioni…), aggiorna anche i suoi testi.
+  La landing usa solo dati finti scritti nel file (persone, post e classifica di esempio, con aggiunte entro ±1.000), non chiama l'API e ha un solo `hero-surface` e un solo `glass-tint` («Crea il tuo account»). Se cambiano le regole del gioco (limite, stagioni…), aggiorna anche i suoi testi.
 - **Nome dell'app nella Home:** `Wordmark` nello slot `left` della `TopBar`, solo sul telefono (`lg:hidden`). Sul computer il nome sta già nella barra laterale, e la guida vuole ogni informazione in un posto solo. Sul telefono la Home nasconde il titolo piccolo della barra (`smallTitleClassName="max-lg:invisible max-lg:w-0"`), che altrimenti finirebbe attaccato al nome.
 - **Correzione per iOS 26** (`src/client/lib/viewport.ts`, dalla 1.3.1): nelle app installate con la status bar `default`, iOS 26 calcola la pagina più alta della parte visibile (bug WebKit 316008), e la capsula in basso finiva tagliata quando si era in cima alla pagina.
   - `startViewportFix()` (in `main.tsx`) scrive in `--vv-fix` su `<html>` di quanto `visualViewport` finisce sopra `innerHeight`; `--tabbar-bottom` lo aggiunge.

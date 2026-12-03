@@ -1,6 +1,16 @@
 /** Novità dell'app, dalla più recente. Aggiornare insieme alla "version" in package.json. */
 export const CHANGELOG: Array<{ version: string; date: string; items: string[] }> = [
   {
+    version: "1.4.0",
+    date: "2026-12-03",
+    items: [
+      "🎯 Su ogni post ora puoi dare da −1.000 a +1.000 aura (prima ±10.000): ogni punto conta di più. L'aura già data resta com'era.",
+      "👤 Profilo tutto nuovo, come in un social: foto, nome, aura e quanti post, amici e post scritti hai.",
+      "🗂️ Nel profilo trovi i post su di te, quelli che hai scritto e la tua aura nel tempo con i record.",
+      "⚙️ Foto, nome, impostazioni e «Esci» sono in «Modifica profilo» (l'ingranaggio in alto).",
+    ],
+  },
+  {
     version: "1.3.5",
     date: "2026-12-03",
     items: ["📱 Aggiungendo l'app alla schermata Home il nome proposto ora è «AuraTracker»."],

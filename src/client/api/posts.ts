@@ -10,19 +10,23 @@ export const FEED_POLL_MS = 25_000;
 export const postKeys = {
   /** Feed della Home (tutti) o dei post su una persona (profilo). */
   feed: (user?: string) => ["feed", user ?? "all"] as const,
+  /** Post scritti da una persona (profilo, scheda «Scritti»). */
+  written: (user: string) => ["feed", "author", user] as const,
   detail: (postId: string) => ["post", postId] as const,
   votes: (postId: string) => ["post", postId, "votes"] as const,
 };
 
 export const summaryKey = ["summary"] as const;
 
-export function useFeed(user?: string) {
+/** Feed: della Home, dei post su una persona (`user`) o di quelli scritti da lei (`by: "author"`). */
+export function useFeed(user?: string, by: "about" | "author" = "about", enabled = true) {
   return useInfiniteQuery({
-    queryKey: postKeys.feed(user),
+    queryKey: user && by === "author" ? postKeys.written(user) : postKeys.feed(user),
+    enabled,
     queryFn: ({ pageParam, signal }) => {
       const qs = new URLSearchParams();
       if (pageParam) qs.set("cursor", pageParam);
-      if (user) qs.set("user", user);
+      if (user) qs.set(by === "author" ? "author" : "user", user);
       return get<Page<Post>>(`/feed?${qs}`, signal);
     },
     initialPageParam: null as string | null,

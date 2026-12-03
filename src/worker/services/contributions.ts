@@ -7,7 +7,7 @@
 //   (l'aggiunta è ancora quella letta): se è cambiata nel frattempo D1 annulla tutto e si riprova.
 // - NIENTE CONFLITTI TRA AMICI: l'aura si somma dentro SQLite (aura = aura + delta), non con un confronto-e-scrivi
 //   sul totale, quindi tante aggiunte in parallelo sulla stessa persona non si ostacolano. È esatto con gli interi
-//   a 64 bit di SQLite: con il limite di ±10.000 per aggiunta un totale non si avvicina mai a 9,2 miliardi di miliardi.
+//   a 64 bit di SQLite: con il limite di ±1.000 per aggiunta un totale non si avvicina mai a 9,2 miliardi di miliardi.
 // - ORDINE: lo storico si legge per rowid (ordine di scrittura), che è l'ordine in cui si sono formati i totali;
 //   created_at può avere pari merito nello stesso millisecondo o essere di poco fuori ordine dopo un nuovo tentativo.
 

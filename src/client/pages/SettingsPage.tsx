@@ -28,7 +28,7 @@ export function SettingsPage() {
 
   return (
     <>
-      <TopBar title="Impostazioni" back="/profilo" />
+      <TopBar title="Impostazioni" back="/profilo/modifica" />
       <Page>
         <div className="mb-6">
           <Segmented label="Sezioni delle impostazioni" options={TABS.map((t) => ({ value: t.id, label: t.label }))} value={tab} onChange={(id) => setParams({ tab: id }, { replace: true })} />

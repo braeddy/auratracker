@@ -1,6 +1,6 @@
 # AuraTracker ✨
 
-Il gioco dell'aura tra amici. È un piccolo social: racconti cosa ha fatto un tuo amico e gli dai **aura** (positiva o negativa, fino a ±10.000 per persona e post). Anche gli altri suoi amici possono aggiungerne o toglierne sul post: ogni aggiunta si somma subito alla sua aura (una sola per persona). I **gruppi** servono solo per le classifiche: chi del gruppo ha più aura.
+Il gioco dell'aura tra amici. È un piccolo social: racconti cosa ha fatto un tuo amico e gli dai **aura** (positiva o negativa, fino a ±1.000 per persona e post). Anche gli altri suoi amici possono aggiungerne o toglierne sul post: ogni aggiunta si somma subito alla sua aura (una sola per persona). I **gruppi** servono solo per le classifiche: chi del gruppo ha più aura.
 
 È un'app web installabile (PWA), pensata per il telefono e tutta in italiano. Gira interamente su Cloudflare:
 
@@ -23,10 +23,10 @@ Il gioco dell'aura tra amici. È un piccolo social: racconti cosa ha fatto un tu
 - **Chi vede.** Un post lo vedono l'autore, la persona interessata e gli amici di entrambi. Tutto è visibile: il totale e chi ha dato quanto.
 - **Aura.** Ogni persona ha **un'aura sola**, con lo storico (un movimento per ogni aggiunta, cambio o rimozione) per il grafico e i record (il post che ha portato più aura e quello che ne ha tolta di più). Le classifiche dei gruppi ordinano i membri per aura totale, con il podio e l'andamento rispetto a 7 giorni fa.
 - **Post di prima della 1.1.** Quelli con la vecchia votazione già chiusa restano com'erano (media dei voti, sola lettura). I voti di quelli ancora aperti sono diventati aggiunte e sono stati sommati.
-- **Limite.** Ogni aggiunta va da −10.000 a +10.000.
+- **Limite.** Ogni aggiunta va da −1.000 a +1.000 (dalla 1.4.0; prima ±10.000). Le aggiunte fatte prima restano com'erano finché qualcuno non le cambia.
 - **Stagioni.** Con la `0010` l'aura di tutti è ripartita da 0: i post di prima restano come ricordo (totale e chi ha dato quanto, sola lettura) e non contano più. Grafici, record e andamento delle classifiche considerano solo i movimenti dall'ultimo azzeramento (tabella `aura_seasons`).
 - **Numeri esatti.** Tutti i calcoli usano interi esatti (BigInt: nessuna perdita di precisione oltre 2⁵³).
-- **Inserimento dell'aura.** Numero intero con il segno + o −, con pulsanti rapidi (10, 50, 100… 10K). Si accettano anche `5k` o `2,5k`. L'app mostra sempre l'anteprima del numero per esteso.
+- **Inserimento dell'aura.** Numero intero con il segno + o −, con pulsanti rapidi (10, 25, 50… 1K). Si accetta anche `1k` o `0,5k`. L'app mostra sempre l'anteprima del numero per esteso.
 
 ---
 

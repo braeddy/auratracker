@@ -1,23 +1,54 @@
-import { Link, useParams } from "react-router";
+import { Link, Navigate, useLocation, useParams, useSearchParams } from "react-router";
 import { formatFull } from "../../shared/aura";
+import type { UserProfile } from "../../shared/types";
 import { useFriendAction } from "../api/friends";
 import { useFeed } from "../api/posts";
 import { useUserProfile } from "../api/stats";
 import { AuraChart } from "../components/AuraChart";
 import { AuraNumber } from "../components/AuraNumber";
 import { Avatar } from "../components/Avatar";
-import { Hero, HeroLabel, heroNumberClass } from "../components/Hero";
-import { ChevronRightIcon } from "../components/icons";
+import { HeroLabel, heroNumberClass } from "../components/Hero";
+import { ChevronRightIcon, SettingsIcon } from "../components/icons";
 import { LoadMore } from "../components/InfiniteList";
 import { PostCard } from "../components/PostCard";
-import { Button, EmptyState, ErrorBox, FullScreenSpinner, Page, Section, Spinner, TopBar, buttonClass, cx } from "../components/ui";
+import { Button, EmptyState, ErrorBox, FullScreenSpinner, Page, Section, Segmented, Spinner, TopBar, buttonClass, cx } from "../components/ui";
+import { useCurrentUser } from "../lib/currentUser";
 
-/** Profilo di una persona: aura totale, andamento, record e i post che la riguardano (quelli che puoi vedere). */
+type Tab = "su" | "scritti" | "aura";
+const TABS: Tab[] = ["su", "scritti", "aura"];
+
+/** /u/:userId — il profilo di una persona. Il tuo sta su /profilo. */
 export function UserProfilePage() {
   const { userId = "" } = useParams();
+  const me = useCurrentUser();
+  const { search } = useLocation();
+  if (userId === me.id) return <Navigate to={`/profilo${search}`} replace />;
+  return <ProfileView userId={userId} />;
+}
+
+/** /profilo — il tuo profilo, con «Modifica profilo» e le impostazioni dietro l'ingranaggio. */
+export function MyProfilePage() {
+  const me = useCurrentUser();
+  return <ProfileView userId={me.id} />;
+}
+
+/**
+ * Profilo come in un social: foto, nome, aura e i numeri (post, amici, scritti) nel riquadro scuro,
+ * poi i post che riguardano la persona, quelli che ha scritto e l'andamento della sua aura.
+ */
+function ProfileView({ userId }: { userId: string }) {
   const profile = useUserProfile(userId);
-  const posts = useFeed(userId);
-  const friend = useFriendAction();
+  const [params, setParams] = useSearchParams();
+  const tab: Tab = TABS.includes(params.get("vista") as Tab) ? (params.get("vista") as Tab) : "su";
+  const setTab = (t: Tab) =>
+    setParams(
+      (p) => {
+        if (t === "su") p.delete("vista");
+        else p.set("vista", t);
+        return p;
+      },
+      { replace: true, preventScrollReset: true },
+    );
 
   if (profile.isPending) return <FullScreenSpinner />;
   if (profile.isError)
@@ -29,94 +60,205 @@ export function UserProfilePage() {
         </Page>
       </>
     );
+
   const p = profile.data;
-  const first = p.user.displayName.split(" ")[0];
-  const list = posts.data?.pages.flatMap((pg) => pg.items) ?? [];
   const isMe = p.friendship === "self";
+  const first = p.user.displayName.split(" ")[0]!;
 
   return (
     <>
-      <TopBar title={isMe ? "Il tuo profilo" : p.user.displayName} back />
-      <Page>
-        <Hero>
-          <div className="flex items-center gap-3">
-            <Avatar user={p.user} size={56} className="ring-4 ring-white/15" />
-            <div className="min-w-0">
-              <p className="font-semibold break-words">{p.user.displayName}</p>
-              <p className="text-sm text-white/75">
-                @{p.user.username}
-                {p.friendship === "friends" && " · amici"}
-              </p>
-            </div>
-          </div>
-          <div className="mt-5">
-            <HeroLabel>Aura totale</HeroLabel>
-            <AuraNumber value={p.aura} signed colored className={cx(heroNumberClass, "mt-1")} />
-          </div>
-          {p.friendship === "friends" && (
-            <Link to={`/nuovo?persona=${p.user.id}`} className={cx(buttonClass("primary", "sm"), "mt-5 w-full")}>
-              Crea un post su {first}
+      {isMe ? (
+        <TopBar
+          title="Profilo"
+          bell
+          right={
+            <Link to="/profilo/modifica" aria-label="Modifica profilo e impostazioni" className="glass grid size-11 place-items-center rounded-full text-ink transition-transform duration-300 ease-spring active:scale-90">
+              <SettingsIcon className="size-5" />
             </Link>
-          )}
-          {(p.friendship === "none" || p.friendship === "incoming") && (
-            <Button size="sm" className="mt-5 w-full" loading={friend.isPending} onClick={() => friend.mutate({ userId: p.user.id, action: "add" })}>
-              {p.friendship === "incoming" ? `Accetta la richiesta di ${first}` : "Aggiungi agli amici"}
-            </Button>
-          )}
-          {p.friendship === "outgoing" && <p className="mt-5 text-center text-sm text-white/75">Richiesta di amicizia inviata</p>}
-          {friend.error && (
-            <div className="mt-3">
-              <ErrorBox error={friend.error} />
-            </div>
-          )}
-        </Hero>
+          }
+        />
+      ) : (
+        <TopBar title={p.user.displayName} back />
+      )}
+      <Page>
+        <ProfileHero p={p} first={first} onTab={setTab} />
 
-        <Section title="Aura nel tempo">
-          <div className="rounded-2xl bg-card p-4">
-            <AuraChart points={p.history} />
-          </div>
-        </Section>
+        <div className="mb-4">
+          <Segmented
+            label="Cosa vedere"
+            value={tab}
+            onChange={setTab}
+            options={[
+              { value: "su", label: isMe ? "Su di te" : `Su ${first}` },
+              { value: "scritti", label: "Scritti" },
+              { value: "aura", label: "Aura" },
+            ]}
+          />
+        </div>
 
-        <Section title="Record">
-          <div className="divide-y divide-line overflow-hidden rounded-2xl bg-card">
-            {[
-              { label: "Miglior guadagno", icon: "🚀", rec: p.bestGain },
-              { label: "Peggior perdita", icon: "💀", rec: p.worstLoss },
-            ].map(({ label, icon, rec }) =>
-              rec ? (
-                <Link key={label} to={`/p/${rec.postId}`} className="flex min-h-14 items-center gap-3 px-4 py-3 hover:bg-fill/60 active:bg-fill" title={formatFull(rec.delta, true)}>
-                  <span className="grid size-8 place-items-center text-[1.375rem]">{icon}</span>
-                  <span className="min-w-0 flex-1 font-semibold">{label}</span>
-                  <AuraNumber value={rec.delta} signed colored className="text-lg" />
-                  <ChevronRightIcon className="size-5 shrink-0 text-muted" />
-                </Link>
-              ) : (
-                <div key={label} className="flex min-h-14 items-center gap-3 px-4 py-3">
-                  <span className="grid size-8 place-items-center text-[1.375rem]">{icon}</span>
-                  <span className="min-w-0 flex-1 font-semibold">{label}</span>
-                  <span className="text-muted">ancora nessuno</span>
-                </div>
-              ),
-            )}
-          </div>
-        </Section>
-
-        <Section title={isMe ? "Post su di te" : `Post su ${first}`}>
-          {posts.isPending && <Spinner className="text-brand-ink" />}
-          {posts.isError && <ErrorBox error={posts.error} />}
-          {posts.isSuccess && list.length === 0 && (
-            <EmptyState emoji="🫙" title="Nessun post da vedere">
-              {p.friendship === "friends" || isMe ? "Ancora nessun post." : `Vedi i post su ${first} quando siete amici.`}
-            </EmptyState>
-          )}
-          <div className="space-y-3">
-            {list.map((post) => (
-              <PostCard key={post.id} post={post} />
-            ))}
-          </div>
-          <LoadMore hasMore={!!posts.hasNextPage} loading={posts.isFetchingNextPage} onLoad={() => void posts.fetchNextPage()} />
-        </Section>
+        {tab === "aura" ? (
+          <AuraTab p={p} />
+        ) : (
+          <PostsTab
+            userId={p.user.id}
+            by={tab === "scritti" ? "author" : "about"}
+            empty={
+              tab === "scritti"
+                ? isMe
+                  ? { emoji: "✍️", title: "Non hai ancora scritto post", text: "Tocca + e racconta cosa ha combinato un tuo amico." }
+                  : { emoji: "✍️", title: `${first} non ha ancora scritto post`, text: p.friendship === "friends" ? undefined : `Vedi i suoi post quando siete amici.` }
+                : isMe
+                  ? { emoji: "🫙", title: "Ancora nessun post su di te", text: "Quando un amico scrive su di te, lo trovi qui." }
+                  : {
+                      emoji: "🫙",
+                      title: `Ancora nessun post su ${first}`,
+                      text: p.friendship === "friends" ? `Scrivine uno tu: tocca «Crea un post su ${first}».` : `Vedi i post su ${first} quando siete amici.`,
+                    }
+            }
+          />
+        )}
       </Page>
+    </>
+  );
+}
+
+/** Il riquadro scuro: chi è, l'aura, i numeri e l'azione principale. */
+function ProfileHero({ p, first, onTab }: { p: UserProfile; first: string; onTab: (t: Tab) => void }) {
+  const friend = useFriendAction();
+  const isMe = p.friendship === "self";
+  const stat = (n: number, label: string) => (
+    <>
+      <span className="text-[1.375rem] leading-none font-extrabold tabular-nums">{n.toLocaleString("it-IT")}</span>
+      <span className="text-sm text-white/75">{label}</span>
+    </>
+  );
+  const tile =
+    "flex min-h-16 flex-col items-center justify-center gap-1 rounded-2xl bg-white/10 px-2 py-2 text-center transition-[transform,background-color] duration-300 ease-spring hover:bg-white/15 active:scale-[.97]";
+
+  return (
+    <section className="hero-surface mb-4 rounded-3xl p-5 pt-6">
+      <div className="flex items-center gap-4">
+        <Avatar user={p.user} size={84} className="ring-4 ring-white/15" />
+        <div className="min-w-0">
+          <h2 className="text-[1.5rem] leading-tight font-extrabold tracking-[-0.02em] break-words">{p.user.displayName}</h2>
+          <p className="text-base text-white/75">
+            @{p.user.username}
+            {p.friendship === "friends" && " · amici"}
+          </p>
+        </div>
+      </div>
+
+      <div className="mt-5">
+        <HeroLabel>{isMe ? "La tua aura" : `Aura di ${first}`}</HeroLabel>
+        {/* sul riquadro scuro i colori normali dell'aura si leggono male: bianco, o arancione chiaro se è negativa */}
+        <AuraNumber value={p.aura} signed className={cx(heroNumberClass, "mt-1", BigInt(p.aura) < 0n ? "text-hero-warn" : "text-white")} />
+      </div>
+
+      <div className="mt-5 grid grid-cols-3 gap-2">
+        <button type="button" className={tile} onClick={() => onTab("su")} aria-label={`${p.postsAboutCount} post su ${isMe ? "di te" : first}`}>
+          {stat(p.postsAboutCount, "post")}
+        </button>
+        {isMe ? (
+          <Link to="/amici" className={tile} aria-label={`${p.friendsCount} amici`}>
+            {stat(p.friendsCount, p.friendsCount === 1 ? "amico" : "amici")}
+          </Link>
+        ) : (
+          <div className={cx(tile, "hover:bg-white/10 active:scale-100")}>{stat(p.friendsCount, p.friendsCount === 1 ? "amico" : "amici")}</div>
+        )}
+        <button type="button" className={tile} onClick={() => onTab("scritti")} aria-label={`${p.postsWrittenCount} post scritti`}>
+          {stat(p.postsWrittenCount, p.postsWrittenCount === 1 ? "scritto" : "scritti")}
+        </button>
+      </div>
+
+      <div className="mt-4">
+        {isMe && (
+          <Link to="/profilo/modifica" className="flex min-h-11 w-full items-center justify-center rounded-full bg-white/10 px-4 font-semibold transition-[transform,background-color] duration-300 ease-spring hover:bg-white/15 active:scale-[.97]">
+            Modifica profilo
+          </Link>
+        )}
+        {p.friendship === "friends" && (
+          <Link to={`/nuovo?persona=${p.user.id}`} className={cx(buttonClass("primary", "sm"), "w-full")}>
+            Crea un post su {first}
+          </Link>
+        )}
+        {(p.friendship === "none" || p.friendship === "incoming") && (
+          <Button size="sm" className="w-full" loading={friend.isPending} onClick={() => friend.mutate({ userId: p.user.id, action: "add" })}>
+            {p.friendship === "incoming" ? `Accetta la richiesta di ${first}` : "Aggiungi agli amici"}
+          </Button>
+        )}
+        {p.friendship === "outgoing" && <p className="text-center text-sm text-white/75">Richiesta di amicizia inviata</p>}
+      </div>
+      {friend.error && (
+        <div className="mt-3">
+          <ErrorBox error={friend.error} />
+        </div>
+      )}
+    </section>
+  );
+}
+
+/** I post su di lui o scritti da lui, tra quelli che puoi vedere. */
+function PostsTab({ userId, by, empty }: { userId: string; by: "about" | "author"; empty: { emoji: string; title: string; text?: string } }) {
+  const posts = useFeed(userId, by);
+  const list = posts.data?.pages.flatMap((pg) => pg.items) ?? [];
+  return (
+    <section aria-label={by === "author" ? "Post scritti" : "Post che lo riguardano"}>
+      {posts.isPending && (
+        <div className="grid place-items-center py-10">
+          <Spinner className="text-brand-ink" />
+        </div>
+      )}
+      {posts.isError && <ErrorBox error={posts.error} onRetry={() => void posts.refetch()} />}
+      {posts.isSuccess && list.length === 0 && !posts.hasNextPage && (
+        <EmptyState emoji={empty.emoji} title={empty.title}>
+          {empty.text}
+        </EmptyState>
+      )}
+      <div className="space-y-3">
+        {list.map((post) => (
+          <div key={post.id} className="animate-rise-in">
+            <PostCard post={post} />
+          </div>
+        ))}
+      </div>
+      <LoadMore hasMore={!!posts.hasNextPage} loading={posts.isFetchingNextPage} onLoad={() => void posts.fetchNextPage()} />
+    </section>
+  );
+}
+
+/** L'andamento dell'aura in questa stagione e i record. */
+function AuraTab({ p }: { p: UserProfile }) {
+  return (
+    <>
+      <Section title="Aura nel tempo">
+        <div className="rounded-2xl bg-card p-4">
+          <AuraChart points={p.history} />
+        </div>
+      </Section>
+
+      <Section title="Record">
+        <div className="divide-y divide-line overflow-hidden rounded-2xl bg-card">
+          {[
+            { label: "Miglior guadagno", icon: "🚀", rec: p.bestGain },
+            { label: "Peggior perdita", icon: "💀", rec: p.worstLoss },
+          ].map(({ label, icon, rec }) =>
+            rec ? (
+              <Link key={label} to={`/p/${rec.postId}`} className="flex min-h-14 items-center gap-3 px-4 py-3 hover:bg-fill/60 active:bg-fill" title={formatFull(rec.delta, true)}>
+                <span className="grid size-8 place-items-center text-[1.375rem]">{icon}</span>
+                <span className="min-w-0 flex-1 font-semibold">{label}</span>
+                <AuraNumber value={rec.delta} signed colored className="text-lg" />
+                <ChevronRightIcon className="size-5 shrink-0 text-muted" />
+              </Link>
+            ) : (
+              <div key={label} className="flex min-h-14 items-center gap-3 px-4 py-3">
+                <span className="grid size-8 place-items-center text-[1.375rem]">{icon}</span>
+                <span className="min-w-0 flex-1 font-semibold">{label}</span>
+                <span className="text-muted">ancora nessuno</span>
+              </div>
+            ),
+          )}
+        </div>
+      </Section>
     </>
   );
 }
