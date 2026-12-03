@@ -74,11 +74,13 @@ export function NewPostPage() {
   return (
     <>
       <TopBar title="Nuovo post" back="/" />
-      {/* pb-0: «Pubblica» fa già da fondo; con il fondo vuoto la pagina non stava in uno schermo */}
-      <Page className="pb-0!">
+      {/* pb-0: «Pubblica» fa già da fondo. flex-1 (dalla 1.7.2): la pagina riempie lo schermo, il racconto si allunga
+          e «Pubblica» sta in fondo invece che subito sotto le schede. */}
+      <Page className="flex flex-1 flex-col pb-0!">
         <form
           id="new-post"
           noValidate
+          className="flex flex-1 flex-col"
           onSubmit={(e) => {
             e.preventDefault();
             setTouched(true);
@@ -91,7 +93,7 @@ export function NewPostPage() {
         >
           {/* 1. Chi e quanta aura: le foto grandi degli amici (anche più di una, dalla 1.7.0) e sotto l'aura.
               I titoli stanno dentro le schede, come nel tutorial (1.7.1). */}
-          <div className="mb-3">
+          <div className="mb-4">
             <div className={cx(card, "p-4")}>
               <h2 className="mb-2 px-1 text-sm font-semibold text-muted">
                 Su chi? <span className="font-normal">{full ? `Al massimo ${LIMITS.postPeopleMax} persone.` : "Puoi sceglierne più di una."}</span>
@@ -178,8 +180,8 @@ export function NewPostPage() {
           </div>
 
           {/* 2. Foto o video e cosa è successo: una scheda sola (dalla 1.7.1) */}
-          <div className="mb-3">
-            <div className={cx(card, "p-4")}>
+          <div className="mb-4 flex flex-1 flex-col">
+            <div className={cx(card, "flex flex-1 flex-col p-4")}>
               <div>
                 {photo ? (
                   <div className="relative overflow-hidden rounded-2xl bg-fill">
@@ -206,7 +208,7 @@ export function NewPostPage() {
                   </div>
                 )}
               </div>
-              <div className={cx("relative mt-3 rounded-2xl bg-fill transition-shadow focus-within:ring-2 focus-within:ring-brand/40", touched && errors.body && "ring-2 ring-bad")}>
+              <div className={cx("relative mt-3 flex flex-1 flex-col rounded-2xl bg-fill transition-shadow focus-within:ring-2 focus-within:ring-brand/40", touched && errors.body && "ring-2 ring-bad")}>
                 <textarea
                   aria-label="Cosa è successo?"
                   value={body}
@@ -215,7 +217,7 @@ export function NewPostPage() {
                   placeholder={names && !selfIn ? `Cosa ${multi ? "hanno" : "ha"} fatto ${names}?` : "Cosa è successo?"}
                   rows={2}
                   aria-invalid={touched && !!errors.body}
-                  className="block min-h-[5.5rem] w-full resize-none bg-transparent px-4 pt-3 pb-6 text-base leading-relaxed text-ink outline-none placeholder:text-muted"
+                  className="block min-h-[5.5rem] w-full flex-1 resize-none bg-transparent px-4 pt-3 pb-6 text-base leading-relaxed text-ink outline-none placeholder:text-muted"
                 />
                 <span className="pointer-events-none absolute right-3.5 bottom-2 text-xs text-muted tabular-nums">
                   {body.length}/{LIMITS.postBodyMax}

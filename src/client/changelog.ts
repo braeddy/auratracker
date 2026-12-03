@@ -1,6 +1,11 @@
 /** Novità dell'app, dalla più recente. Aggiornare insieme alla "version" in package.json. */
 export const CHANGELOG: Array<{ version: string; date: string; items: string[] }> = [
   {
+    version: "1.7.3",
+    date: "2026-12-03",
+    items: ["✍️ Nuovo post: la pagina riempie tutto lo schermo, il riquadro del racconto è più grande e «Pubblica» sta in fondo, sotto il pollice."],
+  },
+  {
     version: "1.7.2",
     date: "2026-12-03",
     items: [
