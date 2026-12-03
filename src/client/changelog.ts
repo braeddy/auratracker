@@ -1,6 +1,14 @@
 /** Novità dell'app, dalla più recente. Aggiornare insieme alla "version" in package.json. */
 export const CHANGELOG: Array<{ version: string; date: string; items: string[] }> = [
   {
+    version: "1.3.1",
+    date: "2026-12-03",
+    items: [
+      "📱 Su iPhone con iOS 26, la barra in basso non finisce più tagliata sotto il bordo dello schermo quando sei in cima alla pagina.",
+      "📏 In Impostazioni → Info c'è «Misure dello schermo»: se qualcosa sembra fuori posto, mandaci quei numeri.",
+    ],
+  },
+  {
     version: "1.3.0",
     date: "2026-12-03",
     items: [

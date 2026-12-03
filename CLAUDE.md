@@ -20,7 +20,7 @@ Il README spiega installazione, deploy e regole del gioco nel dettaglio; qui c'�
 - **Aura sempre esatta:** si scambia come stringa decimale (JSON e database) e i calcoli si fanno con `BigInt` (`src/shared/aura.ts`). `aura_sort REAL` serve solo agli indici; l'ordinamento vero si fa con `compareAura`.
 - **Mai `dangerouslySetInnerHTML`.**
 
-## Le regole del gioco oggi (versione 1.3.0)
+## Le regole del gioco oggi (versione 1.3.1)
 
 - Social tra amici: amicizie con richiesta e accettazione, ricerca solo per @username.
 - **Home:** un unico feed dei post scritti da un amico o su un amico (e su di te), dal più recente.
@@ -71,6 +71,11 @@ Un solo Cloudflare Worker serve sia l'API (Hono, `basePath /api`) sia la SPA Rea
 
   La landing usa solo dati finti scritti nel file (persone, post e classifica di esempio), non chiama l'API e ha un solo `hero-surface` e un solo `glass-tint` («Crea il tuo account»). Se cambiano le regole del gioco (limite, stagioni…), aggiorna anche i suoi testi.
 - **Nome dell'app nella Home:** `Wordmark` nello slot `left` della `TopBar`, solo sul telefono (`lg:hidden`). Sul computer il nome sta già nella barra laterale, e la guida vuole ogni informazione in un posto solo. Sul telefono la Home nasconde il titolo piccolo della barra (`smallTitleClassName="max-lg:invisible max-lg:w-0"`), che altrimenti finirebbe attaccato al nome.
+- **Correzione per iOS 26** (`src/client/lib/viewport.ts`, dalla 1.3.1): nelle app installate con la status bar `default`, iOS 26 calcola la pagina più alta della parte visibile (bug WebKit 316008), e la capsula in basso finiva tagliata quando si era in cima alla pagina.
+  - `startViewportFix()` (in `main.tsx`) scrive in `--vv-fix` su `<html>` di quanto `visualViewport` finisce sopra `innerHeight`; `--tabbar-bottom` lo aggiunge.
+  - Con la tastiera aperta (differenza oltre 150px) non corregge. Dove non c'è il bug vale 0.
+  - In Impostazioni → Info, «Misure dello schermo» mostra i valori dal vivo: è la prima cosa da chiedere se la barra è ancora fuori posto. Non è verificata su un iPhone vero.
+  - Non passare a `black-translucent` per risolvere: le scritte della status bar diventerebbero sempre bianche, e varrebbe solo per chi reinstalla l'app.
 - **Visibilità dei post** (`VISIBLE_SQL`): l'autore, la persona, gli amici di entrambi e chi era tra gli aventi diritto delle vecchie votazioni.
 - **PWA:**
   - `vite-plugin-pwa` con `skipWaiting` e `clientsClaim`; `/api` sempre dalla rete.

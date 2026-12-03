@@ -6,12 +6,13 @@ import { NOTIFY_TYPES, type UserSettings } from "../../shared/schemas";
 import { post } from "../api/client";
 import { useSaveSettings, useSettings } from "../api/settings";
 import { CHANGELOG } from "../changelog";
-import { CheckIcon, RefreshIcon } from "../components/icons";
+import { CheckIcon, ChevronDownIcon, RefreshIcon } from "../components/icons";
 import { Wordmark } from "../components/Wordmark";
 import { applyUpdate, fetchLatest, isOutdated, type LatestVersion } from "../lib/update";
 import { Button, ErrorBox, Page, RowList, Section, Segmented, Spinner, Toggle, TopBar } from "../components/ui";
 import { setPrefs, systemNoGlass, usePrefs, type TextSize, type Theme } from "../lib/prefs";
 import { usePushState } from "../lib/usePushState";
+import { useViewportInfo } from "../lib/viewport";
 import { isStandalone } from "../pwa";
 
 const TABS = [
@@ -261,6 +262,7 @@ function InfoTab() {
       </section>
 
       <UpdateSection />
+      <ScreenInfo />
 
       {CHANGELOG.map((rel, i) => (
         <Section
@@ -283,5 +285,39 @@ function InfoTab() {
         </Section>
       ))}
     </>
+  );
+}
+
+/** Misure dello schermo, aperte a richiesta: servono a capire i problemi di impaginazione su iPhone. */
+function ScreenInfo() {
+  const v = useViewportInfo();
+  const rows: Array<[string, string]> = [
+    ["Correzione applicata", `${v.fix} px`],
+    ["Altezza della pagina (innerHeight)", `${v.innerHeight} px`],
+    ["Altezza visibile (visualViewport)", v.vvHeight === null ? "non disponibile" : `${v.vvHeight} px`],
+    ["Spostamento visibile (offsetTop)", v.vvOffsetTop === null ? "non disponibile" : `${v.vvOffsetTop} px`],
+    ["Altezza del documento (clientHeight)", `${v.clientHeight} px`],
+    ["Altezza dello schermo", `${v.screenHeight} px`],
+    ["Margini sicuri (sopra · sotto)", `${v.safeTop} · ${v.safeBottom} px`],
+    ["Pagina scorsa di", `${v.scrollY} px`],
+    ["App installata", v.standalone ? "sì" : "no"],
+  ];
+  return (
+    <Section>
+      <details className="group overflow-hidden rounded-2xl bg-card">
+        <summary className="flex min-h-14 cursor-pointer list-none items-center gap-3 px-4 py-3 text-base font-semibold hover:bg-fill/60 [&::-webkit-details-marker]:hidden">
+          <span className="min-w-0 flex-1">Misure dello schermo</span>
+          <ChevronDownIcon className="size-5 shrink-0 text-muted transition-transform duration-300 ease-spring group-open:rotate-180" />
+        </summary>
+        <dl className="divide-y divide-line px-4 pb-2">
+          {rows.map(([k, val]) => (
+            <div key={k} className="flex items-baseline justify-between gap-3 py-2.5">
+              <dt className="min-w-0 text-sm text-muted">{k}</dt>
+              <dd className="shrink-0 text-base font-semibold tabular-nums">{val}</dd>
+            </div>
+          ))}
+        </dl>
+      </details>
+    </Section>
   );
 }
