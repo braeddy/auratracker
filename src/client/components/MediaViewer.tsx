@@ -21,7 +21,7 @@ export function MediaViewer({ src, alt, onClose }: { src: string; alt: string; o
       <button
         onClick={onClose}
         aria-label="Chiudi"
-        className="absolute top-[max(0.75rem,env(safe-area-inset-top))] right-3 grid size-11 place-items-center rounded-full bg-white/15 text-white backdrop-blur transition-transform duration-300 ease-spring active:scale-90"
+        className="absolute top-[calc(max(0.75rem,env(safe-area-inset-top))+var(--top-clear,0px))] right-3 grid size-11 place-items-center rounded-full bg-white/15 text-white backdrop-blur transition-transform duration-300 ease-spring active:scale-90"
       >
         <CloseIcon className="size-5" />
       </button>

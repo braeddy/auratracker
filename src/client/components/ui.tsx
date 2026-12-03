@@ -344,6 +344,7 @@ export function TopBar({
   const [scrolled, setScrolled] = useState(false);
   const [smallTitle, setSmallTitle] = useState(!large);
   const bigRef = useRef<HTMLHeadingElement>(null);
+  const headerRef = useRef<HTMLElement>(null);
 
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 2);
@@ -354,7 +355,9 @@ export function TopBar({
 
   useEffect(() => {
     if (!large || !bigRef.current) return;
-    const io = new IntersectionObserver(([e]) => setSmallTitle(!e!.isIntersecting), { rootMargin: "-64px 0px 0px 0px" });
+    // il titolo grande «sparisce» quando passa sotto la barra: si usa la sua altezza vera (striscia dell'ora e --top-clear comprese)
+    const barHeight = headerRef.current?.offsetHeight ?? 64;
+    const io = new IntersectionObserver(([e]) => setSmallTitle(!e!.isIntersecting), { rootMargin: `-${barHeight}px 0px 0px 0px` });
     io.observe(bigRef.current);
     return () => io.disconnect();
   }, [large]);
@@ -373,7 +376,7 @@ export function TopBar({
 
   return (
     <>
-      <header data-scrolled={scrolled || undefined} className="edge-top pt-safe sticky top-0 z-20">
+      <header ref={headerRef} data-scrolled={scrolled || undefined} className="edge-top pt-safe sticky top-0 z-20">
         <div className="mx-auto grid min-h-15 max-w-2xl grid-cols-[1fr_minmax(0,auto)_1fr] items-center gap-2 px-3">
           <div className="flex justify-start">{left ?? backButton}</div>
           <div

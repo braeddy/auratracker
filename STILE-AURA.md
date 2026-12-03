@@ -215,6 +215,13 @@ Palette già pronte (tutte controllate con il bianco):
         var(--wall-base);
     }
   }
+  /* app installata su iPhone (iOS 26, dalla 1.6.4): il sistema sfoca la fascia sotto l'ora;
+     la lasciamo vuota (48px di sfondo pieno) e logo, titoli e pulsanti partono sotto. pt-safe la somma */
+  @media (display-mode: standalone) {
+    @supports (-webkit-touch-callout: none) {
+      :root { --top-clear: 48px; }
+    }
+  }
   ::selection { background: color-mix(in srgb, var(--color-brand) 24%, transparent); }
   :focus-visible { outline: 2.5px solid var(--color-brand-ink); outline-offset: 2px; }
   input { font-variant-numeric: tabular-nums; }

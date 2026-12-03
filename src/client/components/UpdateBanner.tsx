@@ -12,7 +12,7 @@ export function UpdateBanner() {
   return (
     <div
       role="status"
-      className="glass-strong fixed inset-x-4 top-[calc(env(safe-area-inset-top)+4.25rem)] z-40 mx-auto flex max-w-md animate-pop-in items-center gap-3 rounded-full py-1.5 pr-1.5 pl-4 text-base lg:top-6"
+      className="glass-strong fixed inset-x-4 top-[calc(env(safe-area-inset-top)+var(--top-clear,0px)+4.25rem)] z-40 mx-auto flex max-w-md animate-pop-in items-center gap-3 rounded-full py-1.5 pr-1.5 pl-4 text-base lg:top-6"
     >
       <RefreshIcon className="size-5 shrink-0 text-brand-ink" />
       <span className="min-w-0 flex-1 leading-tight">
