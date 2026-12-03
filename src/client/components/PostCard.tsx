@@ -66,7 +66,7 @@ export function AuraSummary({ post }: { post: Post }) {
     <div className="flex flex-wrap items-end justify-between gap-x-4 gap-y-1">
       <div className="min-w-0">
         <p className="text-sm text-muted">{total >= 0n ? "Aura guadagnata" : "Aura persa"}</p>
-        <AuraNumber value={post.auraTotal} signed colored className="text-[1.875rem] leading-tight" />
+        <AuraNumber value={post.auraTotal} signed colored className="text-[1.5rem] leading-tight" />
       </div>
       <p
         className="text-sm text-muted tabular-nums"

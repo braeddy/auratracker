@@ -9,8 +9,8 @@
  */
 @theme {
   /* un carattere solo: San Francisco arrotondato su iPhone e Mac, altrove il sans del sistema */
-  /* solo per i numeri dell'aura: carattere da fumetto, salvato nell'app (niente rete) */
-  --font-aura: "Bangers", ui-rounded, "SF Pro Rounded", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  /* solo per i numeri dell'aura: Unbounded, salvato nell'app (niente rete) */
+  --font-aura: "Unbounded Variable", ui-rounded, "SF Pro Rounded", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
   --font-sans: ui-rounded, "SF Pro Rounded", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
 
   --radius-xl: 1rem; /* campi, avvisi */

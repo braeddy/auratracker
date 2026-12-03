@@ -14,8 +14,8 @@ export function HeroLabel({ children }: { children: ReactNode }) {
 /** Il numero più importante della pagina. */
 export const heroNumberClass = "text-[min(3.75rem,15vw)] leading-[0.95] font-extrabold tracking-[-0.035em] tabular-nums";
 
-/** Il numero dell'aura nel riquadro scuro: stesso spazio del numero eroe, nel carattere da fumetto. */
-export const heroAuraClass = "text-[min(4rem,16vw)] leading-[0.95] tabular-nums";
+/** Il numero dell'aura nel riquadro scuro: stesso spazio del numero eroe, nel carattere dell'aura (Unbounded è largo: un filo più piccolo). */
+export const heroAuraClass = "text-[min(3.25rem,13vw)] leading-[1.05] tabular-nums";
 
 /** Barra a tubo che si riempie come un liquido all'apertura (la «firma» dell'app). */
 export function HeroBar({ pct, label }: { pct: number; label: string }) {

@@ -57,7 +57,7 @@ const perks = [
 
 function Signed({ value, className }: { value: bigint; className?: string }) {
   return (
-    <span className={cx("font-aura tracking-[0.03em] tabular-nums", value > 0n ? "text-up-ink" : value < 0n ? "text-down-ink" : "text-muted", className)}>
+    <span className={cx("font-aura font-extrabold tracking-[-0.02em] tabular-nums", value > 0n ? "text-up-ink" : value < 0n ? "text-down-ink" : "text-muted", className)}>
       {formatFull(value, true)}
     </span>
   );
@@ -159,7 +159,7 @@ export function LandingPage() {
               </div>
             </div>
             <p className="mt-6 text-base text-white/75">Aura di questa stagione</p>
-            <p className={cx(heroAuraClass, "mt-1 font-aura tracking-[0.03em] text-up-ink")}>{formatFull(12_450n, true)}</p>
+            <p className={cx(heroAuraClass, "mt-1 font-aura font-extrabold tracking-[-0.02em] text-up-ink")}>{formatFull(12_450n, true)}</p>
             <p className="mt-2 text-white/75">
               <span className="font-semibold text-white">{formatFull(2_300n, true)}</span> negli ultimi 7 giorni
             </p>
