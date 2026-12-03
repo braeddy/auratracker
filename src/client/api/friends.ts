@@ -1,11 +1,12 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import type { FriendsOverview, FriendStatus, FriendUser } from "../../shared/types";
+import type { FriendsOverview, FriendStatus, FriendSuggestion, FriendUser } from "../../shared/types";
 import { del, get, post } from "./client";
 
 export const friendKeys = {
   all: ["friends"] as const,
   overview: ["friends", "overview"] as const,
   search: (q: string) => ["friends", "search", q] as const,
+  suggestions: ["friends", "suggestions"] as const,
 };
 
 export function useFriends() {
@@ -13,6 +14,15 @@ export function useFriends() {
     queryKey: friendKeys.overview,
     queryFn: ({ signal }) => get<FriendsOverview>("/friends", signal),
     refetchInterval: 60_000,
+  });
+}
+
+/** Persone che potresti conoscere: amici di amici e chi è nei tuoi gruppi. */
+export function useFriendSuggestions() {
+  return useQuery({
+    queryKey: friendKeys.suggestions,
+    queryFn: ({ signal }) => get<{ suggestions: FriendSuggestion[] }>("/friends/suggestions", signal).then((r) => r.suggestions),
+    staleTime: 60_000,
   });
 }
 

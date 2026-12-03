@@ -1,6 +1,14 @@
 /** Novità dell'app, dalla più recente. Aggiornare insieme alla "version" in package.json. */
 export const CHANGELOG: Array<{ version: string; date: string; items: string[] }> = [
   {
+    version: "1.8.0",
+    date: "2026-12-03",
+    items: [
+      "🤝 In Amici c'è «Persone che potresti conoscere»: gli amici dei tuoi amici, prima chi ne ha di più in comune, e chi è nei tuoi gruppi.",
+      "👀 Per ognuno vedi perché te lo suggeriamo («In comune: Luca e Anna» o il gruppo). Con «Aggiungi» mandi la richiesta, con la × non te lo suggeriamo più su questo telefono.",
+    ],
+  },
+  {
     version: "1.7.3",
     date: "2026-12-03",
     items: ["✍️ Nuovo post: la pagina riempie tutto lo schermo, il riquadro del racconto è più grande e «Pubblica» sta in fondo, sotto il pollice."],

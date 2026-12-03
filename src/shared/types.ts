@@ -179,6 +179,17 @@ export interface FriendUser {
   status: FriendStatus;
 }
 
+/** Persona suggerita da aggiungere agli amici (dalla 1.8.0). */
+export interface FriendSuggestion {
+  user: UserPublic;
+  /** Quanti amici avete in comune. */
+  mutualCount: number;
+  /** Alcuni degli amici in comune (al massimo 3), per scrivere «Amici in comune: Luca e Anna». */
+  mutualFriends: UserPublic[];
+  /** Un gruppo in cui siete entrambi, se c'è (conta meno degli amici in comune). */
+  groupName: string | null;
+}
+
 export interface FriendsOverview {
   friends: UserPublic[];
   /** Richieste ricevute, da accettare o rifiutare. */

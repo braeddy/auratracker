@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
-import type { FriendStatus, UserPublic } from "../../shared/types";
-import { useFriendAction, useFriends, useUserSearch } from "../api/friends";
+import { joinNames } from "../../shared/people";
+import type { FriendStatus, FriendSuggestion, UserPublic } from "../../shared/types";
+import { useFriendAction, useFriends, useFriendSuggestions, useUserSearch } from "../api/friends";
 import { FriendRow } from "../components/FriendRow";
 import { CloseIcon } from "../components/icons";
 import { ShareAppRow } from "../components/ShareApp";
@@ -46,6 +47,80 @@ function ActionButton({ user, status }: { user: UserPublic; status: FriendStatus
     <button disabled={busy} className={cx(base, "bg-brand text-white")} onClick={() => run("add", "Richiesta inviata")}>
       Aggiungi
     </button>
+  );
+}
+
+/** Suggerimenti nascosti con la ×: solo su questo dispositivo. */
+const HIDDEN_KEY = "aura:suggerimenti-nascosti";
+const SHOWN_AT_FIRST = 5;
+
+function readHidden(): string[] {
+  try {
+    const v: unknown = JSON.parse(localStorage.getItem(HIDDEN_KEY) ?? "[]");
+    return Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : [];
+  } catch {
+    return [];
+  }
+}
+
+/** Perché te lo suggeriamo: amici in comune (con qualche nome) o un gruppo in comune. */
+function reason(s: FriendSuggestion) {
+  if (s.mutualCount > 0) {
+    const names = s.mutualFriends.map((u) => u.displayName.split(" ")[0]!);
+    const others = s.mutualCount - names.length;
+    if (others > 0) names.push(others === 1 ? "un altro" : `altri ${others}`);
+    return `In comune: ${joinNames(names)}`;
+  }
+  return s.groupName ? `Nel gruppo «${s.groupName}»` : "Potresti conoscerlo";
+}
+
+/** «Persone che potresti conoscere» (dalla 1.8.0): amici di amici e chi è nei tuoi gruppi. */
+function Suggestions() {
+  const suggestions = useFriendSuggestions();
+  const [hidden, setHidden] = useState(readHidden);
+  const [all, setAll] = useState(false);
+  const list = (suggestions.data ?? []).filter((s) => !hidden.includes(s.user.id));
+  if (list.length === 0) return null;
+  const hide = (id: string) => {
+    const next = [...hidden, id].slice(-200);
+    setHidden(next);
+    try {
+      localStorage.setItem(HIDDEN_KEY, JSON.stringify(next));
+    } catch {
+      // pazienza: resta nascosto finché la pagina è aperta
+    }
+  };
+  const shown = all ? list : list.slice(0, SHOWN_AT_FIRST);
+  return (
+    <Section title="Persone che potresti conoscere">
+      <div className="divide-y divide-line overflow-hidden rounded-2xl bg-card">
+        {shown.map((s) => (
+          <FriendRow
+            key={s.user.id}
+            user={s.user}
+            detail={reason(s)}
+            action={
+              <span className="flex shrink-0 items-center">
+                <button
+                  type="button"
+                  aria-label={`Non suggerire più ${s.user.displayName}`}
+                  onClick={() => hide(s.user.id)}
+                  className="-mr-1 grid size-10 place-items-center rounded-full text-muted transition active:scale-95 active:bg-fill"
+                >
+                  <CloseIcon className="size-[1.125rem]" />
+                </button>
+                <ActionButton user={s.user} status="none" />
+              </span>
+            }
+          />
+        ))}
+      </div>
+      {list.length > SHOWN_AT_FIRST && (
+        <button type="button" onClick={() => setAll((v) => !v)} className="mt-2 min-h-11 px-1 font-semibold text-brand-ink">
+          {all ? "Mostra meno" : `Mostra altri ${list.length - SHOWN_AT_FIRST}`}
+        </button>
+      )}
+    </Section>
   );
 }
 
@@ -123,6 +198,7 @@ export function FriendsPage() {
                 </div>
               </Section>
             )}
+            {friends.data && <Suggestions />}
             {friends.data && (
               <Section title={friends.data.friends.length ? `I tuoi amici · ${friends.data.friends.length}` : "I tuoi amici"}>
                 {friends.data.friends.length === 0 ? (
