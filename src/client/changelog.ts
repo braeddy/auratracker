@@ -1,6 +1,15 @@
 /** Novità dell'app, dalla più recente. Aggiornare insieme alla "version" in package.json. */
 export const CHANGELOG: Array<{ version: string; date: string; items: string[] }> = [
   {
+    version: "1.3.4",
+    date: "2026-12-03",
+    items: [
+      "🧈 Tirare giù per aggiornare ora è fluido: il feed segue il dito e torna su con un piccolo rimbalzo.",
+      "🏠 Tocca «Home» quando sei già nella Home: torni in cima e vedi la rotellina mentre il feed si aggiorna.",
+      "🌀 Le rotelline di caricamento girano più fluide.",
+    ],
+  },
+  {
     version: "1.3.3",
     date: "2026-12-03",
     items: [

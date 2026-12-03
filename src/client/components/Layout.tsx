@@ -7,6 +7,7 @@ import { summaryKey } from "../api/posts";
 import { CurrentUserContext, useCurrentUser } from "../lib/currentUser";
 import { LandingPage } from "../pages/LandingPage";
 import { ToastProvider } from "../lib/toast";
+import { HOME_REFRESH_EVENT } from "../lib/usePullToRefresh";
 import { Avatar } from "./Avatar";
 import { HomeIcon, PlusIcon, TrophyIcon, UserIcon, UsersIcon } from "./icons";
 import { InstallBanner } from "./InstallBanner";
@@ -85,9 +86,14 @@ function useHomeTap() {
   return (e: MouseEvent, to: string) => {
     if (to !== "/") return;
     window.scrollTo({ top: 0, behavior: window.scrollY > 0 && location.pathname === "/" ? "smooth" : "auto" });
+    if (location.pathname === "/") {
+      // già nella Home: aggiorna con la stessa rotellina del «tira giù» (la ascolta usePullToRefresh)
+      e.preventDefault();
+      window.dispatchEvent(new Event(HOME_REFRESH_EVENT));
+      return;
+    }
     void qc.invalidateQueries({ queryKey: ["feed", "all"] });
     void qc.invalidateQueries({ queryKey: summaryKey });
-    if (location.pathname === "/") e.preventDefault();
   };
 }
 

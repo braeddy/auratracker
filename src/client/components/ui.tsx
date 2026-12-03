@@ -59,8 +59,13 @@ export function RoundButton({ className, children, ...rest }: ButtonHTMLAttribut
   );
 }
 
+/** Rotellina: gira lo span che la contiene (animato dalla GPU, fluido anche su iPhone), non l'SVG. */
 export function Spinner({ className, label = "Caricamento" }: { className?: string; label?: string }) {
-  return <LoaderIcon role="status" aria-label={label} aria-hidden={false} className={cx("inline-block size-6 animate-spin", className)} />;
+  return (
+    <span role="status" aria-label={label} className={cx("inline-block size-6 shrink-0 animate-spin will-change-transform", className)}>
+      <LoaderIcon className="block size-full" aria-hidden />
+    </span>
+  );
 }
 
 export function FullScreenSpinner() {

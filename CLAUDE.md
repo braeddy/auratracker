@@ -20,7 +20,7 @@ Il README spiega installazione, deploy e regole del gioco nel dettaglio; qui c'�
 - **Aura sempre esatta:** si scambia come stringa decimale (JSON e database) e i calcoli si fanno con `BigInt` (`src/shared/aura.ts`). `aura_sort REAL` serve solo agli indici; l'ordinamento vero si fa con `compareAura`.
 - **Mai `dangerouslySetInnerHTML`.**
 
-## Le regole del gioco oggi (versione 1.3.3)
+## Le regole del gioco oggi (versione 1.3.4)
 
 - Social tra amici: amicizie con richiesta e accettazione, ricerca solo per @username.
 - **Home:** un unico feed dei post scritti da un amico o su un amico (e su di te), dal più recente.
@@ -80,7 +80,12 @@ Un solo Cloudflare Worker serve sia l'API (Hono, `basePath /api`) sia la SPA Rea
 - **Foto e video dei post** (`PostMedia`, dalla 1.3.2): niente riquadro fisso né `object-cover`. Tengono le loro proporzioni: larghi al massimo quanto la scheda, alti al massimo `min(75dvh, 40rem)`, centrati se stretti. Vale per il feed e per la pagina del post.
 - **Scheda del post nel feed** (`PostCard`): un tocco in qualsiasi punto apre il post (`onClick` sull'`article`). Non lo aprono i tocchi su link, pulsanti, campi, video e moduli (`KEEPS_TAP`): quindi la foto (apre `MediaViewer`), la foto profilo, le reazioni e «Dai aura» funzionano come prima. Non lo apre nemmeno un tocco che finisce di selezionare del testo. Nella scheda i nomi non sono link (`PostHeader linkNames={false}`): toccarli apre il post.
 - **Scroll tra le pagine:** `ScrollRestoration` di React Router nella radice del router (`Root` in `src/client/router.tsx`). Ogni pagina nuova si apre in cima; con indietro/avanti si torna al punto di prima (il feed non perde il segno).
-- **Tira giù per aggiornare** (`src/client/lib/usePullToRefresh.ts`, solo nella Home): l'indicatore segue il dito a 0,75 e aggiorna da 56px, quindi bastano circa 75px di trascinamento.
+- **Tira giù per aggiornare** (`src/client/lib/usePullToRefresh.ts`, solo nella Home):
+  - l'indicatore segue il dito a 0,75 e aggiorna da 56px (`PULL_THRESHOLD`), quindi bastano circa 75px di trascinamento;
+  - il contenuto della Home scende con `transform: translateY` (mai cambiando un'altezza, che ricalcolerebbe la pagina a ogni fotogramma), aggiornato al massimo una volta per fotogramma (`requestAnimationFrame`);
+  - mentre il dito tira niente transizione; al rilascio la molla (`ease-spring`) e, se aggiorna, il contenuto resta a 48px con la rotellina, visibile almeno 0,6 s;
+  - `refresh()` fa la stessa animazione senza trascinare: il tocco su «Home» quando sei già nella Home manda l'evento `HOME_REFRESH_EVENT`, che la Home ascolta (da un'altra pagina invece porta alla Home e invalida il feed).
+- **Rotellina** (`Spinner` in `ui.tsx`): gira lo `span` che contiene l'SVG, con `will-change: transform`, così l'animazione la fa la GPU anche su iPhone. Non mettere `animate-spin` direttamente su un SVG.
 - **Visibilità dei post** (`VISIBLE_SQL`): l'autore, la persona, gli amici di entrambi e chi era tra gli aventi diritto delle vecchie votazioni.
 - **PWA:**
   - `vite-plugin-pwa` con `skipWaiting` e `clientsClaim`; `/api` sempre dalla rete.
