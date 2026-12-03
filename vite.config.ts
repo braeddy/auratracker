@@ -26,7 +26,7 @@ export default defineConfig({
       includeManifestIcons: false, // già incluse da globPatterns
       manifest: {
         name: "AuraTracker",
-        short_name: "Aura",
+        short_name: "AuraTracker",
         description: "Il gioco dell'aura tra amici: proponi, vota, scala la classifica.",
         lang: "it",
         start_url: "/",

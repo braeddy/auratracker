@@ -1,6 +1,11 @@
 /** Novità dell'app, dalla più recente. Aggiornare insieme alla "version" in package.json. */
 export const CHANGELOG: Array<{ version: string; date: string; items: string[] }> = [
   {
+    version: "1.3.5",
+    date: "2026-12-03",
+    items: ["📱 Aggiungendo l'app alla schermata Home il nome proposto ora è «AuraTracker»."],
+  },
+  {
     version: "1.3.4",
     date: "2026-12-03",
     items: [
