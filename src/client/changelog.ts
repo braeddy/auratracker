@@ -1,6 +1,16 @@
 /** Novità dell'app, dalla più recente. Aggiornare insieme alla "version" in package.json. */
 export const CHANGELOG: Array<{ version: string; date: string; items: string[] }> = [
   {
+    version: "1.6.0",
+    date: "2026-12-03",
+    items: ["🤖 Dietro le quinte: un bot Telegram avvisa chi gestisce l'app dei nuovi iscritti e manda ogni mattina un riepilogo, così ci si accorge subito se qualcosa non va."],
+  },
+  {
+    version: "1.5.2",
+    date: "2026-12-03",
+    items: ["✨ In alto su ogni pagina niente più alone sfocato su logo, titolo e pulsanti: la barra ora è nitida e copre bene quello che scorre sotto."],
+  },
+  {
     version: "1.5.1",
     date: "2026-12-03",
     items: ["🪟 La barra in alto copre bene quello che scorre sotto: su alcuni telefoni le scritte della pagina si sovrapponevano al titolo."],

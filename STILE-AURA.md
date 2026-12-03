@@ -119,7 +119,7 @@ Palette già pronte (tutte controllate con il bianco):
   --glass-line: rgba(18, 32, 26, 0.07);
   --glass-shadow: 0 12px 32px -12px rgba(14, 40, 30, 0.28), 0 2px 8px -2px rgba(14, 40, 30, 0.08);
   --glass-blur: blur(24px) saturate(1.8);
-  --edge-tint: color-mix(in srgb, var(--wall-base) 92%, transparent);
+  --edge-tint: var(--wall-base);
 
   /* la barra in basso galleggia sopra la linea Home dell'iPhone */
   --tabbar-bottom: max(0.75rem, calc(env(safe-area-inset-bottom) - 0.5rem));
@@ -254,19 +254,20 @@ Palette già pronte (tutte controllate con il bianco):
   .edge-top, .edge-bottom { isolation: isolate; }
   .edge-top::before, .edge-bottom::before {
     content: ''; position: absolute; z-index: -1; pointer-events: none;
-    -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px);
   }
+  /* in alto niente backdrop-filter: su iPhone lasciava un alone sfocato su logo e pulsanti,
+     anche a opacità 0. Tinta piena per tutta la barra, sfuma solo nei 1,5rem sotto. */
   .edge-top::before {
     inset: 0 0 -1.5rem 0;
-    opacity: 0; transition: opacity .25s var(--ease-soft);   /* compare solo quando si scorre */
-    background: linear-gradient(to bottom, var(--edge-tint) 55%, transparent);
-    -webkit-mask-image: linear-gradient(to bottom, #000 65%, transparent);
-            mask-image: linear-gradient(to bottom, #000 65%, transparent);
+    visibility: hidden; opacity: 0;                          /* compare solo quando si scorre */
+    transition: opacity .25s var(--ease-soft), visibility 0s linear .25s;
+    background: linear-gradient(to bottom, var(--edge-tint) calc(100% - 1.5rem), transparent);
   }
-  .edge-top[data-scrolled]::before { opacity: 1; }
+  .edge-top[data-scrolled]::before { visibility: visible; opacity: 1; transition: opacity .25s var(--ease-soft); }
   .edge-bottom::before {
     inset: -1.5rem 0 0 0;
-    background: linear-gradient(to top, var(--edge-tint) 25%, transparent);
+    -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px);
+    background: linear-gradient(to top, color-mix(in srgb, var(--wall-base) 92%, transparent) 25%, transparent);
     -webkit-mask-image: linear-gradient(to top, #000 40%, transparent);
             mask-image: linear-gradient(to top, #000 40%, transparent);
   }

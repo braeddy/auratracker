@@ -22,7 +22,7 @@ Il README spiega installazione, deploy e regole del gioco nel dettaglio; qui c'�
 - **Aura sempre esatta:** si scambia come stringa decimale (JSON e database) e i calcoli si fanno con `BigInt` (`src/shared/aura.ts`). `aura_sort REAL` serve solo agli indici; l'ordinamento vero si fa con `compareAura`.
 - **Mai `dangerouslySetInnerHTML`.**
 
-## Le regole del gioco oggi (versione 1.5.1)
+## Le regole del gioco oggi (versione 1.6.0)
 
 - Social tra amici: amicizie con richiesta e accettazione, ricerca solo per @username.
 - **Home:** solo il feed dei post scritti da un amico o su un amico (e su di te), dal più recente. Dalla 1.4.7 niente riquadro scuro in alto (aura, «post che aspettano la tua aura», scorciatoie): ripeteva il profilo e la barra in basso. `GET /api/me/summary` e `useMeSummary` restano, ma la Home non li usa più.
@@ -57,7 +57,7 @@ Un solo Cloudflare Worker serve sia l'API (Hono, `basePath /api`) sia la SPA Rea
 | Client | `src/client/` (React, React Router, TanStack Query, Tailwind); API in `src/client/api/`, pagine in `src/client/pages/` |
 | Database | D1 `auratracker-db`, migrazioni in `migrations/` (0001…0010) |
 | File | R2 `auratracker-media` (foto, video, avatar), serviti da `/api/files/*` con controllo di visibilità |
-| Cron | ogni 5 minuti: somma le aggiunte rimaste indietro, pulisce sessioni e upload orfani, invia le push |
+| Cron | ogni 5 minuti: somma le aggiunte rimaste indietro, pulisce sessioni e upload orfani, invia le push; alle 7:00 UTC il riepilogo del bot Telegram |
 
 ### Tabelle principali (modello attuale)
 
@@ -83,6 +83,11 @@ Un solo Cloudflare Worker serve sia l'API (Hono, `basePath /api`) sia la SPA Rea
   - `TutorialHost` è montato una volta in `RequireAuth` (`Layout.tsx`); `openTutorial()` lo riapre con l'evento `aura:tutorial`: lo usano «Modifica profilo» → «Come funziona» e il pulsante dell'annuncio 1.5.
   - Sette schede; avanti/indietro con i pulsanti, i pallini, le frecce o scorrendo col dito.
   - Le «immagini» sono piccole schermate finte disegnate con i componenti dell'app (persone di esempio come nella landing): niente file da scaricare, giuste col tema scuro. Come per la landing, se cambiano le regole del gioco (limite, schede, nomi delle sezioni) aggiorna anche i testi del tutorial.
+- **Bot Telegram di monitoraggio** (dalla 1.6.0): `src/worker/services/telegram.ts`, istruzioni nel README («Bot Telegram di monitoraggio»).
+  - Segreti facoltativi `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID`, `TELEGRAM_WEBHOOK_SECRET`: senza token e chat il bot è spento (nei test non c'è il token, quindi niente chiamate a Telegram).
+  - Webhook `POST /api/telegram/webhook`, prima di `requireAuth`: senza l'header `x-telegram-bot-api-secret-token` giusto risponde 404. La risposta al comando va nel corpo della risposta (`method: "sendMessage"`), senza chiamare Telegram.
+  - Comandi solo dalla chat `TELEGRAM_CHAT_ID`; dalle altre solo `/id`. L'elenco sta in `BOT_COMMANDS` e, uguale, in `scripts/telegram-webhook.mjs` (che imposta webhook e comandi).
+  - Avvisi: nuova registrazione (`notifyNewUser` in `waitUntil` da `/auth/register`) e riepilogo del mattino dal secondo cron `0 7 * * *` (`DAILY_SUMMARY_CRON`; `scheduled` lo distingue con `controller.cron`). I testi scritti dagli utenti passano da `escapeHtml` (`parse_mode: HTML`).
 - **Nome dell'app nella Home:** `Wordmark` nello slot `left` della `TopBar`, solo sul telefono (`lg:hidden`). Sul computer il nome sta già nella barra laterale, e la guida vuole ogni informazione in un posto solo. Sul telefono la Home nasconde il titolo piccolo della barra (`smallTitleClassName="max-lg:invisible max-lg:w-0"`), che altrimenti finirebbe attaccato al nome.
 - **Correzione per iOS 26** (`src/client/lib/viewport.ts`, dalla 1.3.1): nelle app installate con la status bar `default`, iOS 26 calcola la pagina più alta della parte visibile (bug WebKit 316008), e la capsula in basso finiva tagliata quando si era in cima alla pagina.
   - `startViewportFix()` (in `main.tsx`) scrive in `--vv-fix` su `<html>` di quanto `visualViewport` finisce sopra `innerHeight`; `--tabbar-bottom` lo aggiunge.
@@ -98,7 +103,7 @@ Un solo Cloudflare Worker serve sia l'API (Hono, `basePath /api`) sia la SPA Rea
   - il contenuto della Home scende con `transform: translateY` (mai cambiando un'altezza, che ricalcolerebbe la pagina a ogni fotogramma), aggiornato al massimo una volta per fotogramma (`requestAnimationFrame`);
   - mentre il dito tira niente transizione; al rilascio la molla (`ease-spring`) e, se aggiorna, il contenuto resta a 48px con la rotellina, visibile almeno 0,6 s;
   - `refresh()` fa la stessa animazione senza trascinare: il tocco su «Home» quando sei già nella Home manda l'evento `HOME_REFRESH_EVENT`, che la Home ascolta (da un'altra pagina invece porta alla Home e invalida il feed).
-- **Barra in alto** (`TopBar`, `.edge-top` in `index.css`): quando si scorre (`data-scrolled`) dietro compare la tinta `--edge-tint` (96%) con sfocatura. La tinta è piena per tutta l'altezza della barra e sfuma solo nei 1,5rem sotto (`calc(100% - 1.5rem)`, dalla 1.5.1). Non usare percentuali: con la status bar alta, o dove la sfocatura non funziona insieme alla maschera (Chrome su Android), le scritte si sovrapponevano al titolo. Senza `backdrop-filter` la tinta diventa piena (`@supports not`).
+- **Barra in alto** (`TopBar`, `.edge-top` in `index.css`): quando si scorre (`data-scrolled`) dietro compare una tinta piena (`--edge-tint` = `--wall-base`) per tutta l'altezza della barra, che sfuma solo nei 1,5rem sotto (`calc(100% - 1.5rem)`). **Niente `backdrop-filter` in alto** (dalla 1.5.2): su iPhone la sfocatura veniva disegnata anche a opacità 0 e lasciava un alone sfocato su logo, titolo e pulsanti. Da ferma è `visibility: hidden`, non solo trasparente. Non tornare alle percentuali (1.5.1): con la status bar alta le scritte si sovrapponevano. La barra in basso (`.edge-bottom`) la sfocatura ce l'ha ancora.
 - **Rotellina** (`Spinner` in `ui.tsx`): gira lo `span` che contiene l'SVG, con `will-change: transform`, così l'animazione la fa la GPU anche su iPhone. Non mettere `animate-spin` direttamente su un SVG.
 - **Colori dell'aura** (dalla 1.4.2): sempre verde/rossa con `AuraNumber colored`, anche nel riquadro scuro (profilo, post, classifiche): `.hero-surface` ridefinisce `--color-up-ink`/`--color-down-ink` più chiari. Una regola `.hero-surface .text-up-ink` non basterebbe, perché le classi di Tailwind stanno in un layer più alto. Il carattere resta quello dell'app (Bangers e Unbounded provati e scartati).
 - **Condividere l'app** (`src/client/components/ShareApp.tsx`, dalla 1.4.1): `ShareAppRow` in Amici (sotto la ricerca, quando non si cerca) e in «Modifica profilo» → App. Usa `shareOrCopy` (`lib/share.ts`) con l'indirizzo base, dove gli ospiti trovano la landing; senza foglio di condivisione copia il link.
