@@ -1,6 +1,14 @@
 /** Novità dell'app, dalla più recente. Aggiornare insieme alla "version" in package.json. */
 export const CHANGELOG: Array<{ version: string; date: string; items: string[] }> = [
   {
+    version: "1.7.2",
+    date: "2026-12-03",
+    items: [
+      "🎚️ Nuovo post: scegliere l'aura è più semplice. Prima tocchi «Dai aura» o «Togli aura», poi una cifra pronta (10, 50, 100, 250, 500, 1.000); toccando il numero grande la scrivi a mano.",
+      "📱 La pagina del nuovo post ora sta tutta in una schermata, senza scorrere.",
+    ],
+  },
+  {
     version: "1.7.1",
     date: "2026-12-03",
     items: [

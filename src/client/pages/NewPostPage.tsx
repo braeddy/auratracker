@@ -9,7 +9,8 @@ import { MAX_VIDEO_MB, useUploadPostMedia, type UploadedMedia } from "../api/upl
 import { Avatar } from "../components/Avatar";
 import { CameraIcon, CheckIcon, CloseIcon, ImageIcon, SearchIcon, VideoIcon } from "../components/icons";
 import { EmptyState, ErrorBox, Page, Spinner, TopBar, cx, inputClass } from "../components/ui";
-import { VoteInput, type VoteParse } from "../components/VoteInput";
+import { AuraPicker } from "../components/AuraPicker";
+import { type VoteParse } from "../components/VoteInput";
 import { useCurrentUser } from "../lib/currentUser";
 
 /**
@@ -73,7 +74,8 @@ export function NewPostPage() {
   return (
     <>
       <TopBar title="Nuovo post" back="/" />
-      <Page>
+      {/* pb-0: «Pubblica» fa già da fondo; con il fondo vuoto la pagina non stava in uno schermo */}
+      <Page className="pb-0!">
         <form
           id="new-post"
           noValidate
@@ -89,7 +91,7 @@ export function NewPostPage() {
         >
           {/* 1. Chi e quanta aura: le foto grandi degli amici (anche più di una, dalla 1.7.0) e sotto l'aura.
               I titoli stanno dentro le schede, come nel tutorial (1.7.1). */}
-          <div className="mb-6">
+          <div className="mb-3">
             <div className={cx(card, "p-4")}>
               <h2 className="mb-2 px-1 text-sm font-semibold text-muted">
                 Su chi? <span className="font-normal">{full ? `Al massimo ${LIMITS.postPeopleMax} persone.` : "Puoi sceglierne più di una."}</span>
@@ -125,10 +127,10 @@ export function NewPostPage() {
                           aria-checked={on}
                           disabled={!on && full}
                           onClick={() => toggle(u.id)}
-                          className="flex w-[5.25rem] shrink-0 flex-col items-center gap-1.5 rounded-2xl py-1 transition-transform duration-300 ease-spring active:scale-95 disabled:opacity-40"
+                          className="flex w-[4.5rem] shrink-0 flex-col items-center gap-1.5 rounded-2xl py-1 transition-transform duration-300 ease-spring active:scale-95 disabled:opacity-40"
                         >
                           <span className="relative block leading-none">
-                            <Avatar user={u} size={68} className={cx("ring-offset-2 ring-offset-card transition-shadow", on ? "ring-4 ring-brand" : "ring-0 opacity-80")} />
+                            <Avatar user={u} size={56} className={cx("ring-offset-2 ring-offset-card transition-shadow", on ? "ring-4 ring-brand" : "ring-0 opacity-80")} />
                             {on && (
                               <span className="absolute -right-1 -bottom-1 grid size-7 place-items-center rounded-full bg-brand text-white ring-2 ring-card">
                                 <CheckIcon className="size-4" strokeWidth={3} />
@@ -154,7 +156,7 @@ export function NewPostPage() {
                 </>
               )}
               {touched && errors.target && <p className="px-1 text-sm font-semibold text-bad-ink">{errors.target}</p>}
-              <div className="mt-3 border-t border-line pt-4">
+              <div className="mt-2 border-t border-line pt-3">
                 {selfIn ? (
                   <>
                     <h2 className="px-1 text-sm font-semibold text-muted">Aura</h2>
@@ -166,26 +168,18 @@ export function NewPostPage() {
                   </>
                 ) : (
                   <>
-                    <h2 className="mb-2 px-1 text-sm font-semibold text-muted">Quanta aura{names ? ` a ${multi ? "ciascuno" : names}` : ""}?</h2>
-                    <VoteInput big onChange={setVote} subject={names || undefined} />
+                    <h2 className="mb-2 px-1 text-sm font-semibold text-muted">Quanta aura?</h2>
+                    <AuraPicker onChange={setVote} />
                     {touched && !vote.ok && !vote.error && <p className="mt-2 text-center text-sm font-semibold text-bad-ink">{errors.vote}</p>}
                   </>
                 )}
               </div>
             </div>
-            <p className="mt-2 px-1 text-sm text-muted">
-              {selfIn
-                ? "I tuoi amici potranno aggiungere o togliere aura quando vogliono."
-                : multi
-                  ? `L'aura che scegli va a ciascuno: ${names}. Poi anche i loro amici possono aggiungerne o toglierne.`
-                  : `L'aura che scegli si somma subito a ${names || "quella della persona"}. Poi anche gli altri suoi amici possono aggiungerne o toglierne.`}
-            </p>
           </div>
 
           {/* 2. Foto o video e cosa è successo: una scheda sola (dalla 1.7.1) */}
-          <div className="mb-6">
+          <div className="mb-3">
             <div className={cx(card, "p-4")}>
-              <h2 className="mb-2 px-1 text-sm font-semibold text-muted">Cosa è successo?</h2>
               <div>
                 {photo ? (
                   <div className="relative overflow-hidden rounded-2xl bg-fill">
@@ -219,9 +213,9 @@ export function NewPostPage() {
                   onChange={(e) => setBody(e.target.value)}
                   maxLength={LIMITS.postBodyMax}
                   placeholder={names && !selfIn ? `Cosa ${multi ? "hanno" : "ha"} fatto ${names}?` : "Cosa è successo?"}
-                  rows={4}
+                  rows={2}
                   aria-invalid={touched && !!errors.body}
-                  className="block min-h-32 w-full resize-none bg-transparent px-4 pt-3 pb-7 text-base leading-relaxed text-ink outline-none placeholder:text-muted"
+                  className="block min-h-[5.5rem] w-full resize-none bg-transparent px-4 pt-3 pb-6 text-base leading-relaxed text-ink outline-none placeholder:text-muted"
                 />
                 <span className="pointer-events-none absolute right-3.5 bottom-2 text-xs text-muted tabular-nums">
                   {body.length}/{LIMITS.postBodyMax}
@@ -234,7 +228,7 @@ export function NewPostPage() {
           {create.error && <ErrorBox error={create.error} />}
 
           {/* «Pubblica» in basso, sotto il pollice (dalla 1.7.1; prima stava in alto a destra). Resta attaccato al fondo dello schermo mentre si scorre. */}
-          <div className="sticky bottom-0 z-10 -mx-4 mt-2 bg-linear-to-t from-canvas from-60% to-transparent px-4 pt-6 pb-(--tabbar-bottom) lg:-mx-6 lg:px-6 lg:pb-6">
+          <div className="sticky bottom-0 z-10 -mx-4 bg-linear-to-t from-canvas from-60% to-transparent px-4 pt-2 pb-(--tabbar-bottom) lg:-mx-6 lg:px-6 lg:pb-6">
             <button
               type="submit"
               disabled={create.isPending || upload.isPending}

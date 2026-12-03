@@ -17,7 +17,7 @@ const QUICK: Array<[string, string]> = [
 
 export type VoteParse = { ok: true; value: string } | { ok: false; error: string | null };
 
-function evaluate(sign: 1 | -1, text: string): VoteParse {
+export function evaluate(sign: 1 | -1, text: string): VoteParse {
   if (!text.trim()) return { ok: false, error: null };
   const abs = parseShorthand(text);
   if (abs === null) return { ok: false, error: "Valore non valido. Usa numeri interi, es. 150 o 2.500." };
