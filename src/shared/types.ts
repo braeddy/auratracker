@@ -65,7 +65,12 @@ export interface ReactionCount {
 export interface Post {
   id: string;
   author: UserPublic;
+  /** La prima persona del post (uguale a people[0]). */
   target: UserPublic;
+  /** Tutte le persone che il post riguarda, in ordine (dalla 1.7.0 possono essere più di una). */
+  people: UserPublic[];
+  /** A chi va la tua aura: le persone del post di cui sei amico. Vuoto se non puoi darne (o se nel post ci sei anche tu). */
+  recipientIds: string[];
   body: string;
   imageUrl: string | null;
   /** Tipo del file allegato (foto o video), se presente. */
@@ -82,7 +87,7 @@ export interface Post {
   giversCount: number;
   /** La tua aggiunta su questo post, se c'è. */
   myAura: AuraString | null;
-  /** Puoi dare aura adesso: sei amico della persona (non sei lei) e il post è aperto. */
+  /** Puoi dare aura adesso: sei amico di almeno una persona del post (e non ci sei tu) e il post è aperto. */
   canGive: boolean;
   /** Post di prima dell'azzeramento dell'aura: un ricordo, non conta più e non si dà più aura. */
   archived: boolean;
@@ -159,8 +164,10 @@ export interface AppNotification {
   postId: string | null;
   /** Chi ha fatto l'azione (autore del post, chi chiede l'amicizia…). */
   actor: UserPublic | null;
-  /** Di chi parla il post (per le notifiche sui post). */
+  /** Di chi parla il post (per le notifiche sui post): la prima persona. */
   target: UserPublic | null;
+  /** Quante altre persone riguarda il post, oltre a `target`. */
+  othersCount: number;
   read: boolean;
   createdAt: number;
 }

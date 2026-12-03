@@ -1,5 +1,6 @@
 import { useMemo, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router";
+import { joinNames } from "../../shared/people";
 import { LIMITS } from "../../shared/schemas";
 import type { UserPublic } from "../../shared/types";
 import { useFriends } from "../api/friends";
@@ -30,7 +31,11 @@ export function NewPostPage() {
   const create = useCreatePost();
   const navigate = useNavigate();
   const [params] = useSearchParams();
-  const [target, setTarget] = useState<string | null>(params.get("persona"));
+  // Le persone del post, nell'ordine in cui le hai toccate (la prima è quella principale). Dalla 1.7.0 più di una.
+  const [targets, setTargets] = useState<string[]>(() => {
+    const p = params.get("persona");
+    return p ? [p] : [];
+  });
   const [q, setQ] = useState("");
   const [body, setBody] = useState("");
   const [vote, setVote] = useState<VoteParse>({ ok: false, error: null });
@@ -48,14 +53,21 @@ export function NewPostPage() {
   const shown = term ? people.filter((u) => norm(u.displayName).includes(term) || norm(u.username).includes(term)) : people;
   const noFriends = friends.isSuccess && friends.data.friends.length === 0;
 
+  const selfIn = targets.includes(me.id);
   const errors = {
-    target: !target ? "Scegli la persona." : undefined,
+    target: targets.length === 0 ? "Scegli almeno una persona." : undefined,
     body: !body.trim() ? "Racconta cosa è successo." : undefined,
-    // Sui post su di sé l'autore non dà aura: decidono gli amici.
-    vote: target !== me.id && !vote.ok ? (vote.error ?? "Scegli quanta aura dare.") : undefined,
+    // Se nel post ci sei anche tu non dai aura: decidono gli amici.
+    vote: !selfIn && !vote.ok ? (vote.error ?? "Scegli quanta aura dare.") : undefined,
   };
   const valid = !errors.target && !errors.body && !errors.vote;
-  const selected = people.find((u) => u.id === target);
+  const selected = targets.map((id) => people.find((u) => u.id === id)).filter((u): u is UserPublic => !!u);
+  // Nomi brevi delle persone scelte, senza te («Marco», «Marco e Luca»…).
+  const names = joinNames(selected.filter((u) => u.id !== me.id).map((u) => u.displayName.split(" ")[0]!));
+  const multi = targets.length > 1;
+  const full = targets.length >= LIMITS.postPeopleMax;
+  const toggle = (id: string) =>
+    setTargets((cur) => (cur.includes(id) ? cur.filter((x) => x !== id) : cur.length >= LIMITS.postPeopleMax ? cur : [...cur, id]));
 
   return (
     <>
@@ -83,14 +95,16 @@ export function NewPostPage() {
             setTouched(true);
             if (!valid) return;
             create.mutate(
-              { targetUserId: target!, body: body.trim(), proposedValue: target !== me.id && vote.ok ? vote.value : undefined, imageKey: photo?.key },
+              { targetUserIds: targets, body: body.trim(), proposedValue: !selfIn && vote.ok ? vote.value : undefined, imageKey: photo?.key },
               { onSuccess: (p) => navigate(`/p/${p.id}`, { replace: true }) },
             );
           }}
         >
           {/* Come nel tutorial (dalla 1.6.8): una sola scheda con «Su chi?», il racconto e la foto; sotto l'aura. */}
           <div className={cx(card, "p-4")}>
-            <p className="px-1 text-sm font-semibold text-muted">Su chi?</p>
+            <p className="px-1 text-sm font-semibold text-muted">
+              Su chi? <span className="font-normal">{full ? `Al massimo ${LIMITS.postPeopleMax} persone.` : "Puoi sceglierne più di una."}</span>
+            </p>
             {friends.isPending ? (
               <Spinner className="mt-2 text-brand-ink" />
             ) : friends.isError ? (
@@ -113,18 +127,19 @@ export function NewPostPage() {
                     />
                   </div>
                 )}
-                <div className="no-scrollbar -mx-4 mt-2 flex gap-2 overflow-x-auto px-4 pb-1" role="radiogroup" aria-label="Chi riguarda il post">
+                <div className="no-scrollbar -mx-4 mt-2 flex gap-2 overflow-x-auto px-4 pb-1" role="group" aria-label="Chi riguarda il post">
                   {shown.map((u) => {
-                    const on = target === u.id;
+                    const on = targets.includes(u.id);
                     return (
                       <button
                         key={u.id}
                         type="button"
-                        role="radio"
+                        role="checkbox"
                         aria-checked={on}
-                        onClick={() => setTarget(u.id)}
+                        disabled={!on && full}
+                        onClick={() => toggle(u.id)}
                         className={cx(
-                          "inline-flex h-11 shrink-0 items-center gap-2 rounded-full pr-4 pl-1.5 text-base font-semibold transition duration-300 ease-spring active:scale-95",
+                          "inline-flex h-11 shrink-0 items-center gap-2 rounded-full pr-4 pl-1.5 text-base font-semibold transition duration-300 ease-spring active:scale-95 disabled:opacity-40",
                           on ? "bg-brand text-white shadow-[0_6px_16px_-8px_var(--color-brand)]" : "bg-fill text-ink",
                         )}
                       >
@@ -153,7 +168,7 @@ export function NewPostPage() {
                 value={body}
                 onChange={(e) => setBody(e.target.value)}
                 maxLength={LIMITS.postBodyMax}
-                placeholder={selected && selected.id !== me.id ? `Cosa ha fatto ${selected.displayName.split(" ")[0]}?` : "Cosa è successo?"}
+                placeholder={names && !selfIn ? `Cosa ${multi ? "hanno" : "ha"} fatto ${names}?` : "Cosa è successo?"}
                 rows={4}
                 aria-invalid={touched && !!errors.body}
                 className="block min-h-32 w-full resize-none bg-transparent px-4 pt-3 pb-7 text-base leading-relaxed text-ink outline-none placeholder:text-muted"
@@ -194,23 +209,31 @@ export function NewPostPage() {
 
           {/* L'aura: una scheda sua, come nel tutorial */}
           <div className={cx(card, "mt-4 p-4")}>
-            {target === me.id ? (
+            {selfIn ? (
               <>
                 <p className="px-1 text-sm font-semibold text-muted">Aura</p>
-                <p className="mt-1 px-1 text-base">È su di te: non ti dai aura da solo, te la danno i tuoi amici.</p>
+                <p className="mt-1 px-1 text-base">
+                  {multi
+                    ? "Ci sei anche tu: chi è nel post non dà aura, la danno gli amici."
+                    : "È su di te: non ti dai aura da solo, te la danno i tuoi amici."}
+                </p>
               </>
             ) : (
               <>
-                <p className="mb-2 px-1 text-sm font-semibold text-muted">Quanta aura{selected ? ` a ${selected.displayName.split(" ")[0]}` : ""}?</p>
-                <VoteInput big onChange={setVote} subject={selected ? selected.displayName.split(" ")[0] : undefined} />
+                <p className="mb-2 px-1 text-sm font-semibold text-muted">
+                  Quanta aura{names ? ` a ${multi ? "ciascuno" : names}` : ""}?
+                </p>
+                <VoteInput big onChange={setVote} subject={names || undefined} />
                 {touched && !vote.ok && !vote.error && <p className="mt-2 text-center text-sm font-semibold text-bad-ink">{errors.vote}</p>}
               </>
             )}
           </div>
           <p className="mt-2 mb-4 px-2 text-sm text-muted">
-            {target === me.id
+            {selfIn
               ? "I tuoi amici potranno aggiungere o togliere aura quando vogliono."
-              : `L'aura che scegli si somma subito a ${selected ? selected.displayName.split(" ")[0] : "quella della persona"}. Poi anche gli altri suoi amici possono aggiungerne o toglierne.`}
+              : multi
+                ? `L'aura che scegli va a ciascuno: ${names}. Poi anche i loro amici possono aggiungerne o toglierne.`
+                : `L'aura che scegli si somma subito a ${names || "quella della persona"}. Poi anche gli altri suoi amici possono aggiungerne o toglierne.`}
           </p>
 
           {create.error && <ErrorBox error={create.error} />}

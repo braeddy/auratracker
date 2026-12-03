@@ -1,6 +1,15 @@
 /** Novità dell'app, dalla più recente. Aggiornare insieme alla "version" in package.json. */
 export const CHANGELOG: Array<{ version: string; date: string; items: string[] }> = [
   {
+    version: "1.7.0",
+    date: "2026-12-03",
+    items: [
+      "👥 Un post può riguardare più persone: nel nuovo post tocca tutti gli amici che c'entrano (fino a 10), anche insieme a «Io».",
+      "✨ L'aura che scegli va a ciascuno di loro. Gli altri danno aura solo a chi del post è loro amico; chi è nel post non ne dà.",
+      "🖼️ Il post compare nel profilo di tutte le persone, e lo vedono gli amici di ognuna.",
+    ],
+  },
+  {
     version: "1.6.8",
     date: "2026-12-03",
     items: ["✍️ Nuova pagina per creare i post, come nel tutorial: scegli su chi con le pastiglie, racconta cosa è successo, aggiungi una foto e poi decidi quanta aura dare."],

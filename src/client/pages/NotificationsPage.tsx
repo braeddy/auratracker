@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router";
+import { nameAndOthers } from "../../shared/people";
 import type { AppNotification } from "../../shared/types";
 import { useMarkRead, useNotifications } from "../api/notifications";
 import { Avatar } from "../components/Avatar";
@@ -11,7 +12,7 @@ import { usePushState } from "../lib/usePushState";
 
 function describe(n: AppNotification, meId: string) {
   const who = n.actor?.displayName ?? "Qualcuno";
-  const about = !n.target ? "un amico" : n.target.id === meId ? "te" : n.target.displayName;
+  const about = !n.target ? "un amico" : nameAndOthers(n.target.id === meId ? "te" : n.target.displayName, n.othersCount ?? 0);
   switch (n.type) {
     case "post_about_you":
       return { icon: "👀", text: <><b className="font-semibold">{who}</b> ha pubblicato un post su di te. Scopri quanta aura ti ha dato!</> };

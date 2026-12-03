@@ -1,18 +1,38 @@
-import { REACTIONS, type Reaction } from "../../shared/schemas";
-import type { Post, PostStatus, ReactionCount } from "../../shared/types";
+import { LIMITS, REACTIONS, type Reaction } from "../../shared/schemas";
+import type { Post, PostStatus, ReactionCount, UserPublic } from "../../shared/types";
 import { ApiError } from "../lib/errors";
-import { toUserPublic } from "../types";
+import { toUserPublic, type UserRow } from "../types";
 import { FRIEND_IDS_SQL } from "./friends";
 import { mediaTypeOfKey } from "./uploads";
 
+/** Numero massimo di persone in un post (dalla 1.7.0). */
+export const MAX_POST_PEOPLE = LIMITS.postPeopleMax;
+
 /**
- * Chi vede un post: l'autore, la persona interessata e gli amici di entrambi.
+ * L'utente `param` (es. "?2") è una delle persone del post con alias `p`:
+ * la prima (target_user_id) o una delle altre (feed_post_people, dalla 1.7.0).
+ */
+export const personSql = (param: string) =>
+  `(p.target_user_id = ${param} OR EXISTS (SELECT 1 FROM feed_post_people pp WHERE pp.post_id = p.id AND pp.user_id = ${param}))`;
+
+/** Almeno una persona del post con alias `p` è amica di ?1. */
+export const FRIEND_OF_A_PERSON_SQL = `(p.target_user_id IN (${FRIEND_IDS_SQL})
+   OR EXISTS (SELECT 1 FROM feed_post_people pp WHERE pp.post_id = p.id AND pp.user_id IN (${FRIEND_IDS_SQL})))`;
+
+/**
+ * Chi vede un post: l'autore, le persone del post e gli amici di tutti loro.
  * In più chi era tra gli aventi diritto delle vecchie votazioni (post copiati dai gruppi).
  * SQL booleano sul post con alias `p`; ?1 = utente che guarda.
  */
-export const VISIBLE_SQL = `(p.author_id = ?1 OR p.target_user_id = ?1
-   OR p.author_id IN (${FRIEND_IDS_SQL}) OR p.target_user_id IN (${FRIEND_IDS_SQL})
+export const VISIBLE_SQL = `(p.author_id = ?1 OR ${personSql("?1")}
+   OR p.author_id IN (${FRIEND_IDS_SQL}) OR ${FRIEND_OF_A_PERSON_SQL}
    OR EXISTS (SELECT 1 FROM feed_post_voters fv WHERE fv.post_id = p.id AND fv.user_id = ?1))`;
+
+/** Persone del post in ordine: la prima e poi le altre. */
+export async function postPeopleIds(db: D1Database, postId: string, targetUserId: string): Promise<string[]> {
+  const { results } = await db.prepare("SELECT user_id FROM feed_post_people WHERE post_id = ? ORDER BY position").bind(postId).all<{ user_id: string }>();
+  return [targetUserId, ...results.map((r) => r.user_id)];
+}
 
 interface PostRow {
   id: string;
@@ -38,6 +58,7 @@ interface PostRow {
   given_total: string | null;
   my_vote: string | null;
   is_friend: number;
+  am_person: number;
   comment_count: number;
 }
 
@@ -51,17 +72,28 @@ const POST_SELECT = `
          (SELECT CAST(SUM(CAST(v.value AS INTEGER)) AS TEXT) FROM feed_votes v WHERE v.post_id = p.id) AS given_total,
          (SELECT v.value FROM feed_votes v WHERE v.post_id = p.id AND v.user_id = ?1) AS my_vote,
          p.target_user_id IN (${FRIEND_IDS_SQL}) AS is_friend,
+         ${personSql("?1")} AS am_person,
          (SELECT COUNT(*) FROM feed_comments c WHERE c.post_id = p.id) AS comment_count
     FROM feed_posts p
     JOIN users a ON a.id = p.author_id
     JOIN users t ON t.id = p.target_user_id`;
 
-function serialize(r: PostRow, meId: string, reactions: ReactionCount[]): Post {
+interface ExtraPerson {
+  user: UserPublic;
+  isFriend: boolean;
+}
+
+function serialize(r: PostRow, reactions: ReactionCount[], extra: ExtraPerson[]): Post {
   const open = r.status === "open";
+  const target = toUserPublic({ id: r.t_id, username: r.t_username, display_name: r.t_display_name, avatar_key: r.t_avatar_key });
+  // A chi va la mia aura: le persone del post di cui sono amico (nessuna se ci sono anch'io).
+  const recipientIds = r.am_person ? [] : [...(r.is_friend ? [target.id] : []), ...extra.filter((e) => e.isFriend).map((e) => e.user.id)];
   return {
     id: r.id,
     author: toUserPublic({ id: r.a_id, username: r.a_username, display_name: r.a_display_name, avatar_key: r.a_avatar_key }),
-    target: toUserPublic({ id: r.t_id, username: r.t_username, display_name: r.t_display_name, avatar_key: r.t_avatar_key }),
+    target,
+    people: [target, ...extra.map((e) => e.user)],
+    recipientIds,
     body: r.body,
     imageUrl: r.image_key ? `/api/files/${r.image_key}` : null,
     mediaType: mediaTypeOfKey(r.image_key),
@@ -71,7 +103,7 @@ function serialize(r: PostRow, meId: string, reactions: ReactionCount[]): Post {
     auraTotal: open ? (r.given_total ?? "0") : (r.result_avg ?? "0"),
     giversCount: open ? r.givers_count : (r.result_voters ?? r.givers_count),
     myAura: r.my_vote,
-    canGive: open && r.archived_at === null && r.t_id !== meId && !!r.is_friend,
+    canGive: open && r.archived_at === null && recipientIds.length > 0,
     archived: r.archived_at !== null,
     result:
       r.status === "closed" && r.result_avg !== null
@@ -102,11 +134,33 @@ async function loadReactions(db: D1Database, postIds: string[], meId: string) {
   return map;
 }
 
+/** Le persone oltre la prima di ogni post, in ordine, con «è amica di chi guarda». */
+async function loadExtraPeople(db: D1Database, postIds: string[], meId: string) {
+  const map = new Map<string, ExtraPerson[]>();
+  if (postIds.length === 0) return map;
+  const placeholders = postIds.map((_, i) => `?${i + 2}`).join(",");
+  const { results } = await db
+    .prepare(
+      `SELECT pp.post_id, u.id, u.username, u.display_name, u.avatar_key, u.id IN (${FRIEND_IDS_SQL}) AS is_friend
+         FROM feed_post_people pp JOIN users u ON u.id = pp.user_id
+        WHERE pp.post_id IN (${placeholders}) ORDER BY pp.post_id, pp.position`,
+    )
+    .bind(meId, ...postIds)
+    .all<UserRow & { post_id: string; is_friend: number }>();
+  for (const r of results) {
+    const list = map.get(r.post_id) ?? [];
+    list.push({ user: toUserPublic(r), isFriend: !!r.is_friend });
+    map.set(r.post_id, list);
+  }
+  return map;
+}
+
 /** Post che soddisfano `where` (parametri da ?2 in poi) e che `meId` può vedere, già serializzati. */
 export async function queryPosts(db: D1Database, meId: string, where: string, binds: unknown[], tail = ""): Promise<Post[]> {
   const { results } = await db.prepare(`${POST_SELECT} WHERE ${VISIBLE_SQL} AND (${where}) ${tail}`).bind(meId, ...binds).all<PostRow>();
-  const reactions = await loadReactions(db, results.map((r) => r.id), meId);
-  return results.map((r) => serialize(r, meId, reactions.get(r.id) ?? []));
+  const ids = results.map((r) => r.id);
+  const [reactions, extra] = await Promise.all([loadReactions(db, ids, meId), loadExtraPeople(db, ids, meId)]);
+  return results.map((r) => serialize(r, reactions.get(r.id) ?? [], extra.get(r.id) ?? []));
 }
 
 export async function getPost(db: D1Database, meId: string, postId: string): Promise<Post | null> {

@@ -15,7 +15,7 @@ const marco = { id: "demo-marco", displayName: "Marco", avatarUrl: null };
 
 const steps = [
   { emoji: "👋", title: "Aggiungi i tuoi amici", text: "Li cerchi per @username e mandi una richiesta." },
-  { emoji: "✍️", title: "Racconta cosa è successo", text: "Scegli un amico, scrivi il fatto e, se vuoi, aggiungi una foto o un video." },
+  { emoji: "✍️", title: "Racconta cosa è successo", text: "Scegli uno o più amici, scrivi il fatto e, se vuoi, aggiungi una foto o un video." },
   { emoji: "✨", title: "Dai aura", text: "Da −1.000 a +1.000. Anche gli altri suoi amici possono aggiungerne o toglierne." },
 ];
 

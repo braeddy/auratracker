@@ -1,7 +1,8 @@
-import { useState } from "react";
+import { Fragment, useState } from "react";
 import type { MouseEvent } from "react";
 import { Link, useNavigate } from "react-router";
 import { formatFull } from "../../shared/aura";
+import { joinNames } from "../../shared/people";
 import type { Post } from "../../shared/types";
 import { useGiveAura } from "../api/posts";
 import { useCurrentUser } from "../lib/currentUser";
@@ -19,26 +20,69 @@ export const profileLink = (userId: string) => `/u/${userId}`;
 /** Puoi dare aura e non l'hai ancora fatto. */
 export const canStillGive = (post: Post) => post.canGive && post.myAura === null;
 
+const firstName = (name: string) => name.split(" ")[0]!;
+
+/** Nomi brevi di chi riceve la tua aura su questo post («Marco», «Marco e Luca», «tutti e 3»). */
+export function recipientsLabel(post: Post) {
+  const recipients = post.people.filter((u) => post.recipientIds.includes(u.id));
+  if (recipients.length > 2 && recipients.length === post.people.length) return `tutti e ${recipients.length}`;
+  return joinNames(recipients.map((u) => firstName(u.displayName)));
+}
+
+/** Foto profilo delle persone del post: una sola, o le prime due sovrapposte (con «+N» se sono di più). */
+function PeopleAvatars({ post, onDark }: { post: Post; onDark: boolean }) {
+  const [first, second] = post.people;
+  if (!second) {
+    return (
+      <Link to={profileLink(first!.id)} className="shrink-0">
+        <Avatar user={first!} size={52} />
+      </Link>
+    );
+  }
+  const ring = onDark ? "ring-hero" : "ring-card";
+  const more = post.people.length - 2;
+  return (
+    <span className="relative block size-[3.25rem] shrink-0">
+      <Link to={profileLink(first!.id)} className="absolute top-0 left-0">
+        <Avatar user={first!} size={36} className={cx("ring-2", ring)} />
+      </Link>
+      <Link to={profileLink(second.id)} className="absolute right-0 bottom-0">
+        <Avatar user={second} size={36} className={cx("ring-2", ring)} />
+      </Link>
+      {more > 0 && (
+        <span
+          className={cx(
+            "absolute -right-1.5 -bottom-1.5 grid min-w-6 place-items-center rounded-full bg-brand px-1 text-xs leading-6 font-bold text-white ring-2",
+            ring,
+          )}
+        >
+          +{more}
+        </span>
+      )}
+    </span>
+  );
+}
+
 /**
- * Chi riguarda il post e chi l'ha scritto.
- * Con `linkNames={false}` (scheda del feed) i nomi non sono link: toccarli apre il post. La foto profilo resta un link.
+ * Chi riguarda il post (una o più persone) e chi l'ha scritto.
+ * Con `linkNames={false}` (scheda del feed) i nomi non sono link: toccarli apre il post. Le foto profilo restano link.
  */
 export function PostHeader({ post, onDark = false, linkNames = true }: { post: Post; onDark?: boolean; linkNames?: boolean }) {
   const now = useNow();
-  const sameUser = post.author.id === post.target.id;
+  const authorIn = post.people.some((u) => u.id === post.author.id);
+  const sameUser = authorIn && post.people.length === 1;
   return (
     <header className="flex items-center gap-3">
-      <Link to={profileLink(post.target.id)} className="shrink-0">
-        <Avatar user={post.target} size={52} />
-      </Link>
+      <PeopleAvatars post={post} onDark={onDark} />
       <div className="min-w-0 flex-1">
-        {linkNames ? (
-          <Link to={profileLink(post.target.id)} className="block font-semibold break-words">
-            {post.target.displayName}
-          </Link>
-        ) : (
-          <p className="font-semibold break-words">{post.target.displayName}</p>
-        )}
+        <p className="font-semibold break-words">
+          {post.people.map((u, i) => (
+            <Fragment key={u.id}>
+              {i > 0 && (i === post.people.length - 1 ? " e " : ", ")}
+              {linkNames ? <Link to={profileLink(u.id)}>{u.displayName}</Link> : u.displayName}
+            </Fragment>
+          ))}
+        </p>
         <p className={cx("text-sm", onDark ? "text-white/75" : "text-muted")}>
           {sameUser ? "su sé stesso" : <>da {linkNames ? <Link to={profileLink(post.author.id)}>{post.author.displayName}</Link> : post.author.displayName}</>} ·{" "}
           {timeAgo(post.createdAt, now)}
@@ -94,8 +138,15 @@ export function GiveArea({ post, primary = false }: { post: Post; primary?: bool
   }
   if (post.status !== "open") return null;
   if (!post.canGive) {
-    if (post.target.id === me.id) return <p className="text-base text-muted">È su di te: l'aura te la danno i tuoi amici.</p>;
-    return <p className="text-base text-muted">Possono dare aura gli amici di {post.target.displayName.split(" ")[0]}.</p>;
+    const multi = post.people.length > 1;
+    if (post.people.some((u) => u.id === me.id)) {
+      return (
+        <p className="text-base text-muted">
+          {multi ? "Ci sei anche tu: l'aura la danno gli amici di chi è nel post." : "È su di te: l'aura te la danno i tuoi amici."}
+        </p>
+      );
+    }
+    return <p className="text-base text-muted">Possono dare aura gli amici di {joinNames(post.people.map((u) => firstName(u.displayName)))}.</p>;
   }
   if (post.myAura !== null && !editing) {
     return (
@@ -122,7 +173,7 @@ export function GiveArea({ post, primary = false }: { post: Post; primary?: bool
   if (!primary && !editing) {
     return (
       <Button variant="dark" className="w-full" onClick={() => setEditing(true)}>
-        <SparkIcon className="size-5" /> Dai aura a {post.target.displayName.split(" ")[0]}
+        <SparkIcon className="size-5" /> Dai aura a {recipientsLabel(post)}
       </Button>
     );
   }
@@ -147,7 +198,14 @@ function GiveForm({ post, primary, onDone, onCancel }: { post: Post; primary: bo
         if (parsed.ok) give.mutate(parsed.value, { onSuccess: onDone });
       }}
     >
-      <VoteInput initial={post.myAura} onChange={setParsed} subject={post.target.displayName.split(" ")[0]} />
+      <VoteInput initial={post.myAura} onChange={setParsed} subject={recipientsLabel(post)} />
+      {post.people.length > 1 && (
+        <p className="text-sm text-muted">
+          {post.recipientIds.length === post.people.length
+            ? "La tua aura va a ciascuna persona del post."
+            : `La tua aura va solo a chi è tuo amico: ${joinNames(post.people.filter((u) => post.recipientIds.includes(u.id)).map((u) => firstName(u.displayName)))}.`}
+        </p>
+      )}
       {give.error && <ErrorBox error={give.error} />}
       <div className={cx("grid gap-2", onCancel ? "grid-cols-2" : "grid-cols-1")}>
         {onCancel && (

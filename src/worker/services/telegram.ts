@@ -10,6 +10,7 @@
  * - TELEGRAM_WEBHOOK_SECRET: stringa casuale che Telegram rimanda in ogni chiamata al webhook.
  */
 import { compareAura, formatFull } from "../../shared/aura";
+import { personSql } from "./posts";
 
 export type TelegramEnv = Env & {
   TELEGRAM_BOT_TOKEN?: string;
@@ -183,8 +184,8 @@ export async function buildUserInfo(db: D1Database, rawUsername: string): Promis
   if (!u) return `Nessun utente @${escapeHtml(username)}.`;
   const [friends, about, written, given, lastSession, devices] = await Promise.all([
     count(db, "SELECT COUNT(*) AS n FROM friendships WHERE status = 'accepted' AND (user_a = ?1 OR user_b = ?1)", u.id),
-    count(db, "SELECT COUNT(*) AS n FROM feed_posts WHERE target_user_id = ? AND archived_at IS NULL", u.id),
-    count(db, "SELECT COUNT(*) AS n FROM feed_posts WHERE author_id = ? AND target_user_id <> author_id AND archived_at IS NULL", u.id),
+    count(db, `SELECT COUNT(*) AS n FROM feed_posts p WHERE ${personSql("?1")} AND p.archived_at IS NULL`, u.id),
+    count(db, `SELECT COUNT(*) AS n FROM feed_posts p WHERE p.author_id = ?1 AND NOT ${personSql("?1")} AND p.archived_at IS NULL`, u.id),
     count(db, "SELECT COUNT(*) AS n FROM feed_votes WHERE user_id = ?", u.id),
     db.prepare("SELECT MAX(created_at) AS t FROM sessions WHERE user_id = ?").bind(u.id).first<{ t: number | null }>(),
     count(db, "SELECT COUNT(*) AS n FROM push_subscriptions WHERE user_id = ?", u.id),
@@ -219,7 +220,8 @@ export async function buildRecentPosts(db: D1Database, limit = 5): Promise<strin
   const rows = await db
     .prepare(
       `SELECT p.body, p.created_at, p.image_key, a.username AS author, t.username AS target,
-              (SELECT COUNT(*) FROM feed_votes v WHERE v.post_id = p.id) AS votes
+              (SELECT COUNT(*) FROM feed_votes v WHERE v.post_id = p.id) AS votes,
+              (SELECT COUNT(*) FROM feed_post_people pp WHERE pp.post_id = p.id) AS others
          FROM feed_posts p
          JOIN users a ON a.id = p.author_id
          JOIN users t ON t.id = p.target_user_id
@@ -227,11 +229,12 @@ export async function buildRecentPosts(db: D1Database, limit = 5): Promise<strin
         ORDER BY p.created_at DESC LIMIT ?`,
     )
     .bind(limit)
-    .all<{ body: string; created_at: number; image_key: string | null; author: string; target: string; votes: number }>();
+    .all<{ body: string; created_at: number; image_key: string | null; author: string; target: string; votes: number; others: number }>();
   if (!rows.results.length) return "Ancora nessun post in questa stagione.";
   return `<b>Ultimi post</b>\n${rows.results
     .map((p) => {
-      const who = p.author === p.target ? `@${escapeHtml(p.author)} su di sé` : `@${escapeHtml(p.author)} su @${escapeHtml(p.target)}`;
+      const others = p.others ? ` e altri ${p.others}` : "";
+      const who = p.author === p.target && !p.others ? `@${escapeHtml(p.author)} su di sé` : `@${escapeHtml(p.author)} su @${escapeHtml(p.target)}${others}`;
       const media = p.image_key ? " 📷" : "";
       return `• ${formatDate(p.created_at)} · ${who}${media} · ${p.votes} aura\n  «${escapeHtml(truncate(p.body, 120))}»`;
     })

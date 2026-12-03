@@ -18,7 +18,8 @@ notificationRoutes.get("/", async (c) => {
   const { results } = await c.env.DB.prepare(
     `SELECT n.id, n.type, n.post_id, n.read_at, n.created_at,
             a.id AS a_id, a.username AS a_username, a.display_name AS a_display_name, a.avatar_key AS a_avatar_key,
-            t.id AS t_id, t.username AS t_username, t.display_name AS t_display_name, t.avatar_key AS t_avatar_key
+            t.id AS t_id, t.username AS t_username, t.display_name AS t_display_name, t.avatar_key AS t_avatar_key,
+            (SELECT COUNT(*) FROM feed_post_people pp WHERE pp.post_id = n.post_id) AS others
        FROM user_notifications n
        LEFT JOIN users a ON a.id = n.actor_id
        LEFT JOIN feed_posts p ON p.id = n.post_id
@@ -42,6 +43,7 @@ notificationRoutes.get("/", async (c) => {
       t_username: string | null;
       t_display_name: string | null;
       t_avatar_key: string | null;
+      others: number;
     }>();
   const user = (id: string | null, username: string | null, name: string | null, avatar: string | null) =>
     id ? toUserPublic({ id, username: username!, display_name: name!, avatar_key: avatar }) : null;
@@ -53,6 +55,7 @@ notificationRoutes.get("/", async (c) => {
     createdAt: r.created_at,
     actor: user(r.a_id, r.a_username, r.a_display_name, r.a_avatar_key),
     target: user(r.t_id, r.t_username, r.t_display_name, r.t_avatar_key),
+    othersCount: r.others,
   }));
   const last = items.at(-1);
   const page: Page<AppNotification> = { items, nextCursor: results.length > PAGE_SIZE && last ? encodeCursor(last.createdAt, last.id) : null };

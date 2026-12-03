@@ -1,3 +1,4 @@
+import { joinNames } from "../../shared/people";
 import { Link, useNavigate, useParams } from "react-router";
 import { useDeletePost, useGivers, usePost } from "../api/posts";
 import { AuraNumber } from "../components/AuraNumber";
@@ -118,7 +119,7 @@ export function PostPage() {
               onClick={() => {
                 const msg =
                   p.auraTotal !== "0"
-                    ? `Eliminare il post? L'aura che ha portato a ${p.target.displayName} viene tolta, insieme a commenti e reazioni. Non si può annullare.`
+                    ? `Eliminare il post? L'aura che ha portato a ${joinNames(p.people.map((u) => u.displayName))} viene tolta, insieme a commenti e reazioni. Non si può annullare.`
                     : "Eliminare il post? Spariscono anche commenti e reazioni. Non si può annullare.";
                 if (confirm(msg)) remove.mutate(p.id, { onSuccess: () => navigate("/", { replace: true }) });
               }}

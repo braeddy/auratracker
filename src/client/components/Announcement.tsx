@@ -3,7 +3,7 @@ import { openTutorial } from "../lib/tutorial";
 import { CloseIcon } from "./icons";
 
 /** Annuncio dell'ultima versione: compare nella Home finché non lo chiudi con la croce, poi mai più (su questo dispositivo). */
-const KEY = "aura:annuncio:1.5.0";
+const KEY = "aura:annuncio:1.7.0";
 
 function seen() {
   try {
@@ -31,7 +31,7 @@ export function Announcement() {
   };
   return (
     <section
-      aria-label="Novità della versione 1.5"
+      aria-label="Novità della versione 1.7"
       className="animate-rise-in relative mb-6 rounded-2xl bg-brand-soft p-4 pr-14"
     >
       <button
@@ -43,21 +43,21 @@ export function Announcement() {
         <CloseIcon className="size-5" />
       </button>
       <p className="text-sm font-semibold text-brand-ink">
-        Novità · versione 1.5 ✨
+        Novità · versione 1.7 ✨
       </p>
       <h2 className="mt-1 text-lg leading-snug font-bold">
-        Come funziona AuraTracker
+        Post su più persone
       </h2>
       <ul className="mt-2 space-y-1 text-base leading-snug">
         <li>
-          🧭 Un tutorial di pochi passi spiega amici, post, aura, profilo e
-          gruppi.
+          👥 Nel nuovo post puoi scegliere più amici insieme (anche con «Io»).
         </li>
         <li>
-          ⚙️ Puoi rivederlo quando vuoi da «Modifica profilo» → «Come funziona».
+          ✨ L'aura che scegli va a ciascuno di loro; gli altri la danno a chi
+          del post è loro amico.
         </li>
         <li>
-          🖼️ Nel profilo i post sono in griglia, e la Home ora è solo il feed.
+          🧭 Il tutorial resta in «Modifica profilo» → «Come funziona».
         </li>
       </ul>
       <button

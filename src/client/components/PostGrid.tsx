@@ -1,5 +1,6 @@
 import { Link } from "react-router";
 import { formatCompact, formatFull } from "../../shared/aura";
+import { joinNames } from "../../shared/people";
 import type { Post } from "../../shared/types";
 import { VideoIcon } from "./icons";
 import { cx } from "./ui";
@@ -25,9 +26,14 @@ export function PostGrid({ posts, by }: { posts: Post[]; by: "about" | "author" 
 
 function PostTile({ post, by }: { post: Post; by: "about" | "author" }) {
   // Nella scheda «Scritti» conta su chi è il post, in «Su …» chi l'ha scritto.
-  const other = by === "author" ? post.target : post.author;
-  const otherFirst = other.displayName.split(" ")[0]!;
-  const otherLabel = by === "author" ? `su ${otherFirst}` : post.author.id === post.target.id ? "da sé" : `da ${otherFirst}`;
+  const first = (name: string) => name.split(" ")[0]!;
+  const authorIn = post.people.some((u) => u.id === post.author.id);
+  const otherLabel =
+    by === "author"
+      ? `su ${joinNames(post.people.map((u) => first(u.displayName)))}`
+      : authorIn && post.people.length === 1
+        ? "da sé"
+        : `da ${first(post.author.displayName)}`;
   const total = BigInt(post.auraTotal);
   const kind = post.mediaType === "video" ? "Video" : post.imageUrl ? "Foto" : "Post";
   const excerpt = post.body ? `: ${post.body.slice(0, 80).replace(/[.!?…\s]+$/, "")}` : "";

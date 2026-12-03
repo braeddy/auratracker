@@ -12,6 +12,8 @@ export const LIMITS = {
   groupDescriptionMax: 280,
   postBodyMax: 500,
   commentMax: 300,
+  /** Persone in un post (dalla 1.7.0). */
+  postPeopleMax: 10,
 } as const;
 
 export const REACTIONS = ["🔥", "💀", "😂", "👑", "🤡"] as const;
@@ -87,7 +89,10 @@ export const memberRoleSchema = z.object({
 });
 
 export const createPostSchema = z.object({
-  targetUserId: z.string().min(1, { error: "Scegli il membro interessato." }).max(64),
+  /** Le persone del post, la prima in testa (dalla 1.7.0; al massimo 10, il server lo controlla). */
+  targetUserIds: z.array(z.string().min(1).max(64)).min(1, { error: "Scegli la persona." }).max(20).optional(),
+  /** Una persona sola: come prima della 1.7.0 (per le app non ancora aggiornate). */
+  targetUserId: z.string().min(1, { error: "Scegli la persona." }).max(64).optional(),
   body: trimmed(LIMITS.postBodyMax, "Testo"),
   /** L'aura che dà l'autore (la sua aggiunta). Non serve se il post è su di sé. */
   proposedValue: voteValueSchema.optional(),

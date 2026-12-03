@@ -29,6 +29,13 @@ export function isGuardFailure(err: unknown) {
  * Un'aggiunta portata a "0" viene poi cancellata.
  */
 export async function applyContribution(db: D1Database, postId: string, userId: string, now = Date.now()): Promise<boolean> {
+  const main = await applySingle(db, postId, userId, now);
+  const shares = await applyShares(db, postId, userId, now);
+  return main && shares;
+}
+
+/** Post con una persona sola: l'aggiunta va tutta a lei (feed_votes.value/applied). */
+async function applySingle(db: D1Database, postId: string, userId: string, now: number): Promise<boolean> {
   for (let attempt = 0; attempt < MAX_ATTEMPTS; attempt++) {
     const row = await db
       .prepare(
@@ -81,6 +88,72 @@ export async function applyContribution(db: D1Database, postId: string, userId: 
   return false;
 }
 
+/**
+ * Post con più persone (dalla 1.7.0): l'aggiunta arriva a ogni persona di cui chi la dà è amico,
+ * una riga per persona in feed_vote_shares (value = quanto deve arrivare, applied = quanto è già arrivato).
+ * Stesse garanzie di applySingle: tutte le persone cambiano insieme in un batch, con una guardia per riga.
+ * (In questi post feed_votes.applied è sempre uguale a value: lì applySingle non fa nulla.)
+ */
+async function applyShares(db: D1Database, postId: string, voterId: string, now: number): Promise<boolean> {
+  for (let attempt = 0; attempt < MAX_ATTEMPTS; attempt++) {
+    const { results: rows } = await db
+      .prepare(
+        `SELECT s.user_id, s.value, s.applied
+           FROM feed_vote_shares s JOIN feed_posts p ON p.id = s.post_id
+          WHERE s.post_id = ? AND s.voter_id = ? AND p.status = 'open' AND p.archived_at IS NULL
+            AND (s.applied IS NOT s.value OR s.value = '0')`,
+      )
+      .bind(postId, voterId)
+      .all<{ user_id: string; value: string; applied: string | null }>();
+    if (rows.length === 0) return true;
+    const stmts: D1PreparedStatement[] = [];
+    for (const row of rows) {
+      const delta = BigInt(row.value) - BigInt(row.applied ?? "0");
+      stmts.push(
+        guard(
+          db,
+          "EXISTS (SELECT 1 FROM feed_vote_shares WHERE post_id = ? AND voter_id = ? AND user_id = ? AND value = ? AND applied IS ?)",
+          postId,
+          voterId,
+          row.user_id,
+          row.value,
+          row.applied,
+        ),
+      );
+      if (delta !== 0n) {
+        stmts.push(
+          db
+            .prepare(
+              `UPDATE users SET aura = CAST(CAST(aura AS INTEGER) + ?1 AS TEXT), aura_sort = CAST(CAST(aura AS INTEGER) + ?1 AS REAL)
+                WHERE id = ?2`,
+            )
+            .bind(delta.toString(), row.user_id),
+          db
+            .prepare(
+              `INSERT INTO aura_events (id, user_id, post_id, actor_id, delta, total_after, total_after_sort, created_at)
+               SELECT ?, id, ?, ?, ?, aura, aura_sort, ? FROM users WHERE id = ?`,
+            )
+            .bind(crypto.randomUUID(), postId, voterId, delta.toString(), now, row.user_id),
+        );
+      }
+      stmts.push(
+        row.value === "0"
+          ? db.prepare("DELETE FROM feed_vote_shares WHERE post_id = ? AND voter_id = ? AND user_id = ?").bind(postId, voterId, row.user_id)
+          : db.prepare("UPDATE feed_vote_shares SET applied = value WHERE post_id = ? AND voter_id = ? AND user_id = ?").bind(postId, voterId, row.user_id),
+      );
+    }
+    try {
+      await db.batch(stmts);
+      return true;
+    } catch (err) {
+      if (!isGuardFailure(err)) throw err;
+      await pause(attempt);
+    }
+  }
+  console.warn(`Aggiunta di aura (più persone) sul post ${postId} rimandata al cron dopo ${MAX_ATTEMPTS} tentativi`);
+  return false;
+}
+
 /** Riallinea le aggiunte non ancora sommate (per es. i voti dei post vecchi ancora aperti). Lo esegue il cron. */
 export async function applyPendingContributions(db: D1Database, limit = 300) {
   const { results } = await db
@@ -91,6 +164,15 @@ export async function applyPendingContributions(db: D1Database, limit = 300) {
     )
     .bind(limit)
     .all<{ post_id: string; user_id: string }>();
+  const { results: shares } = await db
+    .prepare(
+      `SELECT s.post_id, s.voter_id AS user_id FROM feed_vote_shares s JOIN feed_posts p ON p.id = s.post_id
+        WHERE p.status = 'open' AND p.archived_at IS NULL AND (s.applied IS NOT s.value OR s.value = '0')
+        GROUP BY s.post_id, s.voter_id ORDER BY MIN(s.updated_at) LIMIT ?`,
+    )
+    .bind(limit)
+    .all<{ post_id: string; user_id: string }>();
   for (const r of results) await applyContribution(db, r.post_id, r.user_id);
-  return results.length;
+  for (const r of shares) await applyShares(db, r.post_id, r.user_id, Date.now());
+  return results.length + shares.length;
 }

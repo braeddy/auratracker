@@ -22,14 +22,21 @@ Il README spiega installazione, deploy e regole del gioco nel dettaglio; qui c'�
 - **Aura sempre esatta:** si scambia come stringa decimale (JSON e database) e i calcoli si fanno con `BigInt` (`src/shared/aura.ts`). `aura_sort REAL` serve solo agli indici; l'ordinamento vero si fa con `compareAura`.
 - **Mai `dangerouslySetInnerHTML`.**
 
-## Le regole del gioco oggi (versione 1.6.8)
+## Le regole del gioco oggi (versione 1.7.0)
 
 - Social tra amici: amicizie con richiesta e accettazione, ricerca solo per @username.
 - **Home:** solo il feed dei post scritti da un amico o su un amico (e su di te), dal più recente. Dalla 1.4.7 niente riquadro scuro in alto (aura, «post che aspettano la tua aura», scorciatoie): ripeteva il profilo e la barra in basso. `GET /api/me/summary` e `useMeSummary` restano, ma la Home non li usa più.
-- **Post** (`+` → `/nuovo`): scegli un amico o «Io», scrivi cosa è successo, foto o video facoltativi, scegli l'aura. I post non appartengono ai gruppi.
-  - Dalla 1.6.8 `NewPostPage` riprende la schermata del tutorial (`PostArt` in `Tutorial.tsx`): una scheda bianca con «Su chi?» a pastiglie (foto e nome, quella scelta viola; ricerca sopra con più di 6 persone), il racconto in un riquadro grigio con il contatore dentro (il testo di esempio dice «Cosa ha fatto <nome>?») e la riga «Aggiungi una foto o un video»; sotto, una scheda «Quanta aura a <nome>?» con `VoteInput big`. Su Android la riga ha tre riquadri (fotocamera, videocamera, galleria).
+- **Post** (`+` → `/nuovo`): scegli uno o più amici e/o «Io», scrivi cosa è successo, foto o video facoltativi, scegli l'aura. I post non appartengono ai gruppi.
+  - Dalla 1.6.8 `NewPostPage` riprende la schermata del tutorial (`PostArt` in `Tutorial.tsx`): una scheda bianca con «Su chi?» a pastiglie (foto e nome, quella scelta viola; ricerca sopra con più di 6 persone), il racconto in un riquadro grigio con il contatore dentro (il testo di esempio dice «Cosa ha fatto <nome>?») e la riga «Aggiungi una foto o un video»; sotto, una scheda «Quanta aura a <nome>?» con `VoteInput big`. Su Android la riga ha tre riquadri (fotocamera, videocamera, galleria). Dalla 1.7.0 le pastiglie si accendono e spengono a ogni tocco (`role="checkbox"`, più persone; «Quanta aura a ciascuno?» se sono più di una).
+- **Post su più persone** (dalla 1.7.0, migrazione 0011): fino a 10 (`LIMITS.postPeopleMax`); `POST /api/posts` accetta `targetUserIds` (e ancora `targetUserId` per le app vecchie).
+  - La prima persona resta in `feed_posts.target_user_id`; le altre in `feed_post_people` (posizione 1, 2…). I post con una persona sola non hanno righe lì e seguono esattamente il percorso di prima.
+  - Chi è nel post non dà aura (nemmeno alle altre persone; se c'è l'autore, l'autore non ne dà). Dà aura chi è amico di almeno una persona; la sua aggiunta (una sola, `feed_votes`) arriva a ciascuna persona di cui è amico **al momento in cui la dà o la cambia**. Toglierla la toglie a tutti.
+  - Quanto deve arrivare e quanto è arrivato a ciascuna: `feed_vote_shares` (`value`/`applied` per persona). In questi post `feed_votes.applied` è sempre uguale a `value`, così il vecchio percorso non somma nulla.
+  - Nel `Post` ci sono `people` (tutte, la prima uguale a `target`) e `recipientIds` (a chi va la tua aura). `auraTotal` è la somma delle aggiunte sul post: una persona di cui non tutti sono amici può averne ricevuta meno.
+  - SQL: `personSql(param)` («è una delle persone») e `FRIEND_OF_A_PERSON_SQL` in `services/posts.ts`; li usano visibilità, feed `?user=`/`?author=`, numeri del profilo, «post che aspettano la tua aura» e Telegram. Eliminare il post ricalcola l'aura e lo storico di ogni persona.
+  - Notifiche: `post_about_you` a ogni persona, `vote_needed` agli amici di almeno una; `othersCount` (e `others` nelle push) per scrivere «Marco e altre 2 persone» (`src/shared/people.ts`).
 - **Aura diretta, niente votazioni:**
-  - danno aura gli amici di adesso della persona, mai la persona stessa;
+  - danno aura gli amici di adesso della persona, mai la persona stessa (con più persone vedi sopra);
   - una sola aggiunta a testa per post (riga in `feed_votes`), che si può cambiare o togliere;
   - ogni modifica sposta subito `users.aura` della differenza;
   - l'aura scelta dall'autore è la sua aggiunta; sui post su di sé l'autore non ne dà;
@@ -56,7 +63,7 @@ Un solo Cloudflare Worker serve sia l'API (Hono, `basePath /api`) sia la SPA Rea
 | Servizi | `src/worker/services/*`: `contributions.ts` (aggiunte di aura), `posts.ts` (visibilità, serializzazione), `friends.ts`, `notifications.ts`, `push.ts`, `season.ts`, `uploads.ts` |
 | Condiviso client/server | `src/shared/` (aura BigInt, schemi Zod, tipi) |
 | Client | `src/client/` (React, React Router, TanStack Query, Tailwind); API in `src/client/api/`, pagine in `src/client/pages/` |
-| Database | D1 `auratracker-db`, migrazioni in `migrations/` (0001…0010) |
+| Database | D1 `auratracker-db`, migrazioni in `migrations/` (0001…0011) |
 | File | R2 `auratracker-media` (foto, video, avatar), serviti da `/api/files/*` con controllo di visibilità |
 | Cron | ogni 5 minuti: somma le aggiunte rimaste indietro, pulisce sessioni e upload orfani, invia le push; alle 7:00 UTC il riepilogo del bot Telegram |
 
@@ -64,6 +71,7 @@ Un solo Cloudflare Worker serve sia l'API (Hono, `basePath /api`) sia la SPA Rea
 
 - `users` (con `aura` e `aura_sort`) e `friendships` (coppia con `user_a < user_b`).
 - `feed_posts`, `feed_votes` (le aggiunte; `applied` = quanto è già sommato all'aura), `feed_comments`, `feed_reactions`.
+- `feed_post_people` (le persone oltre la prima) e `feed_vote_shares` (le aggiunte divise per persona), dalla 1.7.0.
 - `aura_events`: storico con più movimenti per post. `aura_ledger` è il vecchio storico, non più usato.
 - `user_notifications` (tipi: `post_about_you`, `vote_needed` = «dai la tua aura», `vote_closed` = vecchio, `friend_request`, `friend_accepted`).
 - `groups` e `group_members`: solo per le classifiche.
@@ -72,7 +80,7 @@ Un solo Cloudflare Worker serve sia l'API (Hono, `basePath /api`) sia la SPA Rea
 ### Meccanismi da conoscere
 
 - **Guardie nei batch:** `INSERT INTO batch_guard (ok) SELECT NULL WHERE NOT (cond)` viola il NOT NULL e annulla l'intero `db.batch()` (che è una transazione). Si usa per il compare-and-set dell'aura e delle aggiunte; in caso di guardia fallita si rilegge e si riprova.
-- **`applyContribution`:** somma `value − applied` all'aura e scrive l'evento, una volta sola anche con richieste in parallelo. Un'aggiunta portata a "0" viene cancellata.
+- **`applyContribution`:** somma `value − applied` all'aura e scrive l'evento, una volta sola anche con richieste in parallelo. Un'aggiunta portata a "0" viene cancellata. Fa lo stesso per le righe di `feed_vote_shares` (post con più persone), tutte in un batch con una guardia per riga; il cron riprende anche quelle rimaste indietro.
 - **Landing e accesso** (`RequireAuth` in `src/client/components/Layout.tsx`):
   - senza sessione su `/` mostra `src/client/pages/LandingPage.tsx`;
   - dall'app installata (`display-mode: standalone`) va invece dritta a `/login`;
@@ -117,7 +125,7 @@ Un solo Cloudflare Worker serve sia l'API (Hono, `basePath /api`) sia la SPA Rea
 - **Colori dell'aura** (dalla 1.4.2): sempre verde/rossa con `AuraNumber colored`, anche nel riquadro scuro (profilo, post, classifiche): `.hero-surface` ridefinisce `--color-up-ink`/`--color-down-ink` più chiari. Una regola `.hero-surface .text-up-ink` non basterebbe, perché le classi di Tailwind stanno in un layer più alto. Il carattere resta quello dell'app (Bangers e Unbounded provati e scartati).
 - **Condividere l'app** (`src/client/components/ShareApp.tsx`, dalla 1.4.1): `ShareAppRow` in Amici (sotto la ricerca, quando non si cerca) e in «Modifica profilo» → App. Usa `shareOrCopy` (`lib/share.ts`) con l'indirizzo base, dove gli ospiti trovano la landing; senza foglio di condivisione copia il link.
 - **Foto e video nel nuovo post su Android** (`NewPostPage`, dalla 1.4.5): un campo unico con `image/*` e tipi video apriva Google Foto. Su Android ci sono tre pulsanti: «Foto» e «Video» (`capture="environment"`, aprono la fotocamera) e «Galleria». Su iPhone e computer resta il campo unico.
-- **Visibilità dei post** (`VISIBLE_SQL`): l'autore, la persona, gli amici di entrambi e chi era tra gli aventi diritto delle vecchie votazioni.
+- **Visibilità dei post** (`VISIBLE_SQL`): l'autore, le persone del post, gli amici di tutti loro e chi era tra gli aventi diritto delle vecchie votazioni.
 - **PWA:**
   - `vite-plugin-pwa` con `skipWaiting` e `clientsClaim`; `/api` sempre dalla rete.
   - Il banner di aggiornamento usa `/api/version` e l'id di build `AURA_BUILD_TIME`, condiviso tra client e worker.

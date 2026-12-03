@@ -4,7 +4,7 @@ import type { AuraPoint, LeaderboardEntry, Role, UserProfile } from "../../share
 import { ApiError } from "../lib/errors";
 import { requireMember } from "../lib/membership";
 import { friendIdsSql, friendStatus } from "../services/friends";
-import { VISIBLE_SQL } from "../services/posts";
+import { personSql, VISIBLE_SQL } from "../services/posts";
 import { seasonStart } from "../services/season";
 import { toUserPublic, type AppEnv, type UserRow } from "../types";
 
@@ -103,8 +103,8 @@ userProfileRoutes.get("/:userId/profile", async (c) => {
   const counts = await db
     .prepare(
       `SELECT (SELECT COUNT(*) FROM (${friendIdsSql("?2")})) AS friends,
-              (SELECT COUNT(*) FROM feed_posts p WHERE p.target_user_id = ?2 AND ${VISIBLE_SQL}) AS about,
-              (SELECT COUNT(*) FROM feed_posts p WHERE p.author_id = ?2 AND p.target_user_id <> ?2 AND ${VISIBLE_SQL}) AS written`,
+              (SELECT COUNT(*) FROM feed_posts p WHERE ${personSql("?2")} AND ${VISIBLE_SQL}) AS about,
+              (SELECT COUNT(*) FROM feed_posts p WHERE p.author_id = ?2 AND NOT ${personSql("?2")} AND ${VISIBLE_SQL}) AS written`,
     )
     .bind(me.id, userId)
     .first<{ friends: number; about: number; written: number }>();

@@ -6,6 +6,7 @@
  */
 import { buildPushHTTPRequest } from "@pushforge/builder";
 import { DEFAULT_SETTINGS, userSettingsSchema, type UserSettings } from "../../shared/schemas";
+import { nameAndOthers } from "../../shared/people";
 import type { NotificationType } from "../../shared/types";
 
 type PushEnv = Env & { VAPID_PRIVATE_KEY?: string; VAPID_SUBJECT?: string };
@@ -59,6 +60,8 @@ interface PendingRow {
   actor_name: string | null;
   /** Nome della persona del post; NULL se è chi riceve la notifica («di te»). */
   target_name: string | null;
+  /** Quante altre persone riguarda il post (dalla 1.7.0). */
+  others?: number | null;
 }
 
 export interface PushPayload {
@@ -68,7 +71,7 @@ export interface PushPayload {
   tag: string;
 }
 
-export function pushContent(n: Pick<PendingRow, "type" | "post_id" | "actor_name" | "target_name">): PushPayload {
+export function pushContent(n: Pick<PendingRow, "type" | "post_id" | "actor_name" | "target_name" | "others">): PushPayload {
   const who = n.actor_name ?? "Qualcuno";
   const url = n.post_id ? `/p/${n.post_id}` : "/notifiche";
   const tag = n.post_id ?? "aura";
@@ -76,7 +79,7 @@ export function pushContent(n: Pick<PendingRow, "type" | "post_id" | "actor_name
     case "post_about_you":
       return { title: "👀 Un post su di te", body: `${who} ha pubblicato un post su di te. Scopri quanta aura ti ha dato!`, url, tag };
     case "vote_needed":
-      return { title: "✨ Dai la tua aura", body: `${who} ha pubblicato un post su ${n.target_name ?? "un tuo amico"}: aggiungi o togli aura anche tu.`, url, tag };
+      return { title: "✨ Dai la tua aura", body: `${who} ha pubblicato un post su ${n.target_name ? nameAndOthers(n.target_name, n.others ?? 0) : "un tuo amico"}: aggiungi o togli aura anche tu.`, url, tag };
     case "vote_closed":
       return { title: "🏁 Votazione chiusa", body: `Il post su ${n.target_name ?? "di te"} è chiuso: guarda il risultato.`, url, tag };
     case "friend_request":
@@ -135,7 +138,8 @@ export async function flushPush(env: Env, now = Date.now()): Promise<number> {
   const ids = claimed.map((r) => r.id);
   const { results: rows } = await env.DB.prepare(
     `SELECT n.id, n.user_id, n.type, n.post_id, n.created_at, a.display_name AS actor_name,
-            CASE WHEN p.target_user_id = n.user_id THEN NULL ELSE t.display_name END AS target_name
+            CASE WHEN p.target_user_id = n.user_id THEN NULL ELSE t.display_name END AS target_name,
+            (SELECT COUNT(*) FROM feed_post_people pp WHERE pp.post_id = p.id) AS others
        FROM user_notifications n
        LEFT JOIN users a ON a.id = n.actor_id
        LEFT JOIN feed_posts p ON p.id = n.post_id
