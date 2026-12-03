@@ -22,7 +22,7 @@ Il README spiega installazione, deploy e regole del gioco nel dettaglio; qui c'�
 - **Aura sempre esatta:** si scambia come stringa decimale (JSON e database) e i calcoli si fanno con `BigInt` (`src/shared/aura.ts`). `aura_sort REAL` serve solo agli indici; l'ordinamento vero si fa con `compareAura`.
 - **Mai `dangerouslySetInnerHTML`.**
 
-## Le regole del gioco oggi (versione 1.5.0)
+## Le regole del gioco oggi (versione 1.5.1)
 
 - Social tra amici: amicizie con richiesta e accettazione, ricerca solo per @username.
 - **Home:** solo il feed dei post scritti da un amico o su un amico (e su di te), dal più recente. Dalla 1.4.7 niente riquadro scuro in alto (aura, «post che aspettano la tua aura», scorciatoie): ripeteva il profilo e la barra in basso. `GET /api/me/summary` e `useMeSummary` restano, ma la Home non li usa più.
@@ -98,6 +98,7 @@ Un solo Cloudflare Worker serve sia l'API (Hono, `basePath /api`) sia la SPA Rea
   - il contenuto della Home scende con `transform: translateY` (mai cambiando un'altezza, che ricalcolerebbe la pagina a ogni fotogramma), aggiornato al massimo una volta per fotogramma (`requestAnimationFrame`);
   - mentre il dito tira niente transizione; al rilascio la molla (`ease-spring`) e, se aggiorna, il contenuto resta a 48px con la rotellina, visibile almeno 0,6 s;
   - `refresh()` fa la stessa animazione senza trascinare: il tocco su «Home» quando sei già nella Home manda l'evento `HOME_REFRESH_EVENT`, che la Home ascolta (da un'altra pagina invece porta alla Home e invalida il feed).
+- **Barra in alto** (`TopBar`, `.edge-top` in `index.css`): quando si scorre (`data-scrolled`) dietro compare la tinta `--edge-tint` (96%) con sfocatura. La tinta è piena per tutta l'altezza della barra e sfuma solo nei 1,5rem sotto (`calc(100% - 1.5rem)`, dalla 1.5.1). Non usare percentuali: con la status bar alta, o dove la sfocatura non funziona insieme alla maschera (Chrome su Android), le scritte si sovrapponevano al titolo. Senza `backdrop-filter` la tinta diventa piena (`@supports not`).
 - **Rotellina** (`Spinner` in `ui.tsx`): gira lo `span` che contiene l'SVG, con `will-change: transform`, così l'animazione la fa la GPU anche su iPhone. Non mettere `animate-spin` direttamente su un SVG.
 - **Colori dell'aura** (dalla 1.4.2): sempre verde/rossa con `AuraNumber colored`, anche nel riquadro scuro (profilo, post, classifiche): `.hero-surface` ridefinisce `--color-up-ink`/`--color-down-ink` più chiari. Una regola `.hero-surface .text-up-ink` non basterebbe, perché le classi di Tailwind stanno in un layer più alto. Il carattere resta quello dell'app (Bangers e Unbounded provati e scartati).
 - **Condividere l'app** (`src/client/components/ShareApp.tsx`, dalla 1.4.1): `ShareAppRow` in Amici (sotto la ricerca, quando non si cerca) e in «Modifica profilo» → App. Usa `shareOrCopy` (`lib/share.ts`) con l'indirizzo base, dove gli ospiti trovano la landing; senza foglio di condivisione copia il link.

@@ -101,7 +101,7 @@
   --glass-line: rgba(24, 18, 40, 0.07);
   --glass-shadow: 0 12px 32px -12px rgba(28, 20, 60, 0.28), 0 2px 8px -2px rgba(28, 20, 60, 0.08);
   --glass-blur: blur(24px) saturate(1.8);
-  --edge-tint: color-mix(in srgb, var(--wall-base) 92%, transparent);
+  --edge-tint: color-mix(in srgb, var(--wall-base) 96%, transparent);
 
   /* --vv-fix: correzione per iOS 26 quando la pagina è più alta dello schermo (src/client/lib/viewport.ts) */
   --tabbar-bottom: calc(max(0.75rem, calc(env(safe-area-inset-bottom) - 0.5rem)) + var(--vv-fix, 0px));
@@ -279,13 +279,22 @@
     -webkit-backdrop-filter: blur(14px);
     backdrop-filter: blur(14px);
   }
+  /* La barra è piena per tutta la sua altezza (titolo, pulsanti e zona della status bar) e sfuma solo
+     nei 1,5rem sotto. Con le percentuali di prima la sfumatura cominciava a metà barra: dove la status bar
+     è alta, o il browser non sfoca insieme alla maschera (Chrome su Android), le scritte si sovrapponevano. */
   .edge-top::before {
     inset: 0 0 -1.5rem 0;
     opacity: 0;
     transition: opacity 0.25s var(--ease-soft);
-    background: linear-gradient(to bottom, var(--edge-tint) 55%, transparent);
-    -webkit-mask-image: linear-gradient(to bottom, #000 65%, transparent);
-    mask-image: linear-gradient(to bottom, #000 65%, transparent);
+    background: linear-gradient(to bottom, var(--edge-tint) calc(100% - 1.5rem), transparent);
+    -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 1.5rem), transparent);
+    mask-image: linear-gradient(to bottom, #000 calc(100% - 1.5rem), transparent);
+  }
+  /* senza sfocatura la tinta deve coprire da sola */
+  @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+    .edge-top::before {
+      background: linear-gradient(to bottom, var(--wall-base) calc(100% - 1.5rem), transparent);
+    }
   }
   .edge-top[data-scrolled]::before {
     opacity: 1;
