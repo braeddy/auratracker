@@ -1,7 +1,7 @@
 /** Novità dell'app, dalla più recente. Aggiornare insieme alla "version" in package.json. */
 export const CHANGELOG: Array<{ version: string; date: string; items: string[] }> = [
   {
-    version: "1.7.4",
+    version: "1.8.1",
     date: "2026-12-03",
     items: [
       "💬 Nel profilo, sotto l'aura, compare una frase che cambia a ogni visita: dalle leggende con più di 10.000 a chi è finito sottoterra sotto −10.000.",

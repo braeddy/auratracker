@@ -28,7 +28,7 @@ export function UserProfilePage() {
   return <ProfileView userId={userId} />;
 }
 
-/** /profilo — il tuo profilo; foto, nome e impostazioni dietro l'ingranaggio in alto (il pulsante «Modifica profilo» non c'è più dalla 1.7.4). */
+/** /profilo — il tuo profilo; foto, nome e impostazioni dietro l'ingranaggio in alto (il pulsante «Modifica profilo» non c'è più dalla 1.8.1). */
 export function MyProfilePage() {
   const me = useCurrentUser();
   return <ProfileView userId={me.id} />;
@@ -126,7 +126,7 @@ function ProfileView({ userId }: { userId: string }) {
 
 /** Il riquadro scuro: chi è, l'aura, i numeri e l'azione principale. */
 function ProfileHero({ p, first, onTab }: { p: UserProfile; first: string; onTab: (t: Tab) => void }) {
-  // una frase a caso della fascia giusta, scelta una volta per profilo (dalla 1.7.4); cambia solo se cambia l'aura
+  // una frase a caso della fascia giusta, scelta una volta per profilo (dalla 1.8.1); cambia solo se cambia l'aura
   const phrase = useMemo(() => randomAuraPhrase(p.aura), [p.aura]);
   const friend = useFriendAction();
   const isMe = p.friendship === "self";
@@ -175,7 +175,7 @@ function ProfileHero({ p, first, onTab }: { p: UserProfile; first: string; onTab
         </button>
       </div>
 
-      {/* niente «Modifica profilo» dalla 1.7.4: portava dove porta già l'ingranaggio in alto */}
+      {/* niente «Modifica profilo» dalla 1.8.1: portava dove porta già l'ingranaggio in alto */}
       {!isMe && (
         <div className="mt-4">
           {p.friendship === "friends" && (

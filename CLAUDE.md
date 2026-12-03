@@ -24,7 +24,7 @@ Il README spiega installazione, deploy e regole del gioco nel dettaglio; qui c'�
 - **Aura sempre esatta:** si scambia come stringa decimale (JSON e database) e i calcoli si fanno con `BigInt` (`src/shared/aura.ts`). `aura_sort REAL` serve solo agli indici; l'ordinamento vero si fa con `compareAura`.
 - **Mai `dangerouslySetInnerHTML`.**
 
-## Le regole del gioco oggi (versione 1.8.0)
+## Le regole del gioco oggi (versione 1.8.1)
 
 - Social tra amici: amicizie con richiesta e accettazione, ricerca solo per @username.
 - **Amici suggeriti** (dalla 1.8.0): `GET /api/friends/suggestions` (in `routes/friends.ts`, prima delle rotte con `:userId`) restituisce al massimo 10 `FriendSuggestion`.
@@ -56,8 +56,8 @@ Il README spiega installazione, deploy e regole del gioco nel dettaglio; qui c'�
   - Nel riquadro scuro: foto, nome, @username, aura e tre numeri: post su di lui, amici, post scritti su altri. Toccare «post» o «scritti» apre la scheda corrispondente; «amici» sul tuo profilo porta ad `/amici`.
   - Sotto, tre schede (`?vista=` nell'indirizzo, così indietro le ritrova): «Su …» (`/api/feed?user=`), «Scritti» (`/api/feed?author=`, esclusi i post su di sé) e «Aura» (grafico e record).
   - I post delle schede «Su …» e «Scritti» sono una griglia come su Instagram (`PostGrid`, dalla 1.4.6): tre riquadri quadrati per riga, separati (`gap-1.5`, angoli `rounded-xl` e bordo `ring-line` sopra la foto, dalla 1.4.8: attaccati sembravano una foto sola). Foto e video riempiono il riquadro con `object-cover` (solo qui: nel feed e nel post tengono le proporzioni); i post senza media mostrano «da …»/«su …» e l'inizio del testo. In basso a sinistra la pastiglia verde/rossa con l'aura del post (`formatCompact`, testo semplice: `AuraNumber` è un pulsante e non può stare dentro il link). Un tocco apre `/p/:id`.
-  - Foto, nome, impostazioni e «Esci» stanno in `/profilo/modifica` (`ProfileSettingsPage`), che si apre dall'ingranaggio in alto. Dalla 1.7.4 nel riquadro scuro non c'è più il pulsante «Modifica profilo» (portava nello stesso posto).
-  - **Frase sotto l'aura** (dalla 1.7.4, `src/shared/auraPhrases.ts`): sette fasce (≥10.000, ≥1.000, ≥1, 0, fino a −999, fino a −9.999, sotto), 6–8 frasi ciascuna, scritte senza «tu» né «lui/lei» perché compaiono anche sul profilo degli altri. Ne esce una a caso a ogni apertura del profilo (`useMemo` su `p.aura` in `ProfileHero`). Test in `test/aura-phrases.test.ts`.
+  - Foto, nome, impostazioni e «Esci» stanno in `/profilo/modifica` (`ProfileSettingsPage`), che si apre dall'ingranaggio in alto. Dalla 1.8.1 nel riquadro scuro non c'è più il pulsante «Modifica profilo» (portava nello stesso posto).
+  - **Frase sotto l'aura** (dalla 1.8.1, `src/shared/auraPhrases.ts`): sette fasce (≥10.000, ≥1.000, ≥1, 0, fino a −999, fino a −9.999, sotto), 6–8 frasi ciascuna, scritte senza «tu» né «lui/lei» perché compaiono anche sul profilo degli altri. Ne esce una a caso a ogni apertura del profilo (`useMemo` su `p.aura` in `ProfileHero`). Test in `test/aura-phrases.test.ts`.
   - Conteggi (`friendsCount`, `postsAboutCount`, `postsWrittenCount` in `GET /api/users/:id/profile`): i post contano solo quelli che chi guarda può vedere (`VISIBLE_SQL`), come gli elenchi.
 - **Gruppi = solo classifiche:** podio, andamento sui 7 giorni, membri e inviti (codice o link). Uscire non toglie aura.
 - **Landing per gli ospiti** (dalla 1.3.0): chi apre `/` senza sessione vede `LandingPage` invece del rimando a `/login`. L'indirizzo resta `/`; chi ha la sessione vede la Home come prima.
@@ -159,7 +159,7 @@ Produzione: `https://auratracker.fredduzinthahouse.workers.dev`. Si controlla co
 
 A ogni rilascio:
 
-- aggiorna `version` in `package.json`;
+- aggiorna `version` in `package.json`: scegli il numero **dopo** l'ultimo `git pull`, guardando la versione che c'è in quel momento (l'altro PC pubblica spesso: la 1.8.1 era uscita come «1.7.4» dopo la 1.8.0 di un altro, e va ricontrollato anche prima del commit);
 - aggiungi la voce in cima a `src/client/changelog.ts` (Impostazioni → Versione e novità);
 - per le novità importanti, aggiorna l'annuncio nella Home (`src/client/components/Announcement.tsx`). Cambia la chiave `aura:annuncio:<versione>` così ricompare una volta a tutti;
 - **aggiorna questo CLAUDE.md**: la versione nel titolo «Le regole del gioco oggi» e, se serve, regole, meccanismi e file nuovi (con «dalla x.y.z»). Va fatto sempre, anche per i rilasci piccoli, nello stesso commit;

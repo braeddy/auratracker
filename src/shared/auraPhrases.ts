@@ -1,5 +1,5 @@
 /**
- * Frasi sotto l'aura nel riquadro scuro del profilo (dalla 1.7.4). Sette fasce in base all'aura;
+ * Frasi sotto l'aura nel riquadro scuro del profilo (dalla 1.8.1). Sette fasce in base all'aura;
  * ogni volta che si apre il profilo ne esce una a caso della fascia giusta. Scritte senza «tu»
  * né «lui/lei», così vanno bene sul tuo profilo e su quello degli altri.
  */
