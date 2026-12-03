@@ -95,7 +95,7 @@ describe("classifica dei gruppi e profilo", () => {
     expect((await stranger.get<UserProfile>(`/users/${d!.id}/profile`)).body.friendship).toBe("none");
   });
 
-  it("profilo social: numero di amici, post su di lui e post scritti, contati tra quelli visibili", async () => {
+  it("profilo social: numero di amici, post su di lui contati tra quelli visibili; gli «scritti» solo nel proprio profilo", async () => {
     const [a, b, c] = await circle(3);
     const x = await newUser(); // amico solo di b
     await befriend(b!, x);
@@ -103,18 +103,22 @@ describe("classifica dei gruppi e profilo", () => {
     await createPost(c!, b!.id, "20");
     await createPost(b!, b!.id, "0"); // su di sé: conta tra i post su di lui, non tra gli scritti
     await createPost(b!, a!.id, "5");
-    await createPost(b!, x.id, "7"); // a non è amico di x, ma è amico dell'autore b: lo vede
+    await createPost(b!, x.id, "7"); // a è amico dell'autore b ma non di x: dalla 2.1.0 non lo vede
 
     const prof = (await a!.get<UserProfile>(`/users/${b!.id}/profile`)).body;
-    expect([prof.friendsCount, prof.postsAboutCount, prof.postsWrittenCount]).toEqual([3, 3, 2]);
-    expect((await b!.get<UserProfile>(`/users/${b!.id}/profile`)).body.friendsCount).toBe(3);
+    expect([prof.friendsCount, prof.postsAboutCount, prof.postsWrittenCount]).toEqual([3, 3, 0]);
+    const own = (await b!.get<UserProfile>(`/users/${b!.id}/profile`)).body;
+    expect([own.friendsCount, own.postsAboutCount, own.postsWrittenCount]).toEqual([3, 3, 2]);
 
-    // gli elenchi del profilo: ?user= post su di lui, ?author= post scritti da lui
+    // gli elenchi del profilo: ?user= post su di lui; ?author= solo i propri
     const about = (await a!.get<{ items: Array<{ target: { id: string } }> }>(`/feed?user=${b!.id}`)).body.items;
-    const written = (await a!.get<{ items: Array<{ author: { id: string }; target: { id: string } }> }>(`/feed?author=${b!.id}`)).body.items;
     expect(about).toHaveLength(3);
     expect(about.every((p) => p.target.id === b!.id)).toBe(true);
+    expect((await a!.get<{ items: unknown[] }>(`/feed?author=${b!.id}`)).body.items).toEqual([]);
+    const written = (await b!.get<{ items: Array<{ author: { id: string }; target: { id: string } }> }>(`/feed?author=${b!.id}`)).body.items;
     expect(written).toHaveLength(2);
     expect(written.every((p) => p.author.id === b!.id && p.target.id !== b!.id)).toBe(true);
+    // x vede i tre post su b (suo amico) e quello su di sé
+    expect((await x.get<{ items: unknown[] }>("/feed")).body.items).toHaveLength(4);
   });
 });

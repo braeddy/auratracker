@@ -52,6 +52,8 @@ feedRoutes.get("/", async (c) => {
     binds.push(userFilter);
   }
   if (authorFilter) {
+    // «Scritti» (dalla 2.1.0) si vede solo nel proprio profilo: i post scritti dagli altri non si elencano
+    if (authorFilter !== me.id) return c.json({ items: [], nextCursor: null } satisfies Page<Post>);
     // i post dove c'è anche lei stanno già tra quelli «su» di lei
     where.push(`p.author_id = ?${binds.length + 2} AND NOT ${personSql(`?${binds.length + 2}`)}`);
     binds.push(authorFilter);

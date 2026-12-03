@@ -54,12 +54,11 @@ describe("aura data direttamente dagli amici", () => {
 
   it("possono dare aura solo gli amici (di adesso) della persona, mai la persona stessa", async () => {
     const [a, b, d] = await circle(3);
-    const e = await newUser(); // amica solo di a: vede il post ma non può dare
+    const e = await newUser(); // amica solo di a, l'autore: dalla 2.1.0 il post non lo vede nemmeno
     await befriend(a!, e);
     const post = await createPost(a!, d!.id, "10");
-    const asE = (await e.get<{ post: Post }>(`/posts/${post.id}`)).body.post;
-    expect(asE.canGive).toBe(false);
-    expect((await give(e, post.id, "1")).status).toBe(403);
+    expect((await e.get(`/posts/${post.id}`)).status).toBe(404);
+    expect((await give(e, post.id, "1")).status).toBe(404);
     expect((await give(d!, post.id, "1")).status).toBe(403);
     expect((await d!.get<{ post: Post }>(`/posts/${post.id}`)).body.post.canGive).toBe(false);
     expect((await give(await newUser(), post.id, "1")).status).toBe(404);
@@ -147,14 +146,16 @@ describe("aura data direttamente dagli amici", () => {
 });
 
 describe("feed degli amici", () => {
-  it("vedo i post scritti da un mio amico o su un mio amico; gli estranei no", async () => {
+  it("vedo i post su un mio amico (o su di me, o scritti da me); non quelli scritti da un amico su chi non conosco", async () => {
     const [a, b, c] = await circle(3);
-    const x = await newUser(); // amico di a soltanto
+    const x = await newUser(); // amico di a soltanto: dalla 2.1.0 non vede i post di a su b
     await befriend(a!, x);
     const stranger = await newUser();
     const onB = await createPost(a!, b!.id, "1", { body: "su b" });
 
-    expect((await x.get<{ items: Post[] }>("/feed")).body.items.map((p) => p.id)).toEqual([onB.id]);
+    expect((await x.get<{ items: Post[] }>("/feed")).body.items).toEqual([]);
+    expect((await x.get(`/posts/${onB.id}`)).status).toBe(404);
+    expect((await a!.get<{ items: Post[] }>("/feed")).body.items.map((p) => p.id)).toEqual([onB.id]);
     expect((await c!.get<{ items: Post[] }>("/feed")).body.items.map((p) => p.id)).toEqual([onB.id]);
     expect((await b!.get<{ items: Post[] }>("/feed")).body.items.map((p) => p.id)).toEqual([onB.id]);
     expect((await stranger.get<{ items: Post[] }>("/feed")).body.items).toEqual([]);

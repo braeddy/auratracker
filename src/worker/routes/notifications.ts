@@ -69,12 +69,20 @@ notificationRoutes.get("/unread-count", async (c) => {
   return c.json({ count: row?.n ?? 0 });
 });
 
-/** Segna come lette alcune notifiche (ids) o tutte. */
+/** Segna come lette alcune notifiche (ids), quelle di alcuni post (postIds) o tutte. */
 notificationRoutes.post("/read", async (c) => {
   const me = c.get("user");
-  const { ids } = await readJson(c, markReadSchema);
+  const { ids, postIds } = await readJson(c, markReadSchema);
   const now = Date.now();
-  if (ids && ids.length > 0) {
+  if (postIds) {
+    // post visti nel feed o aperti: basta averli visti, non serve aprire la notifica
+    if (postIds.length > 0) {
+      const ph = postIds.map((_, i) => `?${i + 3}`).join(",");
+      await c.env.DB.prepare(`UPDATE user_notifications SET read_at = ?2 WHERE user_id = ?1 AND read_at IS NULL AND post_id IN (${ph})`)
+        .bind(me.id, now, ...postIds)
+        .run();
+    }
+  } else if (ids && ids.length > 0) {
     const ph = ids.map((_, i) => `?${i + 3}`).join(",");
     await c.env.DB.prepare(`UPDATE user_notifications SET read_at = ?2 WHERE user_id = ?1 AND read_at IS NULL AND id IN (${ph})`)
       .bind(me.id, now, ...ids)

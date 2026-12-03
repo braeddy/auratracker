@@ -32,6 +32,23 @@ describe("notifiche in-app", () => {
     expect((await b!.get<{ count: number }>("/notifications/unread-count")).body.count).toBe(1);
   });
 
+  it("vedere un post (nel feed o aprendolo) segna lette solo le sue notifiche", async () => {
+    const [a, b, c] = await circle(3);
+    const p1 = await createPost(a!, c!.id, "10");
+    const p2 = await createPost(a!, c!.id, "5");
+    expect((await b!.get<{ count: number }>("/notifications/unread-count")).body.count).toBe(2);
+    await b!.post("/notifications/read", { postIds: [p1.id] });
+    const nb = (await b!.get<Page<AppNotification>>("/notifications")).body.items;
+    expect(nb.map((n) => [n.postId, n.read])).toEqual([
+      [p2.id, false],
+      [p1.id, true],
+    ]);
+    // un elenco vuoto non segna niente; gli altri non toccano le mie notifiche
+    await b!.post("/notifications/read", { postIds: [] });
+    await a!.post("/notifications/read", { postIds: [p2.id] });
+    expect((await b!.get<{ count: number }>("/notifications/unread-count")).body.count).toBe(1);
+  });
+
   it("le notifiche del post spariscono se il post viene eliminato", async () => {
     const [a, b, c] = await circle(3);
     const post = await createPost(a!, c!.id, "10");

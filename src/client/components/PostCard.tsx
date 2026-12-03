@@ -1,9 +1,10 @@
-import { Fragment, useState } from "react";
+import { Fragment, useRef, useState } from "react";
 import type { MouseEvent } from "react";
 import { Link, useNavigate } from "react-router";
 import { formatFull } from "../../shared/aura";
 import { joinNames } from "../../shared/people";
 import type { Post } from "../../shared/types";
+import { usePostSeenOnScreen } from "../api/notifications";
 import { useGiveAura } from "../api/posts";
 import { useCurrentUser } from "../lib/currentUser";
 import { timeAgo, useNow } from "../lib/time";
@@ -228,6 +229,9 @@ const KEEPS_TAP = "a, button, input, textarea, select, label, video, form, summa
 export function PostCard({ post }: { post: Post }) {
   const link = postLink(post);
   const navigate = useNavigate();
+  // rimasto sullo schermo abbastanza a lungo: le notifiche di questo post diventano lette (dalla 2.1.0)
+  const ref = useRef<HTMLElement>(null);
+  usePostSeenOnScreen(ref, post.id);
   const openPost = (e: MouseEvent<HTMLElement>) => {
     if (e.defaultPrevented || e.button !== 0) return;
     const target = e.target as HTMLElement;
@@ -239,7 +243,7 @@ export function PostCard({ post }: { post: Post }) {
     else navigate(link);
   };
   return (
-    <article className="cursor-pointer rounded-2xl bg-card p-4" onClick={openPost}>
+    <article ref={ref} className="cursor-pointer rounded-2xl bg-card p-4" onClick={openPost}>
       <div className="flex items-start gap-2">
         <div className="min-w-0 flex-1">
           <PostHeader post={post} linkNames={false} />

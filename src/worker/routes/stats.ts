@@ -130,12 +130,13 @@ userProfileRoutes.get("/:userId/profile", async (c) => {
     if (d < 0n && (!worst || d < BigInt(worst.delta))) worst = { post_id, delta: d.toString() };
   }
 
-  // Numeri del profilo. I post contano solo quelli che chi guarda può vedere, come gli elenchi.
+  // Numeri del profilo. I post contano solo quelli che chi guarda può vedere, come gli elenchi;
+  // gli «scritti» solo nel proprio profilo (dalla 2.1.0), negli altri valgono 0.
   const counts = await db
     .prepare(
       `SELECT (SELECT COUNT(*) FROM (${friendIdsSql("?2")})) AS friends,
               (SELECT COUNT(*) FROM feed_posts p WHERE ${personSql("?2")} AND ${VISIBLE_SQL}) AS about,
-              (SELECT COUNT(*) FROM feed_posts p WHERE p.author_id = ?2 AND NOT ${personSql("?2")} AND ${VISIBLE_SQL}) AS written`,
+              (SELECT COUNT(*) FROM feed_posts p WHERE ?2 = ?1 AND p.author_id = ?2 AND NOT ${personSql("?2")}) AS written`,
     )
     .bind(me.id, userId)
     .first<{ friends: number; about: number; written: number }>();

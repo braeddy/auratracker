@@ -140,7 +140,7 @@ export interface UserProfile {
   friendsCount: number;
   /** Post su questa persona che chi guarda può vedere. */
   postsAboutCount: number;
-  /** Post scritti da questa persona su altri, che chi guarda può vedere. */
+  /** Post scritti da questa persona su altri: solo nel proprio profilo (dalla 2.1.0), negli altri 0. */
   postsWrittenCount: number;
   history: AuraPoint[];
   bestGain: { postId: string; delta: AuraString } | null;

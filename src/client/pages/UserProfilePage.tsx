@@ -35,8 +35,8 @@ export function MyProfilePage() {
 }
 
 /**
- * Profilo come in un social: foto, nome, aura e i numeri (post, amici, scritti) nel riquadro scuro,
- * poi i post che riguardano la persona, quelli che ha scritto e l'andamento della sua aura.
+ * Profilo come in un social: foto, nome, aura e i numeri (post, amici e, solo nel tuo, scritti) nel riquadro scuro,
+ * poi i post che riguardano la persona, quelli che hai scritto tu (solo nel tuo profilo) e l'andamento dell'aura.
  */
 function ProfileView({ userId }: { userId: string }) {
   const profile = useUserProfile(userId);
@@ -66,6 +66,8 @@ function ProfileView({ userId }: { userId: string }) {
   const p = profile.data;
   const isMe = p.friendship === "self";
   const first = p.user.displayName.split(" ")[0]!;
+  // «Scritti» c'è solo nel tuo profilo (dalla 2.1.0): i post scritti dagli altri restano loro
+  const shown: Tab = !isMe && tab === "scritti" ? "su" : tab;
 
   return (
     <>
@@ -88,27 +90,25 @@ function ProfileView({ userId }: { userId: string }) {
         <div className="mb-4">
           <Segmented
             label="Cosa vedere"
-            value={tab}
+            value={shown}
             onChange={setTab}
             options={[
               { value: "su", label: isMe ? "Su di te" : `Su ${first}` },
-              { value: "scritti", label: "Scritti" },
+              ...(isMe ? [{ value: "scritti" as const, label: "Scritti" }] : []),
               { value: "aura", label: "Aura" },
             ]}
           />
         </div>
 
-        {tab === "aura" ? (
+        {shown === "aura" ? (
           <AuraTab p={p} />
         ) : (
           <PostsTab
             userId={p.user.id}
-            by={tab === "scritti" ? "author" : "about"}
+            by={shown === "scritti" ? "author" : "about"}
             empty={
-              tab === "scritti"
-                ? isMe
-                  ? { emoji: "✍️", title: "Non hai ancora scritto post", text: "Tocca + e racconta cosa ha combinato un tuo amico." }
-                  : { emoji: "✍️", title: `${first} non ha ancora scritto post`, text: p.friendship === "friends" ? undefined : `Vedi i suoi post quando siete amici.` }
+              shown === "scritti"
+                ? { emoji: "✍️", title: "Non hai ancora scritto post", text: "Tocca + e racconta cosa ha combinato un tuo amico." }
                 : isMe
                   ? { emoji: "🫙", title: "Ancora nessun post su di te", text: "Quando un amico scrive su di te, lo trovi qui." }
                   : {
@@ -159,7 +159,7 @@ function ProfileHero({ p, first, onTab }: { p: UserProfile; first: string; onTab
         <p className="mt-1.5 text-[0.9375rem] leading-snug text-white/80">{phrase}</p>
       </div>
 
-      <div className="mt-5 grid grid-cols-3 gap-2">
+      <div className={cx("mt-5 grid gap-2", isMe ? "grid-cols-3" : "grid-cols-2")}>
         <button type="button" className={tile} onClick={() => onTab("su")} aria-label={`${p.postsAboutCount} post su ${isMe ? "di te" : first}`}>
           {stat(p.postsAboutCount, "post")}
         </button>
@@ -170,9 +170,11 @@ function ProfileHero({ p, first, onTab }: { p: UserProfile; first: string; onTab
         ) : (
           <div className={cx(tile, "hover:bg-white/10 active:scale-100")}>{stat(p.friendsCount, p.friendsCount === 1 ? "amico" : "amici")}</div>
         )}
-        <button type="button" className={tile} onClick={() => onTab("scritti")} aria-label={`${p.postsWrittenCount} post scritti`}>
-          {stat(p.postsWrittenCount, p.postsWrittenCount === 1 ? "scritto" : "scritti")}
-        </button>
+        {isMe && (
+          <button type="button" className={tile} onClick={() => onTab("scritti")} aria-label={`${p.postsWrittenCount} post scritti`}>
+            {stat(p.postsWrittenCount, p.postsWrittenCount === 1 ? "scritto" : "scritti")}
+          </button>
+        )}
       </div>
 
       {/* niente «Modifica profilo» dalla 1.8.1: portava dove porta già l'ingranaggio in alto */}

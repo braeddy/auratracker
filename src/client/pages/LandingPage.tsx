@@ -51,7 +51,7 @@ const ranking = [
 const perks = [
   { emoji: "📱", title: "Si installa come un'app", text: "Dal browser del telefono: «Aggiungi alla schermata Home»." },
   { emoji: "🔔", title: "Notifiche", text: "Sai subito quando qualcuno ti dà aura o scrive su di te." },
-  { emoji: "🔒", title: "Solo tra amici", text: "Un post lo vedono l'autore, la persona e i loro amici." },
+  { emoji: "🔒", title: "Solo tra amici", text: "Un post lo vedono chi l'ha scritto, la persona e i suoi amici." },
   { emoji: "🏆", title: "Classifica tra amici", text: "Tu e tutti i tuoi amici in classifica, con il podio e l'andamento della settimana." },
 ];
 

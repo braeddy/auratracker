@@ -1,5 +1,7 @@
 import { joinNames } from "../../shared/people";
+import { useEffect } from "react";
 import { Link, useNavigate, useParams } from "react-router";
+import { useMarkPostSeen } from "../api/notifications";
 import { useDeletePost, useGivers, usePost } from "../api/posts";
 import { AuraNumber } from "../components/AuraNumber";
 import { Avatar } from "../components/Avatar";
@@ -18,6 +20,12 @@ export function PostPage() {
   const me = useCurrentUser();
   const remove = useDeletePost();
   const navigate = useNavigate();
+  // aperto il post, le sue notifiche sono lette anche senza passare dalla campanella
+  const markSeen = useMarkPostSeen();
+  const loaded = post.isSuccess;
+  useEffect(() => {
+    if (loaded) markSeen(postId);
+  }, [loaded, postId, markSeen]);
 
   if (post.isPending) return <FullScreenSpinner />;
   if (post.isError)

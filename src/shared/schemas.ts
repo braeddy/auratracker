@@ -132,6 +132,8 @@ export const pushSubscriptionSchema = z.object({
 
 export const markReadSchema = z.object({
   ids: z.array(z.string().max(64)).max(200).optional(),
+  /** Dalla 2.1.0: le notifiche di questi post (visti scorrendo il feed o aperti). */
+  postIds: z.array(z.string().max(64)).max(100).optional(),
 });
 
 export type RegisterInput = z.infer<typeof registerSchema>;

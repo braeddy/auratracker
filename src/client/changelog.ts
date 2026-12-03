@@ -1,6 +1,15 @@
 /** Novità dell'app, dalla più recente. Aggiornare insieme alla "version" in package.json. */
 export const CHANGELOG: Array<{ version: string; date: string; items: string[] }> = [
   {
+    version: "2.1.0",
+    date: "2026-12-03",
+    items: [
+      "👀 Un post ora lo vedono gli amici della persona di cui parla, non più gli amici di chi l'ha scritto. Se scrivi su Marco, lo vedono gli amici di Marco.",
+      "✍️ La scheda «Scritti» c'è solo nel tuo profilo: nei profili degli altri vedi i post su di loro e la loro aura.",
+      "🔕 Le notifiche di un post spariscono appena lo vedi scorrendo la Home (resta sullo schermo un secondo) o lo apri: non serve più aprirle dalla campanella. Sparisce anche la notifica sul telefono.",
+    ],
+  },
+  {
     version: "2.0.0",
     date: "2026-12-03",
     items: [
