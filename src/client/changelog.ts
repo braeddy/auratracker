@@ -1,6 +1,14 @@
 /** Novità dell'app, dalla più recente. Aggiornare insieme alla "version" in package.json. */
 export const CHANGELOG: Array<{ version: string; date: string; items: string[] }> = [
   {
+    version: "1.6.7",
+    date: "2026-12-03",
+    items: [
+      "📐 Amici e Gruppi partono più in alto: il titolo sta nella barra accanto alla campanella, invece che in una riga sua sotto.",
+      "📱 iPhone, app sulla schermata Home: un filo di spazio in più in alto, così la campanella resta nitida.",
+    ],
+  },
+  {
     version: "1.6.6",
     date: "2026-12-03",
     items: ["📱 iPhone, app sulla schermata Home: logo e pulsanti in alto risalgono ancora un po', quasi dove stavano prima."],

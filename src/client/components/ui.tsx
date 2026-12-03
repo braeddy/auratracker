@@ -315,7 +315,7 @@ export function chipClass(active: boolean) {
 
 /**
  * Barra in alto senza fondo: il velo compare solo quando la pagina scorre.
- * Con `large` il titolo grande sta sotto la barra e, quando esce, compare quello piccolo al centro.
+ * Con `large` il titolo grande sta sotto la barra e, quando esce, compare quello piccolo al centro; se a sinistra non c'è altro (Amici, Gruppi) sta direttamente nella barra.
  */
 export function TopBar({
   title,
@@ -340,9 +340,13 @@ export function TopBar({
   smallTitleClassName?: string;
 }) {
   const showBell = bell ?? large;
+  // Amici e Gruppi (titolo grande senza nient'altro a sinistra): il titolo sta nella barra, accanto alla campanella.
+  // Prima stava in una riga sua sotto una barra vuota con solo la campanella, e la pagina partiva troppo in basso (1.6.7).
+  const titleInBar = large && !left && !back && !subtitle;
+  const bigBelow = large && !titleInBar;
   const navigate = useNavigate();
   const [scrolled, setScrolled] = useState(false);
-  const [smallTitle, setSmallTitle] = useState(!large);
+  const [smallTitle, setSmallTitle] = useState(!bigBelow);
   const bigRef = useRef<HTMLHeadingElement>(null);
   const headerRef = useRef<HTMLElement>(null);
 
@@ -354,13 +358,13 @@ export function TopBar({
   }, []);
 
   useEffect(() => {
-    if (!large || !bigRef.current) return;
+    if (!bigBelow || !bigRef.current) return;
     // il titolo grande «sparisce» quando passa sotto la barra: si usa la sua altezza vera (striscia dell'ora e --top-clear comprese)
     const barHeight = headerRef.current?.offsetHeight ?? 64;
     const io = new IntersectionObserver(([e]) => setSmallTitle(!e!.isIntersecting), { rootMargin: `-${barHeight}px 0px 0px 0px` });
     io.observe(bigRef.current);
     return () => io.disconnect();
-  }, [large]);
+  }, [bigBelow]);
 
   const backButton =
     back &&
@@ -378,10 +382,21 @@ export function TopBar({
     <>
       <header ref={headerRef} data-scrolled={scrolled || undefined} className="edge-top pt-safe sticky top-0 z-20">
         <div className="mx-auto grid min-h-15 max-w-2xl grid-cols-[1fr_minmax(0,auto)_1fr] items-center gap-2 px-3">
-          <div className="flex justify-start">{left ?? backButton}</div>
+          <div className="flex min-w-0 justify-start">
+            {titleInBar ? (
+              <h1 className="truncate pl-1 text-[2rem] leading-tight font-extrabold tracking-[-0.025em]">{title}</h1>
+            ) : (
+              (left ?? backButton)
+            )}
+          </div>
           <div
-            className={cx("min-w-0 text-center transition-[opacity,transform] duration-300 ease-soft", smallTitle ? "opacity-100" : "translate-y-1 opacity-0", smallTitleClassName)}
-            aria-hidden={large && !smallTitle}
+            className={cx(
+              "min-w-0 text-center transition-[opacity,transform] duration-300 ease-soft",
+              smallTitle ? "opacity-100" : "translate-y-1 opacity-0",
+              titleInBar && "invisible w-0",
+              smallTitleClassName,
+            )}
+            aria-hidden={titleInBar || (large && !smallTitle)}
           >
             <p className="truncate text-[1.0625rem] font-semibold">{title}</p>
             {subtitle && !large && <p className="truncate text-sm text-muted">{subtitle}</p>}
@@ -392,7 +407,7 @@ export function TopBar({
           </div>
         </div>
       </header>
-      {large && (
+      {bigBelow && (
         <div className="mx-auto w-full max-w-2xl px-4 pb-3 lg:px-6">
           <h1 ref={bigRef} className="text-[2.125rem] leading-tight font-extrabold tracking-[-0.025em] text-balance">
             {title}

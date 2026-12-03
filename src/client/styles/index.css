@@ -88,11 +88,11 @@
 
 /* App installata su iPhone (iOS 26): il sistema sfoca sempre una fascia sotto la striscia dell'ora
    (dallo screenshot di un iPhone 17: finisce fra 41 e 69pt). Non si spegne: la lasciamo vuota, con solo
-   sfondo pieno, dove la sfocatura non si vede. Logo, titoli e pulsanti partono 16px più in basso (48px nella 1.6.4 e 32px nella 1.6.5, troppi). Dalla 1.6.4. */
+   sfondo pieno, dove la sfocatura non si vede. Logo, titoli e pulsanti partono 20px più in basso (48px nella 1.6.4 e 32px nella 1.6.5 troppi, 16px nella 1.6.6 toccava la campanella). Dalla 1.6.4. */
 @media (display-mode: standalone) {
   @supports (-webkit-touch-callout: none) {
     :root {
-      --top-clear: 16px;
+      --top-clear: 20px;
     }
   }
 }
