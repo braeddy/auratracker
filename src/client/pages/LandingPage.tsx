@@ -2,7 +2,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import { Link } from "react-router";
 import { formatFull } from "../../shared/aura";
 import { Avatar } from "../components/Avatar";
-import { heroNumberClass } from "../components/Hero";
+import { heroAuraClass } from "../components/Hero";
 import { ArrowUpIcon } from "../components/icons";
 import { Wordmark } from "../components/Wordmark";
 import { buttonClass, cx, RowList, Section } from "../components/ui";
@@ -57,7 +57,7 @@ const perks = [
 
 function Signed({ value, className }: { value: bigint; className?: string }) {
   return (
-    <span className={cx("font-bold tabular-nums", value > 0n ? "text-up-ink" : value < 0n ? "text-down-ink" : "text-muted", className)}>
+    <span className={cx("font-aura tracking-[0.03em] tabular-nums", value > 0n ? "text-up-ink" : value < 0n ? "text-down-ink" : "text-muted", className)}>
       {formatFull(value, true)}
     </span>
   );
@@ -159,7 +159,7 @@ export function LandingPage() {
               </div>
             </div>
             <p className="mt-6 text-base text-white/75">Aura di questa stagione</p>
-            <p className={cx(heroNumberClass, "mt-1 text-hero-accent")}>{formatFull(12_450n, true)}</p>
+            <p className={cx(heroAuraClass, "mt-1 font-aura tracking-[0.03em] text-up-ink")}>{formatFull(12_450n, true)}</p>
             <p className="mt-2 text-white/75">
               <span className="font-semibold text-white">{formatFull(2_300n, true)}</span> negli ultimi 7 giorni
             </p>

@@ -43,7 +43,7 @@ export default defineConfig({
       },
       workbox: {
         // Shell dell'app in cache; navigazioni → index.html (SPA), tranne le API.
-        globPatterns: ["**/*.{js,css,html,svg,png,ico}"],
+        globPatterns: ["**/*.{js,css,html,svg,png,ico,woff2}"],
         navigateFallback: "/index.html",
         navigateFallbackDenylist: [/^\/api\//],
         cleanupOutdatedCaches: true,

@@ -1,6 +1,14 @@
 /** Novità dell'app, dalla più recente. Aggiornare insieme alla "version" in package.json. */
 export const CHANGELOG: Array<{ version: string; date: string; items: string[] }> = [
   {
+    version: "1.4.2",
+    date: "2026-12-03",
+    items: [
+      "💥 I numeri dell'aura hanno un nuovo carattere da fumetto.",
+      "🟢🔴 Anche nel profilo e nella Home l'aura è verde se è positiva e rossa se è negativa (prima era bianca).",
+    ],
+  },
+  {
     version: "1.4.1",
     date: "2026-12-03",
     items: ["📣 In Amici e in «Modifica profilo» puoi condividere il link dell'app con chi non è ancora su AuraTracker."],

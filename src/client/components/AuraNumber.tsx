@@ -77,7 +77,8 @@ export function AuraNumber({
       title={formatFull(big, signed) + " aura"}
       aria-label={`${formatFull(big, signed)} aura`}
       className={cx(
-        "inline-block max-w-full font-extrabold tabular-nums [overflow-wrap:anywhere] transition-transform",
+        // Bangers ha un peso solo: niente grassetto finto, un filo di spazio tra le cifre
+        "inline-block max-w-full font-aura font-normal tracking-[0.03em] tabular-nums [font-synthesis:none] [overflow-wrap:anywhere] transition-transform",
         pop && "animate-bump",
         color,
         className,
