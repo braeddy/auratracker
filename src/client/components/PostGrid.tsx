@@ -1,0 +1,77 @@
+import { Link } from "react-router";
+import { formatCompact, formatFull } from "../../shared/aura";
+import type { Post } from "../../shared/types";
+import { VideoIcon } from "./icons";
+import { cx } from "./ui";
+
+/**
+ * Griglia dei post del profilo, come su Instagram: tre colonne di riquadri quadrati.
+ * Foto e video riempiono il riquadro (solo qui: nel feed e nel post tengono le loro proporzioni),
+ * i post senza media mostrano l'inizio del testo. In basso l'aura che il post ha portato.
+ * Un tocco apre il post.
+ */
+export function PostGrid({ posts, by }: { posts: Post[]; by: "about" | "author" }) {
+  return (
+    <ul className="grid grid-cols-3 gap-0.5 overflow-hidden rounded-2xl">
+      {posts.map((post) => (
+        <li key={post.id} className="animate-rise-in">
+          <PostTile post={post} by={by} />
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+function PostTile({ post, by }: { post: Post; by: "about" | "author" }) {
+  // Nella scheda «Scritti» conta su chi è il post, in «Su …» chi l'ha scritto.
+  const other = by === "author" ? post.target : post.author;
+  const otherFirst = other.displayName.split(" ")[0]!;
+  const otherLabel = by === "author" ? `su ${otherFirst}` : post.author.id === post.target.id ? "da sé" : `da ${otherFirst}`;
+  const total = BigInt(post.auraTotal);
+  const kind = post.mediaType === "video" ? "Video" : post.imageUrl ? "Foto" : "Post";
+  const excerpt = post.body ? `: ${post.body.slice(0, 80).replace(/[.!?…\s]+$/, "")}` : "";
+  const label = `${kind} ${otherLabel}${excerpt}. ${formatFull(total, true)} aura`;
+
+  return (
+    <Link
+      to={`/p/${post.id}`}
+      aria-label={label}
+      className="group relative block aspect-square overflow-hidden bg-fill outline-offset-[-3px] transition-opacity active:opacity-80"
+    >
+      {post.imageUrl && post.mediaType === "video" ? (
+        // #t=0.1 fa mostrare a iOS il primo fotogramma come anteprima
+        <video
+          src={`${post.imageUrl}#t=0.1`}
+          muted
+          playsInline
+          preload="metadata"
+          aria-hidden
+          tabIndex={-1}
+          className="pointer-events-none size-full bg-black object-cover"
+        />
+      ) : post.imageUrl ? (
+        <img src={post.imageUrl} alt="" loading="lazy" className="size-full object-cover transition-transform duration-500 ease-spring group-hover:scale-[1.03]" />
+      ) : (
+        <div className="flex size-full flex-col bg-card p-2.5 pb-9">
+          <span className="truncate text-xs font-semibold text-muted">{otherLabel}</span>
+          <p className="mt-1 line-clamp-4 text-[0.8125rem] leading-snug font-medium text-ink [overflow-wrap:anywhere] sm:line-clamp-6 sm:text-sm">{post.body}</p>
+        </div>
+      )}
+
+      {post.mediaType === "video" && post.imageUrl && (
+        <span className="absolute top-1.5 right-1.5 grid size-7 place-items-center rounded-full bg-black/45 text-white">
+          <VideoIcon className="size-4" />
+        </span>
+      )}
+
+      <span
+        className={cx(
+          "absolute bottom-1.5 left-1.5 max-w-[calc(100%-0.75rem)] truncate rounded-full px-2 py-0.5 text-xs font-extrabold tabular-nums",
+          total > 0n ? "bg-up-soft text-up-ink" : total < 0n ? "bg-down-soft text-down-ink" : "bg-fill-strong text-muted",
+        )}
+      >
+        {formatCompact(total, true)}
+      </span>
+    </Link>
+  );
+}

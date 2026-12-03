@@ -8,6 +8,8 @@ Il README spiega installazione, deploy e regole del gioco nel dettaglio; qui c'�
 - **Rispondi sempre in italiano.** Anche l'interfaccia dell'app è tutta in italiano.
 - **Design:** segui [STILE-AURA.md](STILE-AURA.md) (stile «Liquid Glass»: token in `src/client/styles/index.css`, classi `glass`, `glass-strong`, `glass-tint`, `hero-surface`). Viola del marchio `#6b4fd8`; aura positiva in verde, negativa in rosso.
 - **Prove nel browser:** usa il plugin Chrome DevTools MCP, con telefono emulato (390×844×3, user agent iPhone). Server di sviluppo: `npx vite --port 5173 --strictPort --host 127.0.0.1`.
+- **Prima di iniziare:** `git pull` (si lavora da più PC: senza, il push viene rifiutato). Mai `git reset --hard` o force push per risolvere: si fa `git pull --rebase` e si sistemano i conflitti (di solito `package.json` e `changelog.ts`: tieni le voci di tutti e dai alla tua la versione successiva).
+- **A ogni rilascio aggiorna anche questo file** (vedi «Versioni»): la versione nel titolo «Le regole del gioco oggi» e le novità che chi riprende il lavoro deve conoscere.
 - **Prima di dire che è finito:** `npm run build` (typecheck + lint + test + build) deve passare.
 - **Pubblicare:** commit e push su `main`. Il deploy è automatico (Cloudflare Workers Builds): applica le migrazioni remote e poi pubblica il Worker. Non serve `npm run deploy`.
 - **Mai** force push, mai creare un nuovo repository. Se il push fallisce per l'autenticazione GitHub, fermati e chiedi.
@@ -20,7 +22,7 @@ Il README spiega installazione, deploy e regole del gioco nel dettaglio; qui c'�
 - **Aura sempre esatta:** si scambia come stringa decimale (JSON e database) e i calcoli si fanno con `BigInt` (`src/shared/aura.ts`). `aura_sort REAL` serve solo agli indici; l'ordinamento vero si fa con `compareAura`.
 - **Mai `dangerouslySetInnerHTML`.**
 
-## Le regole del gioco oggi (versione 1.4.0)
+## Le regole del gioco oggi (versione 1.4.6)
 
 - Social tra amici: amicizie con richiesta e accettazione, ricerca solo per @username.
 - **Home:** un unico feed dei post scritti da un amico o su un amico (e su di te), dal più recente.
@@ -37,6 +39,7 @@ Il README spiega installazione, deploy e regole del gioco nel dettaglio; qui c'�
 - **Profilo social** (dalla 1.4.0): `/profilo` è il tuo profilo, `/u/:id` quello degli altri (il tuo id rimanda a `/profilo`).
   - Nel riquadro scuro: foto, nome, @username, aura e tre numeri: post su di lui, amici, post scritti su altri. Toccare «post» o «scritti» apre la scheda corrispondente; «amici» sul tuo profilo porta ad `/amici`.
   - Sotto, tre schede (`?vista=` nell'indirizzo, così indietro le ritrova): «Su …» (`/api/feed?user=`), «Scritti» (`/api/feed?author=`, esclusi i post su di sé) e «Aura» (grafico e record).
+  - I post delle schede «Su …» e «Scritti» sono una griglia come su Instagram (`PostGrid`, dalla 1.4.6): tre riquadri quadrati per riga. Foto e video riempiono il riquadro con `object-cover` (solo qui: nel feed e nel post tengono le proporzioni); i post senza media mostrano «da …»/«su …» e l'inizio del testo. In basso a sinistra la pastiglia verde/rossa con l'aura del post (`formatCompact`, testo semplice: `AuraNumber` è un pulsante e non può stare dentro il link). Un tocco apre `/p/:id`.
   - Foto, nome, impostazioni e «Esci» stanno in `/profilo/modifica` (`ProfileSettingsPage`).
   - Conteggi (`friendsCount`, `postsAboutCount`, `postsWrittenCount` in `GET /api/users/:id/profile`): i post contano solo quelli che chi guarda può vedere (`VISIBLE_SQL`), come gli elenchi.
 - **Gruppi = solo classifiche:** podio, andamento sui 7 giorni, membri e inviti (codice o link). Uscire non toglie aura.
@@ -93,11 +96,13 @@ Un solo Cloudflare Worker serve sia l'API (Hono, `basePath /api`) sia la SPA Rea
 - **Rotellina** (`Spinner` in `ui.tsx`): gira lo `span` che contiene l'SVG, con `will-change: transform`, così l'animazione la fa la GPU anche su iPhone. Non mettere `animate-spin` direttamente su un SVG.
 - **Colori dell'aura** (dalla 1.4.2): sempre verde/rossa con `AuraNumber colored`, anche nel riquadro scuro (Home, profilo, post): `.hero-surface` ridefinisce `--color-up-ink`/`--color-down-ink` più chiari. Una regola `.hero-surface .text-up-ink` non basterebbe, perché le classi di Tailwind stanno in un layer più alto. Il carattere resta quello dell'app (Bangers e Unbounded provati e scartati).
 - **Condividere l'app** (`src/client/components/ShareApp.tsx`, dalla 1.4.1): `ShareAppRow` in Amici (sotto la ricerca, quando non si cerca) e in «Modifica profilo» → App. Usa `shareOrCopy` (`lib/share.ts`) con l'indirizzo base, dove gli ospiti trovano la landing; senza foglio di condivisione copia il link.
+- **Foto e video nel nuovo post su Android** (`NewPostPage`, dalla 1.4.5): un campo unico con `image/*` e tipi video apriva Google Foto. Su Android ci sono tre pulsanti: «Foto» e «Video» (`capture="environment"`, aprono la fotocamera) e «Galleria». Su iPhone e computer resta il campo unico.
 - **Visibilità dei post** (`VISIBLE_SQL`): l'autore, la persona, gli amici di entrambi e chi era tra gli aventi diritto delle vecchie votazioni.
 - **PWA:**
   - `vite-plugin-pwa` con `skipWaiting` e `clientsClaim`; `/api` sempre dalla rete.
   - Il banner di aggiornamento usa `/api/version` e l'id di build `AURA_BUILD_TIME`, condiviso tra client e worker.
   - Gli asset hanno `html_handling: "none"`: Safari rifiuta le risposte con redirect servite dal service worker.
+  - Nome sulla schermata Home: «AuraTracker» sia in `name`/`short_name` del manifest (`vite.config.ts`) sia in `apple-mobile-web-app-title` (`index.html`), dalla 1.3.5. Chi ha già installato l'app deve rimetterla sulla Home per vedere un nome nuovo.
 
 ## Comandi
 
@@ -119,6 +124,7 @@ A ogni rilascio:
 - aggiorna `version` in `package.json`;
 - aggiungi la voce in cima a `src/client/changelog.ts` (Impostazioni → Versione e novità);
 - per le novità importanti, aggiorna l'annuncio nella Home (`src/client/components/Announcement.tsx`). Cambia la chiave `aura:annuncio:<versione>` così ricompare una volta a tutti;
+- **aggiorna questo CLAUDE.md**: la versione nel titolo «Le regole del gioco oggi» e, se serve, regole, meccanismi e file nuovi (con «dalla x.y.z»). Va fatto sempre, anche per i rilasci piccoli, nello stesso commit;
 - tieni il README allineato quando cambiano regole o migrazioni.
 
 ## Test

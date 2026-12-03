@@ -10,7 +10,7 @@ import { Avatar } from "../components/Avatar";
 import { HeroLabel, heroNumberClass } from "../components/Hero";
 import { ChevronRightIcon, SettingsIcon } from "../components/icons";
 import { LoadMore } from "../components/InfiniteList";
-import { PostCard } from "../components/PostCard";
+import { PostGrid } from "../components/PostGrid";
 import { Button, EmptyState, ErrorBox, FullScreenSpinner, Page, Section, Segmented, Spinner, TopBar, buttonClass, cx } from "../components/ui";
 import { useCurrentUser } from "../lib/currentUser";
 
@@ -214,13 +214,7 @@ function PostsTab({ userId, by, empty }: { userId: string; by: "about" | "author
           {empty.text}
         </EmptyState>
       )}
-      <div className="space-y-3">
-        {list.map((post) => (
-          <div key={post.id} className="animate-rise-in">
-            <PostCard post={post} />
-          </div>
-        ))}
-      </div>
+      {list.length > 0 && <PostGrid posts={list} by={by} />}
       <LoadMore hasMore={!!posts.hasNextPage} loading={posts.isFetchingNextPage} onLoad={() => void posts.fetchNextPage()} />
     </section>
   );
