@@ -37,6 +37,8 @@ export const ArrowUpIcon = (p: P) => (<svg {...base} {...p}><path d="M12 19V5M5 
 export const ArrowDownIcon = (p: P) => (<svg {...base} {...p}><path d="M12 5v14M19 12l-7 7-7-7" /></svg>);
 export const ClockIcon = (p: P) => (<svg {...base} {...p}><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></svg>);
 export const CameraIcon = (p: P) => (<svg {...base} {...p}><path d="M3 8a2 2 0 0 1 2-2h2l2-2h6l2 2h2a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" /><circle cx="12" cy="13" r="4" /></svg>);
+export const VideoIcon = (p: P) => (<svg {...base} {...p}><rect x="2" y="6" width="14" height="12" rx="2.5" /><path d="m16 10.5 6-3.5v10l-6-3.5" /></svg>);
+export const ImageIcon = (p: P) => (<svg {...base} {...p}><rect x="3" y="3" width="18" height="18" rx="2.5" /><circle cx="9" cy="9" r="2" /><path d="m21 15-5-5L5 21" /></svg>);
 export const TrashIcon = (p: P) => (<svg {...base} {...p}><path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14" /></svg>);
 export const InfoIcon = (p: P) => (<svg {...base} {...p}><circle cx="12" cy="12" r="9" /><path d="M12 16v-4.5M12 8h.01" /></svg>);
 export const CheckIcon = (p: P) => (<svg {...base} {...p}><path d="M20 6 9 17l-5-5" /></svg>);

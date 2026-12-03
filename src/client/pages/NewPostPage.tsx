@@ -6,10 +6,19 @@ import { useFriends } from "../api/friends";
 import { useCreatePost } from "../api/posts";
 import { MAX_VIDEO_MB, useUploadPostMedia, type UploadedMedia } from "../api/uploads";
 import { Avatar } from "../components/Avatar";
-import { CameraIcon, CheckIcon, CloseIcon, SearchIcon } from "../components/icons";
+import { CameraIcon, CheckIcon, CloseIcon, ImageIcon, SearchIcon, VideoIcon } from "../components/icons";
 import { EmptyState, ErrorBox, Page, Section, Spinner, TopBar, cx, inputClass } from "../components/ui";
 import { VoteInput, type VoteParse } from "../components/VoteInput";
 import { useCurrentUser } from "../lib/currentUser";
+
+/**
+ * Su Android un solo campo con «image/*» e tipi video precisi apre Google Foto (o il selettore
+ * di documenti) invece di offrire fotocamera e galleria. Lì mostriamo tre pulsanti espliciti:
+ * «capture» apre direttamente la fotocamera o la videocamera, «Galleria» il selettore di foto e video.
+ * Su iPhone e computer il campo unico funziona già (iOS offre fotocamera e libreria nel suo menu).
+ */
+const isAndroid = typeof navigator !== "undefined" && /Android/i.test(navigator.userAgent);
+const MEDIA_ACCEPT = "image/*,video/mp4,video/quicktime,video/webm";
 
 const norm = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
 
@@ -176,26 +185,11 @@ export function NewPostPage() {
                 </button>
               </div>
             ) : (
-              <label
-                className={cx(
-                  "relative flex min-h-16 cursor-pointer items-center justify-center gap-2 overflow-hidden rounded-2xl bg-card px-4 text-base font-semibold text-brand-ink transition active:scale-[.98]",
-                  upload.isPending && "pointer-events-none",
-                )}
-              >
-                {upload.isPending ? <Spinner className="size-5" /> : <CameraIcon className="size-5" />}
-                {upload.isPending ? `Caricamento… ${Math.round(progress * 100)}%` : "Aggiungi una foto o un video"}
-                {upload.isPending && <span className="absolute inset-x-0 bottom-0 h-1 bg-brand transition-all" style={{ width: `${Math.round(progress * 100)}%` }} />}
-                <input
-                  type="file"
-                  accept="image/*,video/mp4,video/quicktime,video/webm"
-                  className="sr-only"
-                  onChange={(e) => {
-                    const file = e.target.files?.[0];
-                    e.target.value = "";
-                    if (file) upload.mutate(file, { onSuccess: setPhoto });
-                  }}
-                />
-              </label>
+              <MediaPicker
+                pending={upload.isPending}
+                progress={progress}
+                onFile={(file) => upload.mutate(file, { onSuccess: setPhoto })}
+              />
             )}
             {upload.error && (
               <div className="mt-2">
@@ -224,5 +218,56 @@ export function NewPostPage() {
         </form>
       </Page>
     </>
+  );
+}
+
+function MediaPicker({ pending, progress, onFile }: { pending: boolean; progress: number; onFile: (file: File) => void }) {
+  const pct = Math.round(progress * 100);
+  const onChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (file) onFile(file);
+  };
+
+  if (pending) {
+    return (
+      <div className="relative flex min-h-16 items-center justify-center gap-2 overflow-hidden rounded-2xl bg-card px-4 text-base font-semibold text-brand-ink">
+        <Spinner className="size-5" />
+        Caricamento… {pct}%
+        <span className="absolute inset-x-0 bottom-0 h-1 bg-brand transition-all" style={{ width: `${pct}%` }} />
+      </div>
+    );
+  }
+
+  if (!isAndroid) {
+    return (
+      <label className="relative flex min-h-16 cursor-pointer items-center justify-center gap-2 overflow-hidden rounded-2xl bg-card px-4 text-base font-semibold text-brand-ink transition active:scale-[.98]">
+        <CameraIcon className="size-5" />
+        Aggiungi una foto o un video
+        <input type="file" accept={MEDIA_ACCEPT} className="sr-only" onChange={onChange} />
+      </label>
+    );
+  }
+
+  const tile =
+    "relative flex min-h-16 cursor-pointer flex-col items-center justify-center gap-1 overflow-hidden rounded-2xl bg-card px-2 py-2 text-sm font-semibold text-brand-ink transition active:scale-[.97]";
+  return (
+    <div className="grid grid-cols-3 gap-2">
+      <label className={tile}>
+        <CameraIcon className="size-6" />
+        Foto
+        <input type="file" accept="image/*" capture="environment" className="sr-only" onChange={onChange} />
+      </label>
+      <label className={tile}>
+        <VideoIcon className="size-6" />
+        Video
+        <input type="file" accept="video/*" capture="environment" className="sr-only" onChange={onChange} />
+      </label>
+      <label className={tile}>
+        <ImageIcon className="size-6" />
+        Galleria
+        <input type="file" accept="image/*,video/*" className="sr-only" onChange={onChange} />
+      </label>
+    </div>
   );
 }
