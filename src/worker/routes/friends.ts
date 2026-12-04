@@ -18,25 +18,38 @@ function friendNotification(db: D1Database, userId: string, type: "friend_reques
 
 export const userRoutes = new Hono<AppEnv>();
 
-/** Ricerca utenti per username: trova chi ha uno username che inizia con quello che scrivi (almeno 2 caratteri). */
+/**
+ * Ricerca utenti (almeno 2 caratteri): username che inizia con quello che scrivi oppure, dalla 2.5.0,
+ * nome con una parola che inizia così. Con la @ davanti solo lo username. Prima gli username, poi gli amici.
+ */
 userRoutes.get("/search", async (c) => {
   const me = c.get("user");
-  const q = (c.req.query("q") ?? "").trim().replace(/^@/, "");
+  const raw = (c.req.query("q") ?? "").trim();
+  // con la @ davanti si cerca solo lo username; senza, anche il nome (dalla 2.5.0)
+  const onlyUsername = raw.startsWith("@");
+  const q = raw.replace(/^@/, "").replace(/\s+/g, " ");
   if (q.length < 2) return c.json({ users: [] });
   if (q.length > 40) throw new ApiError("VALIDATION", "Ricerca troppo lunga.");
   if (await hitLimit(c.env.DB, `search:${me.id}`, 60, 60 * 1000)) throw new ApiError("RATE_LIMITED");
   // LIKE con i caratteri speciali neutralizzati
-  const like = `${q.replace(/[\\%_]/g, (ch) => `\\${ch}`)}%`;
+  const esc = q.replace(/[\\%_]/g, (ch) => `\\${ch}`);
+  const like = `${esc}%`;
+  // nome: dall'inizio o dall'inizio di una parola («luca» trova «Gian Luca»)
+  const nameLike = onlyUsername ? null : `% ${esc}%`;
   const { results } = await c.env.DB.prepare(
     `SELECT u.id, u.username, u.display_name, u.avatar_key, f.status, f.requested_by
        FROM users u
        LEFT JOIN friendships f
          ON f.user_a = MIN(u.id, ?1) AND f.user_b = MAX(u.id, ?1)
-      WHERE u.id <> ?1 AND u.username LIKE ?2 ESCAPE '\\'
-      ORDER BY (u.username = ?3 COLLATE NOCASE) DESC, length(u.username), u.username COLLATE NOCASE
+      WHERE u.id <> ?1
+        AND (u.username LIKE ?2 ESCAPE '\\'
+             OR (?4 IS NOT NULL AND (u.display_name LIKE ?2 ESCAPE '\\' OR u.display_name LIKE ?4 ESCAPE '\\')))
+      ORDER BY (u.username = ?3 COLLATE NOCASE) DESC, (u.username LIKE ?2 ESCAPE '\\') DESC,
+               (f.status = 'accepted') DESC, (u.display_name LIKE ?2 ESCAPE '\\') DESC,
+               length(u.username), u.username COLLATE NOCASE
       LIMIT 20`,
   )
-    .bind(me.id, like, q)
+    .bind(me.id, like, q, nameLike)
     .all<UserRow & { status: string | null; requested_by: string | null }>();
   const users: FriendUser[] = results.map((r) => ({
     user: toUserPublic(r),

@@ -1,6 +1,11 @@
 /** Novità dell'app, dalla più recente. Aggiornare insieme alla "version" in package.json. */
 export const CHANGELOG: Array<{ version: string; date: string; items: string[] }> = [
   {
+    version: "2.5.0",
+    date: "2026-12-04",
+    items: ["🔎 In «Amici» ora trovi le persone anche per nome, non solo per @username. Con la @ davanti cerchi solo lo username."],
+  },
+  {
     version: "2.4.2",
     date: "2026-12-04",
     items: ["🤖 Dietro le quinte: i comandi nuovi del bot Telegram compaiono subito nell'elenco del «/», e il bot scrive solo nel gruppo del team."],

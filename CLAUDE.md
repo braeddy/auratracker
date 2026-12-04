@@ -24,9 +24,9 @@ Il README spiega installazione, deploy e regole del gioco nel dettaglio; qui c'�
 - **Aura sempre esatta:** si scambia come stringa decimale (JSON e database) e i calcoli si fanno con `BigInt` (`src/shared/aura.ts`). `aura_sort REAL` serve solo agli indici; l'ordinamento vero si fa con `compareAura`.
 - **Mai `dangerouslySetInnerHTML`.**
 
-## Le regole del gioco oggi (versione 2.4.2)
+## Le regole del gioco oggi (versione 2.5.0)
 
-- Social tra amici: amicizie con richiesta e accettazione, ricerca solo per @username.
+- Social tra amici: amicizie con richiesta e accettazione. **Ricerca** (`GET /api/users/search`, in `routes/friends.ts`): dalla 2.5.0 per nome o username (richiesta dell'utente: «la ricerca per nome non funziona»; prima solo username). Trova chi ha lo username che inizia con il testo o una parola del nome che inizia così (`display_name LIKE 'q%'` o `'% q%'`); con la @ davanti solo lo username. Ordine: username esatto, username che inizia così, amici, poi gli altri. Al massimo 20.
 - **Amici suggeriti** (dalla 1.8.0): `GET /api/friends/suggestions` (in `routes/friends.ts`, prima delle rotte con `:userId`) restituisce al massimo 10 `FriendSuggestion`.
   - Candidati: amici dei tuoi amici (dalla 2.0.0 non più chi è nei tuoi gruppi). Ordine: amici in comune (`mutualCount`), poi nome. Esclusi te e chiunque abbia una riga in `friendships` con te (amici e richieste in sospeso, che hanno già i loro elenchi).
   - Ognuno ha fino a 3 `mutualFriends`: «In comune: Luca, Anna e altri 2». (`groupName` c'era nella 1.8.x ed è stato tolto.)

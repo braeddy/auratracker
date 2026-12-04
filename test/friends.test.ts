@@ -74,16 +74,34 @@ describe("amicizie", () => {
 
 afterEach(() => vi.restoreAllMocks());
 
-describe("ricerca solo per username", () => {
-  it("trova per inizio dello username, non per nome visualizzato", async () => {
+describe("ricerca per nome o username", () => {
+  const search = (u: { get: <T>(p: string) => Promise<{ body: T }> }, q: string) =>
+    u.get<{ users: FriendUser[] }>(`/users/search?q=${encodeURIComponent(q)}`).then((r) => r.body.users.map((f) => f.user.id));
+
+  it("trova per inizio dello username o di una parola del nome; con la @ solo lo username", async () => {
     const a = await newUser();
     const b = await newUser();
     await b.patch("/me", { displayName: "Zorro Misterioso" });
-    expect((await a.get<{ users: FriendUser[] }>("/users/search?q=zorro")).body.users).toEqual([]);
-    const byPrefix = (await a.get<{ users: FriendUser[] }>(`/users/search?q=@${b.username.slice(0, 6)}`)).body.users;
-    expect(byPrefix.some((f) => f.user.id === b.id)).toBe(true);
+    expect(await search(a, "zorro")).toContain(b.id);
+    expect(await search(a, "MISTER")).toContain(b.id); // parola dopo la prima, senza maiuscole
+    expect(await search(a, "zorro mis")).toContain(b.id);
+    expect(await search(a, "orro")).not.toContain(b.id); // a metà di una parola no
+    expect(await search(a, "@zorro")).not.toContain(b.id); // con la @ solo lo username
+    expect(await search(a, `@${b.username.slice(0, 6)}`)).toContain(b.id);
     // a metà dello username non trova
-    expect((await a.get<{ users: FriendUser[] }>(`/users/search?q=${b.username.slice(3, 9)}`)).body.users.some((f) => f.user.id === b.id)).toBe(false);
+    expect(await search(a, b.username.slice(3, 9))).not.toContain(b.id);
+  });
+
+  it("prima chi ha lo username che inizia così, poi gli amici", async () => {
+    const me = await newUser();
+    const byName = await newUser();
+    const friend = await newUser();
+    const tag = Math.random().toString(36).slice(2, 7);
+    const byUsername = await newUser(`${tag}_utente`);
+    await byName.patch("/me", { displayName: `${tag} Rossi` });
+    await friend.patch("/me", { displayName: `Anna ${tag}` });
+    await befriend(me, friend);
+    expect(await search(me, tag)).toEqual([byUsername.id, friend.id, byName.id]);
   });
 });
 

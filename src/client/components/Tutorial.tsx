@@ -390,7 +390,7 @@ function steps(firstName: string): Step[] {
     {
       art: <FriendsArt />,
       title: "Aggiungi i tuoi amici",
-      text: "In «Amici» cerchi le persone per @username e mandi la richiesta. Quando accettano vedete i post l'uno dell'altra.",
+      text: "In «Amici» cerchi le persone per nome o @username e mandi la richiesta. Quando accettano vedete i post l'uno dell'altra.",
     },
     {
       art: <PostArt />,
