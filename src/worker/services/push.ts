@@ -73,7 +73,8 @@ export interface PushPayload {
 
 export function pushContent(n: Pick<PendingRow, "type" | "post_id" | "actor_name" | "target_name" | "others">): PushPayload {
   const who = n.actor_name ?? "Qualcuno";
-  const url = n.post_id ? `/p/${n.post_id}` : "/notifiche";
+  // un post nuovo si apre nella Home, sul post (dalla 2.7.0; prima la pagina del post)
+  const url = n.post_id ? `/?post=${n.post_id}` : "/notifiche";
   const tag = n.post_id ?? "aura";
   switch (n.type) {
     case "post_about_you":

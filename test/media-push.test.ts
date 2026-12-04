@@ -124,3 +124,13 @@ describe("impostazioni e notifiche push", () => {
     expect(calls).toEqual([]);
   });
 });
+
+describe("indirizzo delle notifiche push", () => {
+  it("un post nuovo apre la Home sul post (dalla 2.7.0), le amicizie la pagina Amici", async () => {
+    const { pushContent } = await import("../src/worker/services/push");
+    const base = { actor_name: "Luca", target_name: "Anna", others: 0 };
+    expect(pushContent({ ...base, type: "post_about_you", post_id: "abc" }).url).toBe("/?post=abc");
+    expect(pushContent({ ...base, type: "vote_needed", post_id: "abc" })).toMatchObject({ url: "/?post=abc", tag: "abc" });
+    expect(pushContent({ ...base, type: "friend_request", post_id: null }).url).toBe("/amici");
+  });
+});

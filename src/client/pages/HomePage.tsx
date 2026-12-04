@@ -1,4 +1,5 @@
-import { Link } from "react-router";
+import { useEffect, useState } from "react";
+import { Link, useSearchParams } from "react-router";
 import { useFeed } from "../api/posts";
 import { Announcement } from "../components/Announcement";
 import { LoaderIcon } from "../components/icons";
@@ -19,6 +20,35 @@ export function HomePage() {
   const ptr = usePullToRefresh(() => feed.refetch());
   const posts = feed.data?.pages.flatMap((p) => p.items) ?? [];
   const offset = ptr.refreshing ? Math.max(ptr.pull, 48) : ptr.pull;
+
+  // Da una notifica (?post=id, dalla 2.7.0): la Home scorre fino al post e lo evidenzia per un attimo.
+  // Se il post non è tra quelli caricati resta in cima. Il parametro si toglie, così indietro non riscorre.
+  const [params, setParams] = useSearchParams();
+  const target = params.get("post");
+  const [flash, setFlash] = useState<string | null>(null);
+  const loaded = feed.isSuccess;
+  useEffect(() => {
+    if (!target || !loaded) return;
+    const done = () =>
+      setParams(
+        (p) => {
+          p.delete("post");
+          return p;
+        },
+        { replace: true, preventScrollReset: true },
+      );
+    // dopo il ripristino dello scroll del router (che porta in cima le pagine nuove)
+    const t = setTimeout(() => {
+      const el = document.getElementById(`post-${target}`);
+      if (el) {
+        el.scrollIntoView({ behavior: "smooth", block: "center" });
+        setFlash(target);
+        setTimeout(() => setFlash((f) => (f === target ? null : f)), 1600);
+      }
+      done();
+    }, 60);
+    return () => clearTimeout(t);
+  }, [target, loaded, setParams]);
 
   return (
     <>
@@ -68,7 +98,11 @@ export function HomePage() {
             )}
             <div className="space-y-3">
               {posts.map((p) => (
-                <div key={p.id} className="animate-rise-in">
+                <div
+                  key={p.id}
+                  id={`post-${p.id}`}
+                  className={cx("animate-rise-in scroll-mt-24 rounded-2xl transition-shadow duration-700", flash === p.id && "ring-3 ring-brand")}
+                >
                   <PostCard post={p} />
                 </div>
               ))}

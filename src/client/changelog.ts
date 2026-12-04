@@ -1,6 +1,11 @@
 /** Novità dell'app, dalla più recente. Aggiornare insieme alla "version" in package.json. */
 export const CHANGELOG: Array<{ version: string; date: string; items: string[] }> = [
   {
+    version: "2.7.0",
+    date: "2026-12-04",
+    items: ["🏠 Toccando la notifica di un post nuovo (anche quella sul telefono) ora arrivi nella Home, sul post, invece che nella sua pagina."],
+  },
+  {
     version: "2.6.0",
     date: "2026-12-04",
     items: ["🏷 Dietro le quinte: nella bacheca del team le attività hanno una priorità ed etichette, anche personalizzate, così chi lavora all'app sa cosa fare prima."],

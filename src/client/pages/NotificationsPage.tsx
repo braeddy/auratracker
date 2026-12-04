@@ -103,7 +103,8 @@ export function NotificationsPage() {
                     onClick={() => {
                       if (n.type === "friend_request") navigate("/amici");
                       else if (n.type === "friend_accepted") navigate(n.actor ? `/u/${n.actor.id}` : "/amici");
-                      else if (n.postId) navigate(`/p/${n.postId}`);
+                      // il post nuovo si guarda nella Home, che scorre fino a lui (dalla 2.7.0; prima la pagina del post)
+                      else if (n.postId) navigate(`/?post=${n.postId}`);
                     }}
                   >
                     <span className="relative shrink-0">
