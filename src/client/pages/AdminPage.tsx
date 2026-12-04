@@ -18,7 +18,7 @@ import {
 } from "../api/admin";
 import { AuraNumber } from "../components/AuraNumber";
 import { Hero, HeroLabel, heroNumberClass } from "../components/Hero";
-import { Button, Card, EmptyState, ErrorBox, Field, FullScreenSpinner, Notice, Page, RowList, Section, Segmented, Spinner, TopBar, chipClass, cx, inputClass } from "../components/ui";
+import { Button, Card, EmptyState, ErrorBox, Field, FullScreenSpinner, Notice, Page, RowList, Section, Segmented, Spinner, TopBar, chipClass, cx, inputClass, noAutofill } from "../components/ui";
 import { timeAgo, useNow } from "../lib/time";
 import { useToast } from "../lib/toast";
 import { useMe } from "../api/auth";
@@ -409,7 +409,7 @@ function NewTaskForm({ labels }: { labels: AdminLabel[] }) {
 
   return (
     <Section title="Nuova attività">
-      <form onSubmit={submit} className="space-y-4 rounded-2xl bg-card p-4">
+      <form onSubmit={submit} autoComplete="off" className="space-y-4 rounded-2xl bg-card p-4">
         <Field
           label="Cosa c'è da fare"
           value={title}
@@ -626,11 +626,11 @@ function LabelsSection({ labels }: { labels: Array<AdminLabel & { open: number }
             </div>
           ))}
       </RowList>
-      <form onSubmit={submit} className="rounded-2xl bg-card p-4">
+      <form onSubmit={submit} autoComplete="off" className="rounded-2xl bg-card p-4">
         <p className="mb-1.5 text-base font-semibold">Nuova etichetta</p>
         <div className="flex gap-2">
-          <input aria-label="Emoji (facoltativa)" value={emoji} onChange={(e) => setEmoji(e.target.value)} placeholder="🏷" maxLength={8} className={cx(inputClass, "w-14! shrink-0 px-2! text-center")} />
-          <input aria-label="Nome dell'etichetta" value={name} onChange={(e) => setName(e.target.value)} placeholder="es. android" maxLength={24} className={cx(inputClass, "w-auto! min-w-0 flex-1")} />
+          <input {...noAutofill} aria-label="Emoji (facoltativa)" value={emoji} onChange={(e) => setEmoji(e.target.value)} placeholder="🏷" maxLength={8} className={cx(inputClass, "w-14! shrink-0 px-2! text-center")} />
+          <input {...noAutofill} aria-label="Nome dell'etichetta" value={name} onChange={(e) => setName(e.target.value)} placeholder="es. android" maxLength={24} className={cx(inputClass, "w-auto! min-w-0 flex-1")} />
           <Button type="submit" size="sm" variant="secondary" loading={create.isPending} className="h-12 shrink-0">
             Crea
           </Button>
@@ -687,6 +687,7 @@ function UsersTab() {
       <Section>
         <input
           type="search"
+          {...noAutofill}
           value={search}
           onChange={(e) => setSearch(e.target.value)}
           placeholder="Cerca per nome o @username"

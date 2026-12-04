@@ -7,7 +7,7 @@ import { timeAgo, useNow } from "../lib/time";
 import { useToast } from "../lib/toast";
 import { Avatar } from "./Avatar";
 import { ArrowUpIcon, TrashIcon } from "./icons";
-import { ErrorBox, Section, Spinner, cx, inputClass } from "./ui";
+import { ErrorBox, Section, Spinner, cx, inputClass, noAutofill } from "./ui";
 
 /** canModerate: chi ha scritto il post può togliere anche i commenti degli altri. */
 export function Comments({ post, canModerate }: { post: Post; canModerate: boolean }) {
@@ -73,12 +73,13 @@ export function Comments({ post, canModerate }: { post: Post; canModerate: boole
             ))}
           </ul>
         )}
-        <form onSubmit={onSubmit} className="flex items-end gap-2">
+        <form onSubmit={onSubmit} autoComplete="off" className="flex items-end gap-2">
           <label className="sr-only" htmlFor="new-comment">
             Scrivi un commento
           </label>
           <textarea
             id="new-comment"
+            {...noAutofill}
             value={text}
             onChange={(e) => setText(e.target.value)}
             maxLength={LIMITS.commentMax}

@@ -205,6 +205,7 @@ function GiveForm({ post, primary, onDone, onCancel }: { post: Post; primary: bo
   return (
     <form
       className="space-y-3"
+      autoComplete="off"
       onSubmit={(e) => {
         e.preventDefault();
         if (parsed.ok) give.mutate(parsed.value, { onSuccess: onDone });

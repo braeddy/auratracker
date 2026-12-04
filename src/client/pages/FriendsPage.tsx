@@ -5,7 +5,7 @@ import { useFriendAction, useFriends, useFriendSuggestions, useUserSearch } from
 import { FriendRow } from "../components/FriendRow";
 import { CloseIcon, StarIcon } from "../components/icons";
 import { ShareAppRow } from "../components/ShareApp";
-import { EmptyState, ErrorBox, Page, RowLink, RowList, Section, Spinner, TopBar, cx, inputClass } from "../components/ui";
+import { EmptyState, ErrorBox, Page, RowLink, RowList, Section, Spinner, TopBar, cx, inputClass, noAutofill } from "../components/ui";
 import { useToast } from "../lib/toast";
 
 function ActionButton({ user, status }: { user: UserPublic; status: FriendStatus }) {
@@ -147,7 +147,7 @@ export function FriendsPage() {
               value={q}
               onChange={(e) => setQ(e.target.value)}
               placeholder="Cerca per nome o @username"
-              autoComplete="off"
+              {...noAutofill}
               autoCapitalize="none"
               autoCorrect="off"
               enterKeyHint="search"

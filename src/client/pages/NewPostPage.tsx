@@ -8,7 +8,7 @@ import { useCreatePost } from "../api/posts";
 import { MAX_VIDEO_MB, useUploadPostMedia, type UploadedMedia } from "../api/uploads";
 import { Avatar } from "../components/Avatar";
 import { CameraIcon, CheckIcon, CloseIcon, ImageIcon, SearchIcon, StarIcon, VideoIcon } from "../components/icons";
-import { EmptyState, ErrorBox, Page, Spinner, TopBar, cx, inputClass } from "../components/ui";
+import { EmptyState, ErrorBox, Page, Spinner, TopBar, cx, inputClass, noAutofill } from "../components/ui";
 import { AuraPicker, type VoteParse } from "../components/AuraPicker";
 import { useCurrentUser } from "../lib/currentUser";
 import { useToast } from "../lib/toast";
@@ -92,6 +92,7 @@ export function NewPostPage() {
         <form
           id="new-post"
           noValidate
+          autoComplete="off"
           className="flex flex-1 flex-col"
           onSubmit={(e) => {
             e.preventDefault();
@@ -127,6 +128,7 @@ export function NewPostPage() {
                       <SearchIcon className="pointer-events-none absolute top-1/2 left-4 size-5 -translate-y-1/2 text-muted" />
                       <input
                         type="search"
+                        {...noAutofill}
                         value={q}
                         onChange={(e) => setQ(e.target.value)}
                         placeholder="Cerca tra i tuoi amici"
@@ -228,6 +230,7 @@ export function NewPostPage() {
               </div>
               <div className={cx("relative mt-3 flex flex-1 flex-col rounded-2xl bg-fill transition-shadow focus-within:ring-2 focus-within:ring-brand/40", touched && errors.body && "ring-2 ring-bad")}>
                 <textarea
+                  {...noAutofill}
                   aria-label="Cosa è successo?"
                   value={body}
                   onChange={(e) => setBody(e.target.value)}

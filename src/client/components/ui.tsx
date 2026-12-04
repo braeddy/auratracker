@@ -83,6 +83,21 @@ export const inputClass = cx(
   "placeholder:text-muted/80 focus:border-brand focus:ring-2 focus:ring-brand/20",
 );
 
+/**
+ * Per i campi che non sono un login (dalla 2.10.6; richiesta dell'utente: nell'app installata su iPhone, in
+ * alcuni campi come la nuova attività della bacheca, compariva la richiesta di inserire una password).
+ * Senza indicazioni iOS indovina: un modulo con un campo di testo solo e un pulsante gli sembra un login e
+ * propone le password salvate. `autocomplete="off"` gli dice che lì non c'è niente da riempire; gli attributi
+ * `data-*` fanno lo stesso con i gestori di password più diffusi (1Password, LastPass, Dashlane).
+ * Accesso e registrazione (`AuthPages`) indicano invece `username`/`current-password`/`new-password`.
+ */
+export const noAutofill = {
+  autoComplete: "off",
+  "data-1p-ignore": "true",
+  "data-lpignore": "true",
+  "data-form-type": "other",
+} as const;
+
 export function Field({
   label,
   error,
@@ -98,6 +113,8 @@ export function Field({
       </label>
       <input
         id={id}
+        // i campi di accesso dicono già cosa sono (username, password): lì le password salvate servono
+        {...(rest.autoComplete ? {} : noAutofill)}
         {...rest}
         aria-invalid={!!error}
         aria-describedby={error || hint ? `${id}-d` : undefined}
@@ -128,6 +145,7 @@ export function TextArea({
       </label>
       <textarea
         id={id}
+        {...noAutofill}
         {...rest}
         aria-invalid={!!error}
         aria-describedby={error ? `${id}-d` : undefined}

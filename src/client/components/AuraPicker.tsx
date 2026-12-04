@@ -1,7 +1,7 @@
 import { useId, useState } from "react";
 import { parseShorthand, VOTE_LIMIT } from "../../shared/aura";
 import { ArrowDownIcon, ArrowUpIcon } from "./icons";
-import { cx } from "./ui";
+import { cx, noAutofill } from "./ui";
 
 export type VoteParse = { ok: true; value: string } | { ok: false; error: string | null };
 
@@ -104,7 +104,7 @@ export function AuraPicker({ onChange, initial }: { onChange: (parsed: VoteParse
           placeholder="0"
           inputMode="decimal"
           enterKeyHint="done"
-          autoComplete="off"
+          {...noAutofill}
           autoCorrect="off"
           autoCapitalize="none"
           spellCheck={false}

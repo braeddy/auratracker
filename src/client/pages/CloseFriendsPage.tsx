@@ -4,7 +4,7 @@ import type { UserPublic } from "../../shared/types";
 import { useFriends, useSetCloseFriend } from "../api/friends";
 import { FriendRow } from "../components/FriendRow";
 import { SearchIcon, StarIcon } from "../components/icons";
-import { EmptyState, ErrorBox, Page, Section, Spinner, TopBar, cx, inputClass } from "../components/ui";
+import { EmptyState, ErrorBox, Page, Section, Spinner, TopBar, cx, inputClass, noAutofill } from "../components/ui";
 import { useToast } from "../lib/toast";
 
 const norm = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
@@ -73,6 +73,7 @@ export function CloseFriendsPage() {
                 <SearchIcon className="pointer-events-none absolute top-1/2 left-4 size-5 -translate-y-1/2 text-muted" />
                 <input
                   type="search"
+                  {...noAutofill}
                   value={q}
                   onChange={(e) => setQ(e.target.value)}
                   placeholder="Cerca tra i tuoi amici"

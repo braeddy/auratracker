@@ -70,7 +70,7 @@ export function ProfileSettingsPage() {
         )}
 
         <Section title="Il tuo nome">
-          <form onSubmit={onSubmit} className="space-y-4 rounded-2xl bg-card p-4" noValidate>
+          <form onSubmit={onSubmit} autoComplete="off" className="space-y-4 rounded-2xl bg-card p-4" noValidate>
             <Field label="Nome visualizzato" name="displayName" defaultValue={me.displayName} hint="È il nome che vedono gli amici." error={error} />
             {update.error && <ErrorBox error={update.error} />}
             <Button type="submit" variant="secondary" className="w-full" loading={update.isPending}>
