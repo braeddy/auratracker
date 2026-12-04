@@ -1,10 +1,11 @@
 import { Hono } from "hono";
-import { updateMeSchema } from "../../shared/schemas";
+import { changeUsernameSchema, updateMeSchema, usernameSchema } from "../../shared/schemas";
 import type { MeSummary } from "../../shared/types";
 import { readJson } from "../lib/validate";
 import { pendingVotesCount } from "./posts";
 import { ApiError } from "../lib/errors";
 import { hitLimit } from "../lib/ratelimit";
+import { verifyPassword } from "../lib/crypto";
 import { putImage, readImage } from "../services/uploads";
 import { toUserPublic, type AppEnv, type UserRow } from "../types";
 
@@ -28,6 +29,59 @@ meRoutes.patch("/", async (c) => {
   const { sessionId: _s, ...user } = c.get("user");
   await c.env.DB.prepare("UPDATE users SET display_name = ? WHERE id = ?").bind(input.displayName, user.id).run();
   return c.json({ user: { ...user, displayName: input.displayName } });
+});
+
+// --- Cambio username (dalla 2.11.0) ---------------------------------------------------------------------
+
+/** Lo username è di un altro? (maiuscole indifferenti, come al login; il proprio non conta, così si può cambiare solo una maiuscola) */
+async function usernameTaken(db: D1Database, username: string, myId: string) {
+  return !!(await db.prepare("SELECT 1 FROM users WHERE username = ? COLLATE NOCASE AND id <> ?").bind(username, myId).first());
+}
+
+/** GET /api/me/username-available?u=… — mentre si scrive: formato giusto e libero? */
+meRoutes.get("/username-available", async (c) => {
+  const me = c.get("user");
+  if (await hitLimit(c.env.DB, `username-check:${me.id}`, 120, 10 * 60 * 1000)) throw new ApiError("RATE_LIMITED");
+  const parsed = usernameSchema.safeParse(c.req.query("u") ?? "");
+  if (!parsed.success) return c.json({ available: false, error: parsed.error.issues[0]?.message ?? "Username non valido." });
+  if (parsed.data === me.username) return c.json({ available: false, error: "È già il tuo username." });
+  if (await usernameTaken(c.env.DB, parsed.data, me.id)) return c.json({ available: false, error: "Questo username è già in uso." });
+  return c.json({ available: true });
+});
+
+/**
+ * POST /api/me/username { username, password } — cambia lo username dopo aver controllato la password
+ * (403 con `fields.password` se è sbagliata: non 401, che nel client vorrebbe dire «sessione scaduta»).
+ * Al massimo 10 tentativi all'ora. Gli id non cambiano: amici, post e aura restano.
+ */
+meRoutes.post("/username", async (c) => {
+  const me = c.get("user");
+  if (await hitLimit(c.env.DB, `username-change:${me.id}`, 10, 60 * 60 * 1000)) throw new ApiError("RATE_LIMITED");
+  const input = await readJson(c, changeUsernameSchema);
+  const row = await c.env.DB.prepare("SELECT username, password_hash, password_salt, password_iterations FROM users WHERE id = ?")
+    .bind(me.id)
+    .first<{ username: string; password_hash: string; password_salt: string; password_iterations: number }>();
+  if (!row) throw new ApiError("UNAUTHORIZED");
+  const ok = await verifyPassword(input.password, { hash: row.password_hash, salt: row.password_salt, iterations: row.password_iterations });
+  if (!ok) throw new ApiError("FORBIDDEN", "La password non è corretta.", { password: "Password non corretta." });
+  if (input.username === row.username) throw new ApiError("VALIDATION", "È già il tuo username.", { username: "È già il tuo username." });
+  if (await usernameTaken(c.env.DB, input.username, me.id)) {
+    throw new ApiError("CONFLICT", "Questo username è già in uso.", { username: "Username già in uso." });
+  }
+  try {
+    await c.env.DB.batch([
+      c.env.DB.prepare("UPDATE users SET username = ? WHERE id = ?").bind(input.username, me.id),
+      // la bacheca del team ricorda chi ha preso e creato le attività per username dell'app
+      c.env.DB.prepare("UPDATE kanban_tasks SET assignee_username = ? WHERE assignee_username = ? COLLATE NOCASE").bind(input.username, row.username),
+      c.env.DB.prepare("UPDATE kanban_tasks SET created_by_username = ? WHERE created_by_username = ? COLLATE NOCASE").bind(input.username, row.username),
+    ]);
+  } catch (err) {
+    // due persone che scelgono lo stesso username nello stesso istante: vince la prima (indice unico)
+    if (String(err).includes("UNIQUE")) throw new ApiError("CONFLICT", "Questo username è già in uso.", { username: "Username già in uso." });
+    throw err;
+  }
+  const user = await c.env.DB.prepare("SELECT id, username, display_name, avatar_key FROM users WHERE id = ?").bind(me.id).first<UserRow>();
+  return c.json({ user: toUserPublic(user!) });
 });
 
 async function replaceAvatar(env: Env, userId: string, newKey: string | null) {

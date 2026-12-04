@@ -3,6 +3,7 @@ import { AppShell, GuestOnly, RequireAuth } from "./components/Layout";
 import { AdminPage } from "./pages/AdminPage";
 import { LoginPage, RegisterPage } from "./pages/AuthPages";
 import { ErrorPage } from "./pages/ErrorPage";
+import { ChangeUsernamePage } from "./pages/ChangeUsernamePage";
 import { CloseFriendsPage } from "./pages/CloseFriendsPage";
 import { FriendsPage } from "./pages/FriendsPage";
 import { HomePage } from "./pages/HomePage";
@@ -62,6 +63,7 @@ export const router = createBrowserRouter([
               { path: "amici/stretti", element: <CloseFriendsPage /> },
               { path: "profilo", element: <MyProfilePage /> },
               { path: "profilo/modifica", element: <ProfileSettingsPage /> },
+              { path: "profilo/username", element: <ChangeUsernamePage /> },
               { path: "impostazioni", element: <SettingsPage /> },
               { path: "classifica", element: <LeaderboardPage /> },
               // Dashboard admin (dalla 2.8.0): per chi non è admin è «Pagina non trovata».

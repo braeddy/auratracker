@@ -1,6 +1,11 @@
 /** Novità dell'app, dalla più recente. Aggiornare insieme alla "version" in package.json. */
 export const CHANGELOG: Array<{ version: string; date: string; items: string[] }> = [
   {
+    version: "2.11.0",
+    date: "2026-12-05",
+    items: ["🪪 Ora puoi cambiare il tuo username: Modifica profilo → Account → Username. L'app controlla subito se è libero e per confermare chiede la password. Amici, post e aura restano tutti."],
+  },
+  {
     version: "2.10.6",
     date: "2026-12-05",
     items: ["🔑 Sull'iPhone i campi di testo (racconto, commenti, ricerche, bacheca…) non dovrebbero più proporre di inserire una password. Al login le password salvate funzionano come prima."],

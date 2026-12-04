@@ -70,3 +70,27 @@ export function useUpdateMe() {
     },
   });
 }
+
+/** Mentre si scrive il nuovo username (dalla 2.11.0): formato giusto e libero? */
+export function useUsernameAvailable(username: string) {
+  const u = username.trim();
+  return useQuery({
+    queryKey: ["username-available", u],
+    queryFn: ({ signal }) => get<{ available: boolean; error?: string }>(`/me/username-available?u=${encodeURIComponent(u)}`, signal),
+    enabled: u.length > 0,
+    staleTime: 10_000,
+  });
+}
+
+/** Cambia lo username, confermato con la password (dalla 2.11.0). */
+export function useChangeUsername() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (input: { username: string; password: string }) => post<{ user: UserPublic }>("/me/username", input),
+    onSuccess: ({ user }) => {
+      qc.setQueryData(meKey, user);
+      // lo username compare in amici, profili, classifica…
+      void qc.invalidateQueries({ predicate: (q) => q.queryKey[0] !== meKey[0] });
+    },
+  });
+}

@@ -92,6 +92,7 @@ export function ProfileSettingsPage() {
 
         <Section title="Account">
           <RowList>
+            <RowLink to="/profilo/username" icon="🪪" title="Username" value={`@${me.username}`} />
             <RowButton onClick={() => logout.mutate()} disabled={logout.isPending} danger icon="🚪" title={logout.isPending ? "Uscita…" : "Esci"} />
           </RowList>
         </Section>

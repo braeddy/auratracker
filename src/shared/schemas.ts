@@ -55,6 +55,12 @@ export const updateMeSchema = z.object({
   displayName: displayNameSchema,
 });
 
+/** Cambio username (dalla 2.11.0): lo username nuovo e la password dell'account per confermare. */
+export const changeUsernameSchema = z.object({
+  username: usernameSchema,
+  password: z.string().min(1, { error: "Inserisci la password." }).max(LIMITS.passwordMax),
+});
+
 /** Aura data: SOLO stringa intera (niente numeri JSON, decimali o notazione scientifica), entro ±1.000. */
 export const voteValueSchema = z
   .string({ error: "L'aura deve essere un numero intero scritto come testo." })
