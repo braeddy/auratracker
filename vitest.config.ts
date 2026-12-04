@@ -14,8 +14,8 @@ export default defineConfig({
           // Bot Telegram: chat e segreto finti; senza token non parte nessun messaggio verso Telegram.
           TELEGRAM_CHAT_ID: "4242",
           TELEGRAM_WEBHOOK_SECRET: "segreto-di-prova",
-          // Le chat in più di wrangler.jsonc sono quelle vere: nei test si usa solo TELEGRAM_CHAT_ID.
-          TELEGRAM_EXTRA_CHAT_IDS: "",
+          // Le chat di wrangler.jsonc sono quelle vere: nei test si usa solo TELEGRAM_CHAT_ID.
+          TELEGRAM_CHAT_IDS: "",
         },
       },
     })),

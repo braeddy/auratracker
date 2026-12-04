@@ -194,7 +194,7 @@ Un bot Telegram tiene d'occhio l'app: vive nello stesso Worker (`src/worker/serv
   - `/utenti [n]`, `/utente @username`, `/cerca testo`;
   - `/attivi` (chi ha fatto più cose in 7 giorni) e `/soli` (iscritti senza amici);
   - `/classifica`, `/post`, `/gruppi`, `/id`, `/aiuto`.
-- L'elenco dei comandi che Telegram mostra col «/» il bot lo aggiorna da solo (a ogni `/aiuto` e a ogni riepilogo).
+- L'elenco dei comandi che Telegram mostra col «/» il bot lo aggiorna da solo: dalla 2.4.2 al primo messaggio dopo un deploy che li cambia, e poi a ogni `/aiuto` e a ogni riepilogo. Se non compaiono, chiudi e riapri la chat: Telegram tiene in memoria l'elenco vecchio.
 
 ### Bacheca del team (dalla 2.3.0)
 
@@ -226,12 +226,14 @@ I dati stanno nella tabella `kanban_tasks` (migrazione 0013). Perché i pulsanti
    ```
    Da quel momento i comandi funzionano e arrivano gli avvisi. Per riceverli in un gruppo, aggiungi il bot al gruppo e usa l'id del gruppo (negativo).
 
-### Più chat (dalla 2.1.1)
+### Quali chat (dalla 2.4.2)
 
-Avvisi e comandi possono valere per più chat insieme (più account, o un gruppo oltre alla chat privata). Ci sono due modi:
+Avvisi e comandi possono valere per una o più chat (più account, un gruppo). Oggi c'è solo il gruppo del team, `-5507165025`.
 
-- **Senza terminale:** aggiungi l'id in `TELEGRAM_EXTRA_CHAT_IDS`, dentro `vars` di `wrangler.jsonc` (più id separati da virgola), poi fai commit e push. Il deploy automatico fa il resto. Gli id delle chat non sono segreti: da soli non permettono di scrivere in quella chat.
-- **Col segreto:** `TELEGRAM_CHAT_ID` accetta più id separati da virgola.
+- **Senza terminale:** l'elenco sta in `TELEGRAM_CHAT_IDS`, dentro `vars` di `wrangler.jsonc` (più id separati da virgola). Si cambia con un commit e un push, e il deploy automatico fa il resto. Se l'elenco non è vuoto, il segreto `TELEGRAM_CHAT_ID` non conta più. Gli id delle chat non sono segreti: da soli non permettono di scrivere in quella chat.
+- **Col segreto:** con `TELEGRAM_CHAT_IDS` vuota vale `TELEGRAM_CHAT_ID`, che accetta anche più id separati da virgola.
+
+Nella 2.1.1–2.4.1 c'era `TELEGRAM_EXTRA_CHAT_IDS`, che si sommava al segreto.
 
 L'id di una chat lo dà il bot con `/id`. Se un gruppo diventa supergruppo (per esempio quando si cambiano certe impostazioni), Telegram gli dà un id nuovo che comincia con `-100`: il bot lo dice rispondendo «chat non autorizzata».
 

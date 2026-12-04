@@ -10,9 +10,10 @@
  * - TELEGRAM_CHAT_ID: la chat che riceve avvisi e può usare i comandi (si scopre scrivendo /id al bot);
  * - TELEGRAM_WEBHOOK_SECRET: stringa casuale che Telegram rimanda in ogni chiamata al webhook.
  *
- * Altre chat autorizzate (dalla 2.1.1): TELEGRAM_EXTRA_CHAT_IDS in "vars" di wrangler.jsonc, id separati da virgola.
- * Non è un segreto (un id da solo non permette di scrivere in quella chat) e così si cambia senza terminale.
- * Anche TELEGRAM_CHAT_ID accetta più id separati da virgola. Avvisi e comandi valgono per tutte le chat.
+ * Chat autorizzate senza terminale (dalla 2.4.2): TELEGRAM_CHAT_IDS in "vars" di wrangler.jsonc, id separati da virgola.
+ * Se non è vuota è l'elenco completo e TELEGRAM_CHAT_ID viene ignorato; vuota, vale TELEGRAM_CHAT_ID (anche con più id).
+ * Gli id non sono segreti (un id da solo non permette di scrivere in quella chat). Avvisi e comandi valgono per tutte.
+ * (Nella 2.1.1–2.4.1 c'era TELEGRAM_EXTRA_CHAT_IDS, che si sommava al segreto.)
  */
 import { compareAura, formatFull } from "../../shared/aura";
 import { boardSummaryLine, handleKanbanButton, handleKanbanCommand, type BotReply, type InlineKeyboard, type TelegramUser } from "./kanban";
@@ -22,7 +23,7 @@ export type TelegramEnv = Env & {
   TELEGRAM_BOT_TOKEN?: string;
   TELEGRAM_CHAT_ID?: string;
   TELEGRAM_WEBHOOK_SECRET?: string;
-  TELEGRAM_EXTRA_CHAT_IDS?: string;
+  TELEGRAM_CHAT_IDS?: string;
 };
 
 const HOUR = 60 * 60 * 1000;
@@ -58,13 +59,18 @@ export const BOT_COMMANDS = [
   { command: "aiuto", description: "Elenco dei comandi" },
 ] as const;
 
-/** Le chat dell'amministratore: ricevono gli avvisi e possono usare i comandi. Senza doppioni. */
+/**
+ * Le chat dell'amministratore: ricevono gli avvisi e possono usare i comandi. Senza doppioni.
+ * TELEGRAM_CHAT_IDS (wrangler.jsonc), se non è vuota, sostituisce del tutto il segreto TELEGRAM_CHAT_ID.
+ */
 export function adminChatIds(env: TelegramEnv): string[] {
-  const ids = [env.TELEGRAM_CHAT_ID, env.TELEGRAM_EXTRA_CHAT_IDS]
-    .flatMap((value) => (value ?? "").split(","))
-    .map((id) => id.trim())
-    .filter((id) => id !== "");
-  return [...new Set(ids)];
+  const parse = (value: string | undefined) =>
+    (value ?? "")
+      .split(",")
+      .map((id) => id.trim())
+      .filter((id) => id !== "");
+  const fromConfig = parse(env.TELEGRAM_CHAT_IDS);
+  return [...new Set(fromConfig.length ? fromConfig : parse(env.TELEGRAM_CHAT_ID))];
 }
 
 export function telegramEnabled(env: TelegramEnv): boolean {
@@ -141,29 +147,42 @@ export async function telegramApi(env: TelegramEnv, method: string, body: unknow
 export const WEBHOOK_UPDATES = ["message", "callback_query"];
 
 /**
- * Riallinea il webhook (indirizzo, segreto, tipi di aggiornamento) una volta sola dopo ogni cambio di WEBHOOK_UPDATES,
- * così non serve rilanciare scripts/telegram-webhook.mjs. La chiama il webhook stesso, che conosce il proprio indirizzo.
+ * Dopo ogni deploy riallinea, una volta sola, quello che Telegram sa del bot:
+ * - il webhook (indirizzo, segreto, tipi di aggiornamento) quando cambia WEBHOOK_UPDATES (dalla 2.3.0);
+ * - l'elenco dei comandi del «/» quando cambia BOT_COMMANDS (dalla 2.4.2: prima solo con /aiuto e col riepilogo,
+ *   e dopo la 2.3.0 i comandi della bacheca non comparivano).
+ * Così non serve rilanciare scripts/telegram-webhook.mjs. La chiama il webhook stesso, che conosce il proprio indirizzo.
+ * Quello già mandato lo ricorda in monitor_state (webhook_updates, bot_commands).
  */
-export async function ensureWebhook(env: TelegramEnv, requestUrl: string): Promise<void> {
+export async function ensureBotSetup(env: TelegramEnv, requestUrl: string): Promise<void> {
   if (!env.TELEGRAM_BOT_TOKEN || !env.TELEGRAM_WEBHOOK_SECRET) return;
-  const wanted = WEBHOOK_UPDATES.join(",");
+  const wantedUpdates = WEBHOOK_UPDATES.join(",");
+  const wantedCommands = JSON.stringify(BOT_COMMANDS);
   try {
-    const row = await env.DB.prepare("SELECT value FROM monitor_state WHERE key = 'webhook_updates'").first<{ value: string }>();
-    if (row?.value === wanted) return;
-    const url = new URL(requestUrl);
-    const ok = await telegramApi(env, "setWebhook", {
-      url: `${url.origin}${url.pathname}`,
-      secret_token: env.TELEGRAM_WEBHOOK_SECRET.trim(),
-      allowed_updates: WEBHOOK_UPDATES,
-    });
-    if (ok) {
-      await env.DB.prepare("INSERT INTO monitor_state (key, value) VALUES ('webhook_updates', ?1) ON CONFLICT (key) DO UPDATE SET value = ?1")
-        .bind(wanted)
-        .run();
+    const { results } = await env.DB.prepare("SELECT key, value FROM monitor_state WHERE key IN ('webhook_updates', 'bot_commands')").all<{
+      key: string;
+      value: string;
+    }>();
+    const sent = new Map(results.map((r) => [r.key, r.value]));
+    if (sent.get("webhook_updates") !== wantedUpdates) {
+      const url = new URL(requestUrl);
+      const ok = await telegramApi(env, "setWebhook", {
+        url: `${url.origin}${url.pathname}`,
+        secret_token: env.TELEGRAM_WEBHOOK_SECRET.trim(),
+        allowed_updates: WEBHOOK_UPDATES,
+      });
+      if (ok) await saveState(env.DB, "webhook_updates", wantedUpdates);
+    }
+    if (sent.get("bot_commands") !== wantedCommands && (await syncCommands(env))) {
+      await saveState(env.DB, "bot_commands", wantedCommands);
     }
   } catch (err) {
-    console.error("Telegram: webhook non riallineato", err);
+    console.error("Telegram: bot non riallineato", err);
   }
+}
+
+async function saveState(db: D1Database, key: string, value: string) {
+  await db.prepare("INSERT INTO monitor_state (key, value) VALUES (?1, ?2) ON CONFLICT (key) DO UPDATE SET value = ?2").bind(key, value).run();
 }
 
 // ---------------------------------------------------------------------------
@@ -601,18 +620,8 @@ function appVersion(): string {
 }
 
 /** Aggiorna l'elenco dei comandi che Telegram mostra col «/» (così non serve rilanciare lo script). */
-export async function syncCommands(env: TelegramEnv): Promise<void> {
-  if (!env.TELEGRAM_BOT_TOKEN) return;
-  try {
-    const res = await fetch(`https://api.telegram.org/bot${env.TELEGRAM_BOT_TOKEN.trim()}/setMyCommands`, {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ commands: BOT_COMMANDS }),
-    });
-    if (!res.ok) console.error("Telegram: comandi non aggiornati", res.status, await res.text());
-  } catch (err) {
-    console.error("Telegram: comandi non aggiornati", err);
-  }
+export async function syncCommands(env: TelegramEnv): Promise<boolean> {
+  return telegramApi(env, "setMyCommands", { commands: BOT_COMMANDS });
 }
 
 function helpText(): string {
@@ -675,7 +684,7 @@ async function handleMessage(env: TelegramEnv, msg: NonNullable<TelegramUpdate["
   if (!command.startsWith("/")) return null;
   if (!adminChatIds(env).includes(chatId)) {
     // Lo dice chiaramente (con il numero da salvare), invece di tacere: altrimenti non si capisce cosa non va.
-    return `${NOT_AUTHORIZED}\nSe sei tu l'amministratore, salva come segreto TELEGRAM_CHAT_ID il numero <code>${escapeHtml(chatId)}</code>.`;
+    return `${NOT_AUTHORIZED}\nSe sei tu l'amministratore, aggiungi a TELEGRAM_CHAT_IDS in wrangler.jsonc il numero <code>${escapeHtml(chatId)}</code>.`;
   }
 
   const kanban = await handleKanbanCommand(env.DB, command, arg, msg.from, now);

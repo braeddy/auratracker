@@ -29,9 +29,9 @@
     "crons": ["*/5 * * * *", "0 7 * * *"]
   },
   "vars": {
-    // Bot Telegram: altre chat che ricevono gli avvisi e usano i comandi, oltre al segreto TELEGRAM_CHAT_ID.
-    // Id separati da virgola (si scoprono scrivendo /id al bot). Non sono segreti.
-    "TELEGRAM_EXTRA_CHAT_IDS": "-5507165025"
+    // Bot Telegram: le chat che ricevono gli avvisi e usano i comandi (dalla 2.4.2). Id separati da virgola,
+    // si scoprono scrivendo /id al bot; non sono segreti. Se non è vuota, il segreto TELEGRAM_CHAT_ID non conta più.
+    "TELEGRAM_CHAT_IDS": "-5507165025"
   },
   "observability": { "enabled": true },
   "preview_urls": true

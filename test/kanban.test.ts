@@ -1,7 +1,7 @@
 import { SELF } from "cloudflare:test";
 import { env } from "cloudflare:workers";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { ensureWebhook, handleBotUpdate, sendDailySummary, type TelegramEnv } from "../src/worker/services/telegram";
+import { BOT_COMMANDS, ensureBotSetup, handleBotUpdate, sendDailySummary, type TelegramEnv } from "../src/worker/services/telegram";
 
 const ADMIN = 4242; // TELEGRAM_CHAT_ID in vitest.config.ts
 const MARCO = { id: 11, first_name: "Marco", username: "marco" };
@@ -156,7 +156,7 @@ describe("bacheca del team", () => {
     expect((await say("/bacheca")).text).not.toContain("Da dare");
   });
 
-  it("il riepilogo del mattino conta la bacheca e il webhook si riallinea una volta sola", async () => {
+  it("il riepilogo del mattino conta la bacheca; webhook e comandi si riallineano una volta sola", async () => {
     await newTask("Per il riepilogo");
     const calls: Array<{ method: string; body: Record<string, unknown> }> = [];
     vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
@@ -169,12 +169,28 @@ describe("bacheca del team", () => {
     expect(String(summary.body.text)).toMatch(/Bacheca:<\/b> \d+ da fare, \d+ in corso/);
 
     calls.length = 0;
-    await ensureWebhook(on, "https://aura.test/api/telegram/webhook?x=1");
-    await ensureWebhook(on, "https://aura.test/api/telegram/webhook");
-    expect(calls).toHaveLength(1);
-    expect(calls[0]).toMatchObject({
-      method: "setWebhook",
-      body: { url: "https://aura.test/api/telegram/webhook", secret_token: "segreto-di-prova", allowed_updates: ["message", "callback_query"] },
+    await ensureBotSetup(on, "https://aura.test/api/telegram/webhook?x=1");
+    await ensureBotSetup(on, "https://aura.test/api/telegram/webhook");
+    expect(calls.map((c) => c.method)).toEqual(["setWebhook", "setMyCommands"]);
+    expect(calls[0]!.body).toMatchObject({
+      url: "https://aura.test/api/telegram/webhook",
+      secret_token: "segreto-di-prova",
+      allowed_updates: ["message", "callback_query"],
     });
+    const names = (calls[1]!.body.commands as Array<{ command: string }>).map((c) => c.command);
+    expect(names).toEqual(expect.arrayContaining(["bacheca", "nuovo", "prendo", "fatto", "lascio", "assegna", "elimina", "stato"]));
+
+    // Se l'elenco dei comandi cambia (un deploy nuovo), lo rimanda; se Telegram rifiuta, riprova la volta dopo.
+    await env.DB.prepare("UPDATE monitor_state SET value = '[]' WHERE key = 'bot_commands'").run();
+    vi.restoreAllMocks();
+    calls.length = 0;
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
+      calls.push({ method: String(input).split("/").pop()!, body: JSON.parse(String(init?.body)) });
+      return new Response("{}", { status: 500 });
+    });
+    await ensureBotSetup(on, "https://aura.test/api/telegram/webhook");
+    await ensureBotSetup(on, "https://aura.test/api/telegram/webhook");
+    expect(calls.map((c) => c.method)).toEqual(["setMyCommands", "setMyCommands"]);
+    expect(BOT_COMMANDS.length).toBeLessThanOrEqual(100);
   });
 });

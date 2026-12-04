@@ -111,21 +111,25 @@ describe("bot Telegram", () => {
     expect(calls[1]!.body.text).toContain("Riepilogo");
   });
 
-  it("più chat autorizzate: avvisi a tutte, comandi da tutte", async () => {
+  it("più chat autorizzate: avvisi a tutte, comandi da tutte; TELEGRAM_CHAT_IDS sostituisce il segreto", async () => {
     const sent: string[] = [];
     vi.spyOn(globalThis, "fetch").mockImplementation(async (_input, init) => {
       sent.push(String(JSON.parse(String(init?.body)).chat_id));
       return new Response(JSON.stringify({ ok: true }));
     });
-    const on = { ...env, TELEGRAM_BOT_TOKEN: "123:abc", TELEGRAM_CHAT_ID: "4242, -77", TELEGRAM_EXTRA_CHAT_IDS: "-5507165025,-77" } as TelegramEnv;
-    expect(adminChatIds(on)).toEqual(["4242", "-77", "-5507165025"]);
+    const on = { ...env, TELEGRAM_BOT_TOKEN: "123:abc", TELEGRAM_CHAT_ID: "4242", TELEGRAM_CHAT_IDS: "-5507165025, -77,-77" } as TelegramEnv;
+    expect(adminChatIds(on)).toEqual(["-5507165025", "-77"]);
     await notifyNewUser(on, { username: "nuovo", displayName: "Nuovo" });
-    expect(sent.sort()).toEqual(["-5507165025", "-77", "4242"]);
+    expect(sent.sort()).toEqual(["-5507165025", "-77"]);
 
     const update = (id: number) => ({ message: { chat: { id }, text: "/stato" } });
     expect(await handleUpdate(on, update(-5507165025))).toContain("Stato di AuraTracker");
     expect(await handleUpdate(on, update(-77))).toContain("Stato di AuraTracker");
-    expect(await handleUpdate(on, update(999))).toContain("non è autorizzata");
+    // La vecchia chat del segreto non conta più.
+    expect(await handleUpdate(on, update(4242))).toContain("non è autorizzata");
+
+    // Con TELEGRAM_CHAT_IDS vuota vale il segreto, anche con più id.
+    expect(adminChatIds({ ...on, TELEGRAM_CHAT_IDS: " ", TELEGRAM_CHAT_ID: "4242, -77" } as TelegramEnv)).toEqual(["4242", "-77"]);
   });
 
   it("escapeHtml e l'elenco dei comandi", () => {

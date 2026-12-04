@@ -1,6 +1,11 @@
 /** Novità dell'app, dalla più recente. Aggiornare insieme alla "version" in package.json. */
 export const CHANGELOG: Array<{ version: string; date: string; items: string[] }> = [
   {
+    version: "2.4.2",
+    date: "2026-12-04",
+    items: ["🤖 Dietro le quinte: i comandi nuovi del bot Telegram compaiono subito nell'elenco del «/», e il bot scrive solo nel gruppo del team."],
+  },
+  {
     version: "2.4.1",
     date: "2026-12-04",
     items: ["✅ Il pulsante per dare o togliere l'aura nel feed e nel post ora dice «Conferma»: prima diceva «Dai aura» anche quando la stavi togliendo."],

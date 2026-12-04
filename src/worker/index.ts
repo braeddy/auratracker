@@ -18,7 +18,7 @@ import { cleanupOrphanUploads } from "./services/uploads";
 import { applyPendingContributions } from "./services/contributions";
 import {
   DAILY_SUMMARY_CRON,
-  ensureWebhook,
+  ensureBotSetup,
   handleBotUpdate,
   markCronRun,
   messageBody,
@@ -78,8 +78,8 @@ app.post("/telegram/webhook", async (c) => {
   } catch {
     return c.json({ ok: true });
   }
-  // Dalla 2.3.0 il webhook riceve anche i tocchi sui pulsanti: lo riallinea il bot da solo, una volta.
-  c.executionCtx.waitUntil(ensureWebhook(env, c.req.url));
+  // Webhook (anche i tocchi sui pulsanti, dalla 2.3.0) ed elenco dei comandi: li riallinea il bot da solo, una volta per deploy.
+  c.executionCtx.waitUntil(ensureBotSetup(env, c.req.url));
   const action = await handleBotUpdate(env, update).catch((err): BotAction | null => {
     console.error("Telegram: comando fallito", err);
     if (update.callback_query) return { kind: "button", callbackId: update.callback_query.id, toast: "Qualcosa è andato storto, riprova." };
