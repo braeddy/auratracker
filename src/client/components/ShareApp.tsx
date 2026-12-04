@@ -4,6 +4,9 @@ import { shareOrCopy } from "../lib/share";
 import { useToast } from "../lib/toast";
 import { RowButton } from "./ui";
 
+/** L'indirizzo principale (dalla 2.10.5): si condivide sempre questo, anche dall'app aperta sul vecchio workers.dev. */
+export const APP_URL = "https://auratracker.it/";
+
 /**
  * Condivide il link dell'app (l'indirizzo base, dove chi non ha un account trova la presentazione)
  * con il foglio di condivisione del telefono; dove non c'è, copia il link negli appunti.
@@ -18,7 +21,7 @@ export function useShareApp() {
     const result = await shareOrCopy({
       title: "AuraTracker",
       text: `Vieni su AuraTracker, il gioco dell'aura tra amici ✨ Cercami come @${me.username}.`,
-      url: `${window.location.origin}/`,
+      url: APP_URL,
     });
     setBusy(false);
     if (result === "copied") toast({ message: "Link dell'app copiato" });

@@ -1,6 +1,14 @@
 /** Novità dell'app, dalla più recente. Aggiornare insieme alla "version" in package.json. */
 export const CHANGELOG: Array<{ version: string; date: string; items: string[] }> = [
   {
+    version: "2.10.5",
+    date: "2026-12-04",
+    items: [
+      "🔗 «Condividi il link dell'app» manda sempre auratracker.it. Ora sta solo in Amici.",
+      "⚙️ In «Modifica profilo», «Versione e novità» è l'ultima voce, subito prima di «Esci».",
+    ],
+  },
+  {
     version: "2.10.4",
     date: "2026-12-04",
     items: ["🌐 Per Google e per i link condivisi l'indirizzo di AuraTracker è auratracker.it."],

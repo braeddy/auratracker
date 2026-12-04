@@ -4,7 +4,6 @@ import { useIsAdmin } from "../api/admin";
 import { useLogout, useUpdateMe } from "../api/auth";
 import { useRemoveAvatar, useUploadAvatar } from "../api/uploads";
 import { Avatar } from "../components/Avatar";
-import { ShareAppRow } from "../components/ShareApp";
 import { openTutorial } from "../lib/tutorial";
 import { CameraIcon } from "../components/icons";
 import { Button, ErrorBox, Field, Page, RowButton, RowLink, RowList, Section, Spinner, TopBar } from "../components/ui";
@@ -85,9 +84,9 @@ export function ProfileSettingsPage() {
             <RowLink to="/impostazioni?tab=generali" icon="🎨" title="Aspetto e preferenze" detail="Tema, grandezza del testo, effetto vetro" />
             <RowLink to="/impostazioni?tab=notifiche" icon="🔔" title="Notifiche" />
             <RowButton onClick={openTutorial} icon="🧭" title="Come funziona" detail="Rivedi il tutorial" />
-            <RowLink to="/impostazioni?tab=info" icon="ℹ️" title="Versione e novità" value={__APP_VERSION__} />
             {isAdmin && <RowLink to="/admin" icon="🛠️" title="Dashboard admin" detail="Statistiche, salute e bacheca del team" />}
-            <ShareAppRow />
+            {/* in fondo, subito prima di «Esci» (dalla 2.10.5); «Condividi il link dell'app» sta solo in Amici */}
+            <RowLink to="/impostazioni?tab=info" icon="ℹ️" title="Versione e novità" value={__APP_VERSION__} />
           </RowList>
         </Section>
 
