@@ -9,6 +9,10 @@
  * - TELEGRAM_BOT_TOKEN: il token dato da @BotFather;
  * - TELEGRAM_CHAT_ID: la chat che riceve avvisi e può usare i comandi (si scopre scrivendo /id al bot);
  * - TELEGRAM_WEBHOOK_SECRET: stringa casuale che Telegram rimanda in ogni chiamata al webhook.
+ *
+ * Altre chat autorizzate (dalla 2.1.1): TELEGRAM_EXTRA_CHAT_IDS in "vars" di wrangler.jsonc, id separati da virgola.
+ * Non è un segreto (un id da solo non permette di scrivere in quella chat) e così si cambia senza terminale.
+ * Anche TELEGRAM_CHAT_ID accetta più id separati da virgola. Avvisi e comandi valgono per tutte le chat.
  */
 import { compareAura, formatFull } from "../../shared/aura";
 import { personSql } from "./posts";
@@ -17,6 +21,7 @@ export type TelegramEnv = Env & {
   TELEGRAM_BOT_TOKEN?: string;
   TELEGRAM_CHAT_ID?: string;
   TELEGRAM_WEBHOOK_SECRET?: string;
+  TELEGRAM_EXTRA_CHAT_IDS?: string;
 };
 
 const HOUR = 60 * 60 * 1000;
@@ -42,8 +47,17 @@ export const BOT_COMMANDS = [
   { command: "aiuto", description: "Elenco dei comandi" },
 ] as const;
 
+/** Le chat dell'amministratore: ricevono gli avvisi e possono usare i comandi. Senza doppioni. */
+export function adminChatIds(env: TelegramEnv): string[] {
+  const ids = [env.TELEGRAM_CHAT_ID, env.TELEGRAM_EXTRA_CHAT_IDS]
+    .flatMap((value) => (value ?? "").split(","))
+    .map((id) => id.trim())
+    .filter((id) => id !== "");
+  return [...new Set(ids)];
+}
+
 export function telegramEnabled(env: TelegramEnv): boolean {
-  return Boolean(env.TELEGRAM_BOT_TOKEN && env.TELEGRAM_CHAT_ID);
+  return Boolean(env.TELEGRAM_BOT_TOKEN) && adminChatIds(env).length > 0;
 }
 
 /** Le risposte usano parse_mode HTML: tutto ciò che scrivono gli utenti va protetto. */
@@ -69,10 +83,14 @@ function truncate(text: string, max: number): string {
   return clean.length > max ? `${clean.slice(0, max - 1)}…` : clean;
 }
 
-/** Invia un messaggio nella chat dell'amministratore. Non lancia mai: il monitoraggio non deve rompere l'app. */
+/**
+ * Invia un messaggio a tutte le chat dell'amministratore. Non lancia mai: il monitoraggio non deve rompere l'app.
+ * Restituisce true se almeno una chat l'ha ricevuto.
+ */
 export async function sendTelegram(env: TelegramEnv, text: string): Promise<boolean> {
   if (!telegramEnabled(env)) return false;
-  return sendTelegramTo(env, env.TELEGRAM_CHAT_ID!.trim(), text);
+  const results = await Promise.all(adminChatIds(env).map((chatId) => sendTelegramTo(env, chatId, text)));
+  return results.some(Boolean);
 }
 
 /** Invia un messaggio a una chat qualsiasi (le risposte ai comandi). Registra nei log ogni errore di Telegram. */
@@ -563,7 +581,7 @@ export async function handleUpdate(env: TelegramEnv, update: TelegramUpdate, now
 
   if (command === "/id") return `Il chat id di questa chat è <code>${escapeHtml(chatId)}</code>.`;
   if (!command.startsWith("/")) return null;
-  if (!env.TELEGRAM_CHAT_ID || chatId !== env.TELEGRAM_CHAT_ID.trim()) {
+  if (!adminChatIds(env).includes(chatId)) {
     // Lo dice chiaramente (con il numero da salvare), invece di tacere: altrimenti non si capisce cosa non va.
     return `Questo bot è privato e questa chat non è autorizzata.\nSe sei tu l'amministratore, salva come segreto TELEGRAM_CHAT_ID il numero <code>${escapeHtml(chatId)}</code>.`;
   }

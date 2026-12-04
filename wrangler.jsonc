@@ -28,6 +28,11 @@
     // Alle 7:00 UTC: riepilogo del bot Telegram (DAILY_SUMMARY_CRON in src/worker/services/telegram.ts).
     "crons": ["*/5 * * * *", "0 7 * * *"]
   },
+  "vars": {
+    // Bot Telegram: altre chat che ricevono gli avvisi e usano i comandi, oltre al segreto TELEGRAM_CHAT_ID.
+    // Id separati da virgola (si scoprono scrivendo /id al bot). Non sono segreti.
+    "TELEGRAM_EXTRA_CHAT_IDS": "-5507165025"
+  },
   "observability": { "enabled": true },
   "preview_urls": true
 }

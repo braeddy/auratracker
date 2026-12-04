@@ -1,7 +1,7 @@
 import { SELF } from "cloudflare:test";
 import { env } from "cloudflare:workers";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { BOT_COMMANDS, escapeHtml, isMilestone, markCronRun, notifyNewUser, recordError, romeMidnight, sendDailySummary, type TelegramEnv } from "../src/worker/services/telegram";
+import { BOT_COMMANDS, adminChatIds, escapeHtml, handleUpdate, isMilestone, markCronRun, notifyNewUser, recordError, romeMidnight, sendDailySummary, type TelegramEnv } from "../src/worker/services/telegram";
 import { circle, createPost, newUser } from "./helpers";
 
 const ADMIN = 4242; // TELEGRAM_CHAT_ID in vitest.config.ts
@@ -109,6 +109,23 @@ describe("bot Telegram", () => {
     expect(calls[0]!.body.chat_id).toBe("4242");
     expect(calls[0]!.body.text).toContain("Nuovo &lt;3 (@nuovo)");
     expect(calls[1]!.body.text).toContain("Riepilogo");
+  });
+
+  it("più chat autorizzate: avvisi a tutte, comandi da tutte", async () => {
+    const sent: string[] = [];
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (_input, init) => {
+      sent.push(String(JSON.parse(String(init?.body)).chat_id));
+      return new Response(JSON.stringify({ ok: true }));
+    });
+    const on = { ...env, TELEGRAM_BOT_TOKEN: "123:abc", TELEGRAM_CHAT_ID: "4242, -77", TELEGRAM_EXTRA_CHAT_IDS: "-5507165025,-77" } as TelegramEnv;
+    expect(adminChatIds(on)).toEqual(["4242", "-77", "-5507165025"]);
+    await notifyNewUser(on, { username: "nuovo", displayName: "Nuovo" });
+    expect(sent.sort()).toEqual(["-5507165025", "-77", "4242"]);
+
+    const update = (id: number) => ({ message: { chat: { id }, text: "/stato" } });
+    expect(await handleUpdate(on, update(-5507165025))).toContain("Stato di AuraTracker");
+    expect(await handleUpdate(on, update(-77))).toContain("Stato di AuraTracker");
+    expect(await handleUpdate(on, update(999))).toContain("non è autorizzata");
   });
 
   it("escapeHtml e l'elenco dei comandi", () => {

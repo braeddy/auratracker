@@ -24,7 +24,7 @@ Il README spiega installazione, deploy e regole del gioco nel dettaglio; qui c'�
 - **Aura sempre esatta:** si scambia come stringa decimale (JSON e database) e i calcoli si fanno con `BigInt` (`src/shared/aura.ts`). `aura_sort REAL` serve solo agli indici; l'ordinamento vero si fa con `compareAura`.
 - **Mai `dangerouslySetInnerHTML`.**
 
-## Le regole del gioco oggi (versione 2.1.0)
+## Le regole del gioco oggi (versione 2.1.1)
 
 - Social tra amici: amicizie con richiesta e accettazione, ricerca solo per @username.
 - **Amici suggeriti** (dalla 1.8.0): `GET /api/friends/suggestions` (in `routes/friends.ts`, prima delle rotte con `:userId`) restituisce al massimo 10 `FriendSuggestion`.
@@ -107,7 +107,8 @@ Un solo Cloudflare Worker serve sia l'API (Hono, `basePath /api`) sia la SPA Rea
 - **Bot Telegram di monitoraggio** (dalla 1.6.0): `src/worker/services/telegram.ts`, istruzioni nel README («Bot Telegram di monitoraggio»).
   - Segreti facoltativi `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID`, `TELEGRAM_WEBHOOK_SECRET`: senza token e chat il bot è spento (nei test non c'è il token, quindi niente chiamate a Telegram).
   - Webhook `POST /api/telegram/webhook`, prima di `requireAuth`: senza l'header `x-telegram-bot-api-secret-token` giusto risponde 404.
-  - Comandi solo dalla chat `TELEGRAM_CHAT_ID`; dalle altre `/id` e, per ogni altro comando, «chat non autorizzata» con il numero da salvare (dalla 1.6.1: prima taceva e non si capiva il problema). Con il token la risposta parte con `sendMessage` (errori nei log), altrimenti nel corpo della risposta. L'elenco sta solo in `BOT_COMMANDS`: `scripts/telegram-webhook.mjs` (che imposta il webhook) lo legge dal file, e dalla 1.9.0 il bot lo manda a Telegram da solo (`syncCommands`, a ogni `/aiuto` e riepilogo). Per un comando nuovo basta aggiungerlo lì e allo `switch` di `handleUpdate` (un test controlla che ogni comando dell'elenco abbia risposta).
+  - Più chat (dalla 2.1.1): `adminChatIds()` unisce `TELEGRAM_CHAT_ID` (anche con più id separati da virgola) e `TELEGRAM_EXTRA_CHAT_IDS` in `vars` di `wrangler.jsonc` (oggi il gruppo `-5507165025`). Gli id non sono segreti e così si aggiungono senza terminale, con un commit. Gli avvisi vanno a tutte, i comandi funzionano da tutte. Nei test `vitest.config.ts` azzera `TELEGRAM_EXTRA_CHAT_IDS`.
+  - Comandi solo dalle chat autorizzate; dalle altre `/id` e, per ogni altro comando, «chat non autorizzata» con il numero da salvare (dalla 1.6.1: prima taceva e non si capiva il problema). Con il token la risposta parte con `sendMessage` (errori nei log), altrimenti nel corpo della risposta. L'elenco sta solo in `BOT_COMMANDS`: `scripts/telegram-webhook.mjs` (che imposta il webhook) lo legge dal file, e dalla 1.9.0 il bot lo manda a Telegram da solo (`syncCommands`, a ogni `/aiuto` e riepilogo). Per un comando nuovo basta aggiungerlo lì e allo `switch` di `handleUpdate` (un test controlla che ogni comando dell'elenco abbia risposta).
   - Avvisi: nuova registrazione (`notifyNewUser` in `waitUntil` da `/auth/register`) e riepilogo del mattino dal secondo cron `0 7 * * *` (`DAILY_SUMMARY_CRON`; `scheduled` lo distingue con `controller.cron`). I testi scritti dagli utenti passano da `escapeHtml` (`parse_mode: HTML`).
   - Dalla 1.9.0 (migrazione 0012): `monitor_errors` (errori non gestiti, tenuti 30 giorni) e `monitor_state` (`cron_last_run`, `error_alert_at`).
     - `handleError` (500) e i due cron chiamano `recordError`: salva l'errore e avvisa, al massimo una volta ogni 10 minuti (compare-and-set su `error_alert_at`). Non lancia mai.

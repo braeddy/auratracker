@@ -1,6 +1,11 @@
 /** Novità dell'app, dalla più recente. Aggiornare insieme alla "version" in package.json. */
 export const CHANGELOG: Array<{ version: string; date: string; items: string[] }> = [
   {
+    version: "2.1.1",
+    date: "2026-12-04",
+    items: ["🤖 Dietro le quinte: il bot di monitoraggio ora può scrivere in più chat Telegram insieme."],
+  },
+  {
     version: "2.1.0",
     date: "2026-12-03",
     items: [

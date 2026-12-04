@@ -214,6 +214,15 @@ Un bot Telegram tiene d'occhio l'app: vive nello stesso Worker (`src/worker/serv
    ```
    Da quel momento i comandi funzionano e arrivano gli avvisi. Per riceverli in un gruppo, aggiungi il bot al gruppo e usa l'id del gruppo (negativo).
 
+### Più chat (dalla 2.1.1)
+
+Avvisi e comandi possono valere per più chat insieme (più account, o un gruppo oltre alla chat privata). Ci sono due modi:
+
+- **Senza terminale:** aggiungi l'id in `TELEGRAM_EXTRA_CHAT_IDS`, dentro `vars` di `wrangler.jsonc` (più id separati da virgola), poi fai commit e push. Il deploy automatico fa il resto. Gli id delle chat non sono segreti: da soli non permettono di scrivere in quella chat.
+- **Col segreto:** `TELEGRAM_CHAT_ID` accetta più id separati da virgola.
+
+L'id di una chat lo dà il bot con `/id`. Se un gruppo diventa supergruppo (per esempio quando si cambiano certe impostazioni), Telegram gli dà un id nuovo che comincia con `-100`: il bot lo dice rispondendo «chat non autorizzata».
+
 ## Sviluppo in locale
 
 ```bash
