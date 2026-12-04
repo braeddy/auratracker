@@ -19,4 +19,4 @@ Disallow: /join/
 Disallow: /unisciti
 Disallow: /gruppi
 
-Sitemap: https://auratracker.fredduzinthahouse.workers.dev/sitemap.xml
+Sitemap: https://auratracker.it/sitemap.xml
