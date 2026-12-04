@@ -1,6 +1,11 @@
 /** Novità dell'app, dalla più recente. Aggiornare insieme alla "version" in package.json. */
 export const CHANGELOG: Array<{ version: string; date: string; items: string[] }> = [
   {
+    version: "2.2.0",
+    date: "2026-12-04",
+    items: ["🧹 Spariti i post di prima dell'azzeramento, quelli con l'aura senza il limite di ±1.000: non contavano più per l'aura di nessuno. Restano solo i post di questa stagione."],
+  },
+  {
     version: "2.1.1",
     date: "2026-12-04",
     items: ["🤖 Dietro le quinte: il bot di monitoraggio ora può scrivere in più chat Telegram insieme."],

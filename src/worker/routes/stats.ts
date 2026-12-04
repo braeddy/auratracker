@@ -136,7 +136,7 @@ userProfileRoutes.get("/:userId/profile", async (c) => {
     .prepare(
       `SELECT (SELECT COUNT(*) FROM (${friendIdsSql("?2")})) AS friends,
               (SELECT COUNT(*) FROM feed_posts p WHERE ${personSql("?2")} AND ${VISIBLE_SQL}) AS about,
-              (SELECT COUNT(*) FROM feed_posts p WHERE ?2 = ?1 AND p.author_id = ?2 AND NOT ${personSql("?2")}) AS written`,
+              (SELECT COUNT(*) FROM feed_posts p WHERE ?2 = ?1 AND p.archived_at IS NULL AND p.author_id = ?2 AND NOT ${personSql("?2")}) AS written`,
     )
     .bind(me.id, userId)
     .first<{ friends: number; about: number; written: number }>();

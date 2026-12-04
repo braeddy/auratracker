@@ -24,7 +24,7 @@ notificationRoutes.get("/", async (c) => {
        LEFT JOIN users a ON a.id = n.actor_id
        LEFT JOIN feed_posts p ON p.id = n.post_id
        LEFT JOIN users t ON t.id = p.target_user_id
-      WHERE n.user_id = ?1 ${cursor ? "AND (n.created_at < ?2 OR (n.created_at = ?2 AND n.id < ?3))" : ""}
+      WHERE n.user_id = ?1 AND (n.post_id IS NULL OR p.archived_at IS NULL) ${cursor ? "AND (n.created_at < ?2 OR (n.created_at = ?2 AND n.id < ?3))" : ""}
       ORDER BY n.created_at DESC, n.id DESC
       LIMIT ${PAGE_SIZE + 1}`,
   )
@@ -63,7 +63,11 @@ notificationRoutes.get("/", async (c) => {
 });
 
 notificationRoutes.get("/unread-count", async (c) => {
-  const row = await c.env.DB.prepare("SELECT COUNT(*) AS n FROM user_notifications WHERE user_id = ? AND read_at IS NULL")
+  // le notifiche dei post di prima dell'azzeramento non si vedono più (dalla 2.2.0), quindi non contano
+  const row = await c.env.DB.prepare(
+    `SELECT COUNT(*) AS n FROM user_notifications n LEFT JOIN feed_posts p ON p.id = n.post_id
+      WHERE n.user_id = ? AND n.read_at IS NULL AND (n.post_id IS NULL OR p.archived_at IS NULL)`,
+  )
     .bind(c.get("user").id)
     .first<{ n: number }>();
   return c.json({ count: row?.n ?? 0 });

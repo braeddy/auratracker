@@ -24,7 +24,7 @@ Il README spiega installazione, deploy e regole del gioco nel dettaglio; qui c'�
 - **Aura sempre esatta:** si scambia come stringa decimale (JSON e database) e i calcoli si fanno con `BigInt` (`src/shared/aura.ts`). `aura_sort REAL` serve solo agli indici; l'ordinamento vero si fa con `compareAura`.
 - **Mai `dangerouslySetInnerHTML`.**
 
-## Le regole del gioco oggi (versione 2.1.1)
+## Le regole del gioco oggi (versione 2.2.0)
 
 - Social tra amici: amicizie con richiesta e accettazione, ricerca solo per @username.
 - **Amici suggeriti** (dalla 1.8.0): `GET /api/friends/suggestions` (in `routes/friends.ts`, prima delle rotte con `:userId`) restituisce al massimo 10 `FriendSuggestion`.
@@ -50,8 +50,8 @@ Il README spiega installazione, deploy e regole del gioco nel dettaglio; qui c'�
   - l'aura scelta dall'autore è la sua aggiunta; sui post su di sé l'autore non ne dà;
   - limite: da −1.000 a +1.000 (`VOTE_LIMIT`, dalla 1.4.0; prima ±10.000). Le aggiunte già salvate oltre il limite restano valide; chi le cambia deve stare nel limite nuovo;
   - tutto è visibile (`GET /api/posts/:id/aura`), i post restano aperti per sempre.
-- **Stagioni:** con la migrazione 0010 tutti sono ripartiti da 0. I post precedenti hanno `archived_at`: sono un ricordo in sola lettura e non contano più. Storico, record e andamento delle classifiche considerano solo i movimenti da `MAX(aura_seasons.started_at)` (`services/season.ts`).
-- **Post di prima della 1.0** con `status = 'closed'` o `'invalid'`: vecchie votazioni a media, in sola lettura.
+- **Stagioni:** con la migrazione 0010 tutti sono ripartiti da 0. I post precedenti hanno `archived_at` e non contano più. **Dalla 2.2.0 non si vedono più** (richiesta dell'utente: «rimuovi i post precedenti al limite di −1k 1k»): `VISIBLE_SQL` comincia con `p.archived_at IS NULL`, quindi spariscono da feed, profili, pagina del post (404), foto, numeri; le loro notifiche non si elencano né contano. Non sono cancellati dal database (migrazioni solo additive, rollback). Il codice del client per i post archiviati (`post.archived`) resta ma non serve più. Storico, record e andamento delle classifiche considerano solo i movimenti da `MAX(aura_seasons.started_at)` (`services/season.ts`).
+- **Post di prima della 1.0** con `status = 'closed'` o `'invalid'`: vecchie votazioni a media; sono tutti archiviati dalla 0010, quindi dalla 2.2.0 non si vedono più.
 - **Profilo social** (dalla 1.4.0): `/profilo` è il tuo profilo, `/u/:id` quello degli altri (il tuo id rimanda a `/profilo`).
   - Nel riquadro scuro: foto, nome, @username, aura e i numeri: post su di lui, amici e, solo nel tuo profilo, post scritti su altri. Toccare «post» o «scritti» apre la scheda corrispondente; «amici» sul tuo profilo porta ad `/amici`.
   - Sotto, tre schede (`?vista=` nell'indirizzo, così indietro le ritrova): «Su …» (`/api/feed?user=`), «Scritti» (`/api/feed?author=`, esclusi i post su di sé) e «Aura» (grafico e record).
@@ -143,7 +143,7 @@ Un solo Cloudflare Worker serve sia l'API (Hono, `basePath /api`) sia la SPA Rea
 - **Colori dell'aura** (dalla 1.4.2): sempre verde/rossa con `AuraNumber colored`, anche nel riquadro scuro (profilo, post, classifiche): `.hero-surface` ridefinisce `--color-up-ink`/`--color-down-ink` più chiari. Una regola `.hero-surface .text-up-ink` non basterebbe, perché le classi di Tailwind stanno in un layer più alto. Il carattere resta quello dell'app (Bangers e Unbounded provati e scartati).
 - **Condividere l'app** (`src/client/components/ShareApp.tsx`, dalla 1.4.1): `ShareAppRow` in Amici (sotto la ricerca, quando non si cerca) e in «Modifica profilo» → App. Usa `shareOrCopy` (`lib/share.ts`) con l'indirizzo base, dove gli ospiti trovano la landing; senza foglio di condivisione copia il link.
 - **Foto e video nel nuovo post su Android** (`NewPostPage`, dalla 1.4.5): un campo unico con `image/*` e tipi video apriva Google Foto. Su Android ci sono tre pulsanti: «Foto» e «Video» (`capture="environment"`, aprono la fotocamera) e «Galleria». Su iPhone e computer resta il campo unico.
-- **Visibilità dei post** (`VISIBLE_SQL`): l'autore, le persone del post, gli amici delle persone e chi era tra gli aventi diritto delle vecchie votazioni. Dalla 2.1.0 non più gli amici dell'autore (richiesta dell'utente: «devono poterlo vedere gli amici della persona postata»).
+- **Visibilità dei post** (`VISIBLE_SQL`): solo i post della stagione corrente (dalla 2.2.0), e di quelli l'autore, le persone del post, gli amici delle persone e chi era tra gli aventi diritto delle vecchie votazioni. Dalla 2.1.0 non più gli amici dell'autore (richiesta dell'utente: «devono poterlo vedere gli amici della persona postata»).
 - **PWA:**
   - `vite-plugin-pwa` con `skipWaiting` e `clientsClaim`; `/api` sempre dalla rete.
   - Il banner di aggiornamento usa `/api/version` e l'id di build `AURA_BUILD_TIME`, condiviso tra client e worker.

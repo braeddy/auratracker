@@ -162,12 +162,14 @@ describe("migrazione 0007 (gruppi → amici)", () => {
     await db.batch(queriesOf("0010").filter((q) => !q.includes("CREATE TABLE") && !q.includes("ALTER TABLE")).map((q) => db.prepare(q)));
     expect(await auraOf(c.id)).toBe("0");
 
-    // il post vecchio si vede ancora, con totale e chi ha dato quanto, ma è solo un ricordo
-    const p = (await b.get<{ post: Post }>(`/posts/${old.id}`)).body.post;
-    expect([p.archived, p.canGive, p.auraTotal]).toEqual([true, false, "800"]);
-    expect((await b.get<{ votes: unknown[] }>(`/posts/${old.id}/aura`)).body.votes).toHaveLength(2);
-    expect((await b.put(`/posts/${old.id}/aura`, { value: "1" })).status).toBe(409);
-    expect((await b.delete(`/posts/${old.id}/aura`)).status).toBe(409);
+    // dalla 2.2.0 il post vecchio non si vede più (nemmeno all'autore) e non si tocca, ma resta nel database
+    for (const u of [a, b, c]) expect((await u.get(`/posts/${old.id}`)).status).toBe(404);
+    expect((await b.get(`/posts/${old.id}/aura`)).status).toBe(404);
+    expect((await b.put(`/posts/${old.id}/aura`, { value: "1" })).status).toBe(404);
+    expect((await a.delete(`/posts/${old.id}`)).status).toBe(404);
+    expect((await a.get<{ items: unknown[] }>("/feed")).body.items).toEqual([]);
+    expect((await c.get<{ count: number }>("/notifications/unread-count")).body.count).toBe(0);
+    expect(await db.prepare("SELECT COUNT(*) AS n FROM feed_posts WHERE id = ?").bind(old.id).first("n")).toBe(1);
 
     // si riparte con i post nuovi; storico e record contano solo da qui
     await new Promise((r) => setTimeout(r, 5));
@@ -178,9 +180,6 @@ describe("migrazione 0007 (gruppi → amici)", () => {
     expect(prof.bestGain?.postId).toBe(fresh.id);
     expect((await c.get<{ pendingVotes: number }>("/me/summary")).body.pendingVotes).toBe(0);
 
-    // eliminare il post vecchio non cambia l'aura di adesso
-    expect((await a.delete(`/posts/${old.id}`)).status).toBe(200);
-    expect(await auraOf(c.id)).toBe("70");
     // il cron non somma niente dei post vecchi
     await runCron();
     expect(await auraOf(c.id)).toBe("70");

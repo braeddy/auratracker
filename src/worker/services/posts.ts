@@ -21,13 +21,15 @@ export const FRIEND_OF_A_PERSON_SQL = `(p.target_user_id IN (${FRIEND_IDS_SQL})
 
 /**
  * Chi vede un post: l'autore, le persone del post e gli amici delle persone.
+ * Dalla 2.2.0 nessuno vede più i post di prima dell'azzeramento (archived_at, migrazione 0010):
+ * non contavano per l'aura. Restano nel database (migrazioni solo additive, rollback), ma l'app non li mostra.
  * Dalla 2.1.0 non più gli amici di chi l'ha scritto: un post su Marco lo vedono gli amici di Marco.
  * In più chi era tra gli aventi diritto delle vecchie votazioni (post copiati dai gruppi).
  * SQL booleano sul post con alias `p`; ?1 = utente che guarda.
  */
-export const VISIBLE_SQL = `(p.author_id = ?1 OR ${personSql("?1")}
+export const VISIBLE_SQL = `(p.archived_at IS NULL AND (p.author_id = ?1 OR ${personSql("?1")}
    OR ${FRIEND_OF_A_PERSON_SQL}
-   OR EXISTS (SELECT 1 FROM feed_post_voters fv WHERE fv.post_id = p.id AND fv.user_id = ?1))`;
+   OR EXISTS (SELECT 1 FROM feed_post_voters fv WHERE fv.post_id = p.id AND fv.user_id = ?1)))`;
 
 /** Persone del post in ordine: la prima e poi le altre. */
 export async function postPeopleIds(db: D1Database, postId: string, targetUserId: string): Promise<string[]> {
