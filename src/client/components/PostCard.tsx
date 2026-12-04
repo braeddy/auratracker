@@ -256,9 +256,12 @@ export function PostCard({ post }: { post: Post }) {
         )}
       </div>
 
-      <Link to={link} className="mt-3 line-clamp-6 block text-base leading-relaxed whitespace-pre-wrap [overflow-wrap:anywhere]">
-        {post.body}
-      </Link>
+      {/* Dalla 2.8.0 un post può avere solo la foto o il video. */}
+      {post.body && (
+        <Link to={link} className="mt-3 line-clamp-6 block text-base leading-relaxed whitespace-pre-wrap [overflow-wrap:anywhere]">
+          {post.body}
+        </Link>
+      )}
       <PostMedia post={post} />
 
       <div className="mt-4 space-y-3">

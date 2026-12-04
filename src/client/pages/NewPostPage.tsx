@@ -57,7 +57,8 @@ export function NewPostPage() {
   const selfIn = targets.includes(me.id);
   const errors = {
     target: targets.length === 0 ? "Scegli almeno una persona." : undefined,
-    body: !body.trim() ? "Racconta cosa è successo." : undefined,
+    // Dalla 2.8.0 il racconto è facoltativo se c'è una foto o un video.
+    body: !body.trim() && !photo ? "Racconta cosa è successo o aggiungi una foto o un video." : undefined,
     // Se nel post ci sei anche tu non dai aura: decidono gli amici.
     vote: !selfIn && !vote.ok ? (vote.error ?? "Scegli quanta aura dare.") : undefined,
   };

@@ -28,6 +28,20 @@ describe("foto e avatar su R2", () => {
     expect((await a.upload("/uploads", big)).status).toBe(400);
   });
 
+  it("testo facoltativo solo con una foto o un video (dalla 2.8.0)", async () => {
+    const { a, c } = await group();
+    const empty = await a.post<{ error: { fields?: Record<string, string> } }>("/posts", { targetUserId: c.id, body: "   ", proposedValue: "1" });
+    expect(empty.status).toBe(400);
+    expect(empty.body.error.fields?.body).toBeTruthy();
+    expect((await a.post("/posts", { targetUserId: c.id, proposedValue: "1" })).status).toBe(400);
+
+    const key = (await a.upload("/uploads", PNG)).body.key!;
+    const res = await a.post<{ post: import("../src/shared/types").Post }>("/posts", { targetUserId: c.id, body: "  ", proposedValue: "1", imageKey: key });
+    expect(res.status).toBe(201);
+    expect(res.body.post.body).toBe("");
+    expect(res.body.post.imageUrl).toBe(`/api/files/${key}`);
+  });
+
   it("foto del post: caricata, allegata e visibile solo a chi vede il post", async () => {
     const { a, b, c } = await group();
     const up = await a.upload("/uploads", PNG);

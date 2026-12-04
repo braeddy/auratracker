@@ -1,6 +1,11 @@
 /** Novità dell'app, dalla più recente. Aggiornare insieme alla "version" in package.json. */
 export const CHANGELOG: Array<{ version: string; date: string; items: string[] }> = [
   {
+    version: "2.9.0",
+    date: "2026-12-04",
+    items: ["📸 Ora puoi pubblicare anche solo una foto o un video, senza scrivere niente. Senza foto né video il racconto resta obbligatorio."],
+  },
+  {
     version: "2.8.1",
     date: "2026-12-04",
     items: ["🔔 Toccando la notifica di un post ora arrivi sempre al post giusto, al centro dello schermo: anche se è appena uscito o sta più in basso nel feed, e resta al suo posto mentre si caricano le foto."],

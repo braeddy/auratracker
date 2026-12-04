@@ -346,7 +346,8 @@ export async function buildRecentPosts(db: D1Database, limit = 5): Promise<strin
       const others = p.others ? ` e altri ${p.others}` : "";
       const who = p.author === p.target && !p.others ? `@${escapeHtml(p.author)} su di sé` : `@${escapeHtml(p.author)} su @${escapeHtml(p.target)}${others}`;
       const media = p.hasMedia ? " 📷" : "";
-      return `• ${formatDate(p.createdAt)} · ${who}${media} · ${p.votes} aura\n  «${escapeHtml(truncate(p.body, 120))}»`;
+      return `• ${formatDate(p.createdAt)} · ${who}${media} · ${p.votes} aura${p.body ? `
+  «${escapeHtml(truncate(p.body, 120))}»` : ""}`;
     })
     .join("\n")}`;
 }

@@ -82,7 +82,7 @@ export function PostPage() {
 
         <Section>
           <div className="space-y-4 rounded-2xl bg-card p-4">
-            <p className="text-base leading-relaxed whitespace-pre-wrap [overflow-wrap:anywhere]">{p.body}</p>
+            {p.body && <p className="text-base leading-relaxed whitespace-pre-wrap [overflow-wrap:anywhere]">{p.body}</p>}
             <PostMedia post={p} />
             {p.status === "invalid" && <AuraSummary post={p} />}
             <GiveArea post={p} primary />

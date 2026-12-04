@@ -862,7 +862,7 @@ function CommunityTab() {
                   {p.author === p.target && !p.others ? " su di sé" : ` su @${p.target}${p.others ? ` e altri ${p.others}` : ""}`}
                   {p.hasMedia && " · 📷"} · {p.votes} aura
                 </p>
-                <p className="mt-0.5 text-base break-words">{p.body}</p>
+                {p.body && <p className="mt-0.5 text-base break-words">{p.body}</p>}
               </div>
             ))}
           </RowList>

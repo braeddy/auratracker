@@ -395,7 +395,7 @@ function steps(firstName: string): Step[] {
     {
       art: <PostArt />,
       title: "Racconta cosa è successo",
-      text: "Tocca il «+», scegli l'amico (o «Io»), scrivi il fatto e, se vuoi, aggiungi una foto o un video. Poi scegli quanta aura dargli.",
+      text: "Tocca il «+», scegli l'amico (o «Io»), scrivi il fatto, aggiungi una foto o un video, o entrambi. Poi scegli quanta aura dargli.",
     },
     {
       art: <AuraArt />,

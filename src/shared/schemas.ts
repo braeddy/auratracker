@@ -88,16 +88,23 @@ export const memberRoleSchema = z.object({
   role: z.enum(["admin", "member"], { error: "Ruolo non valido." }),
 });
 
-export const createPostSchema = z.object({
+export const createPostSchema = z
+  .object({
   /** Le persone del post, la prima in testa (dalla 1.7.0; al massimo 10, il server lo controlla). */
   targetUserIds: z.array(z.string().min(1).max(64)).min(1, { error: "Scegli la persona." }).max(20).optional(),
   /** Una persona sola: come prima della 1.7.0 (per le app non ancora aggiornate). */
   targetUserId: z.string().min(1, { error: "Scegli la persona." }).max(64).optional(),
-  body: trimmed(LIMITS.postBodyMax, "Testo"),
+  /** Dalla 2.8.0 può restare vuoto se c'è una foto o un video. */
+  body: z
+    .string()
+    .trim()
+    .max(LIMITS.postBodyMax, { error: `Testo: massimo ${LIMITS.postBodyMax} caratteri.` })
+    .default(""),
   /** L'aura che dà l'autore (la sua aggiunta). Non serve se il post è su di sé. */
   proposedValue: voteValueSchema.optional(),
   imageKey: z.string().max(200).optional(),
-});
+})
+  .refine((p) => p.body.length > 0 || !!p.imageKey, { path: ["body"], error: "Scrivi cosa è successo o aggiungi una foto o un video." });
 
 export const voteSchema = z.object({
   value: voteValueSchema,
