@@ -25,7 +25,7 @@ Il README spiega installazione, deploy e regole del gioco nel dettaglio; qui c'�
 - **Aura sempre esatta:** si scambia come stringa decimale (JSON e database) e i calcoli si fanno con `BigInt` (`src/shared/aura.ts`). `aura_sort REAL` serve solo agli indici; l'ordinamento vero si fa con `compareAura`.
 - **Mai `dangerouslySetInnerHTML`.**
 
-## Le regole del gioco oggi (versione 2.10.2)
+## Le regole del gioco oggi (versione 2.10.3)
 
 - Social tra amici: amicizie con richiesta e accettazione. **Ricerca** (`GET /api/users/search`, in `routes/friends.ts`): dalla 2.5.0 per nome o username (richiesta dell'utente: «la ricerca per nome non funziona»; prima solo username). Trova chi ha lo username che inizia con il testo o una parola del nome che inizia così (`display_name LIKE 'q%'` o `'% q%'`); con la @ davanti solo lo username. Ordine: username esatto, username che inizia così, amici, poi gli altri. Al massimo 20.
 - **Amici suggeriti** (dalla 1.8.0): `GET /api/friends/suggestions` (in `routes/friends.ts`, prima delle rotte con `:userId`) restituisce al massimo 10 `FriendSuggestion`.
@@ -170,6 +170,7 @@ Un solo Cloudflare Worker serve sia l'API (Hono, `basePath /api`) sia la SPA Rea
 - **Condividere l'app** (`src/client/components/ShareApp.tsx`, dalla 1.4.1): `ShareAppRow` in Amici (sotto la ricerca, quando non si cerca) e in «Modifica profilo» → App. Usa `shareOrCopy` (`lib/share.ts`) con l'indirizzo base, dove gli ospiti trovano la landing; senza foglio di condivisione copia il link.
 - **Foto e video nel nuovo post su Android** (`NewPostPage`, dalla 1.4.5): un campo unico con `image/*` e tipi video apriva Google Foto. Su Android ci sono tre pulsanti: «Foto» e «Video» (`capture="environment"`, aprono la fotocamera) e «Galleria». Su iPhone e computer resta il campo unico.
 - **Visibilità dei post** (`VISIBLE_SQL`): solo i post della stagione corrente (dalla 2.2.0), senza i post «amici stretti» per chi non è nella lista dell'autore (dalla 2.10.0, `CLOSE_OK_SQL`), e di quelli l'autore, le persone del post, gli amici delle persone e chi era tra gli aventi diritto delle vecchie votazioni. Dalla 2.1.0 non più gli amici dell'autore (richiesta dell'utente: «devono poterlo vedere gli amici della persona postata»).
+- **Google** (dalla 2.10.3, richiesta dell'utente: «indicizza la pagina su Google»): `public/robots.txt` (indicizzabili solo `/`, `/login`, `/registrati`; tutto il resto è dietro il login o è l'API) e `public/sitemap.xml` con quelle tre pagine. Prima `/robots.txt` restituiva l'`index.html` della SPA. In `index.html`: titolo «AuraTracker · Il gioco dell'aura tra amici», descrizione, `canonical`, Open Graph (anche le anteprime su WhatsApp e Telegram), JSON-LD `WebApplication` e un `<noscript>` con il testo della landing. Tutti usano l'indirizzo `https://auratracker.fredduzinthahouse.workers.dev`: se cambia il dominio, vanno aggiornati qui, in `robots.txt` e in `sitemap.xml`. La proprietà su Google Search Console la gestisce l'utente (verifica con il tag `google-site-verification` in `index.html`, se c'è).
 - **PWA:**
   - `vite-plugin-pwa` con `skipWaiting` e `clientsClaim`; `/api` sempre dalla rete.
   - Il banner di aggiornamento usa `/api/version` e l'id di build `AURA_BUILD_TIME`, condiviso tra client e worker.

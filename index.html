@@ -5,7 +5,20 @@
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <!-- = --wall-base; lo aggiorna lo script del tema -->
     <meta name="theme-color" content="#eceef0" />
-    <meta name="description" content="Il gioco dell'aura tra amici: racconta cosa hanno fatto i tuoi amici, dagli aura e scala la classifica." />
+    <meta name="description" content="AuraTracker è il gioco dell'aura tra amici: racconta cosa hanno combinato i tuoi amici, dagli aura (o toglila) e scopri chi ne ha di più in classifica. Gratis, senza pubblicità." />
+    <!-- Google e anteprime dei link (dalla 2.10.3): l'indirizzo vero, titolo e immagine per WhatsApp, Telegram… -->
+    <link rel="canonical" href="https://auratracker.fredduzinthahouse.workers.dev/" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="AuraTracker" />
+    <meta property="og:locale" content="it_IT" />
+    <meta property="og:url" content="https://auratracker.fredduzinthahouse.workers.dev/" />
+    <meta property="og:title" content="AuraTracker · Il gioco dell'aura tra amici" />
+    <meta property="og:description" content="Racconta cosa hanno combinato i tuoi amici, dagli aura e scopri chi ne ha di più. Gratis, senza pubblicità." />
+    <meta property="og:image" content="https://auratracker.fredduzinthahouse.workers.dev/icons/icon-512.png" />
+    <meta name="twitter:card" content="summary" />
+    <script type="application/ld+json">
+      {"@context":"https://schema.org","@type":"WebApplication","name":"AuraTracker","url":"https://auratracker.fredduzinthahouse.workers.dev/","applicationCategory":"SocialNetworkingApplication","operatingSystem":"Web, iOS, Android","inLanguage":"it","description":"Il gioco dell'aura tra amici: racconta cosa hanno combinato i tuoi amici, dagli aura e scopri chi ne ha di più in classifica.","offers":{"@type":"Offer","price":"0","priceCurrency":"EUR"}}
+    </script>
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <!-- iOS: app a schermo intero dalla Home -->
     <link rel="apple-touch-icon" sizes="180x180" href="/icons/apple-touch-icon-180.png" />
@@ -15,7 +28,7 @@
     <meta name="apple-mobile-web-app-status-bar-style" content="default" />
     <meta name="apple-mobile-web-app-title" content="AuraTracker" />
     <meta name="format-detection" content="telephone=no" />
-    <title>AuraTracker</title>
+    <title>AuraTracker · Il gioco dell'aura tra amici</title>
     <script>
       // Tema, vetro e grandezza del testo prima del primo disegno (niente lampo di colori sbagliati).
       (function () {
@@ -34,6 +47,11 @@
     <!-- striscia piena in cima per l'app installata su iPhone: vedi .ios-top-edge in index.css -->
     <div class="ios-top-edge" aria-hidden="true"></div>
     <div id="root"></div>
+    <!-- per chi legge la pagina senza JavaScript (alcuni motori di ricerca, anteprime) -->
+    <noscript>
+      <h1>AuraTracker · Il gioco dell'aura tra amici</h1>
+      <p>Racconta cosa hanno combinato i tuoi amici e dagli aura: tanta se se la meritano, in negativo se proprio no. Gli altri dicono la loro, la classifica fa il resto. Gratis, senza pubblicità. Per usare AuraTracker attiva JavaScript.</p>
+    </noscript>
     <script type="module" src="/src/client/main.tsx"></script>
   </body>
 </html>

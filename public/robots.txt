@@ -1,0 +1,22 @@
+# AuraTracker: si indicizzano solo la presentazione (/) e le pagine di accesso.
+# Il resto è dietro il login (post, profili, amici…) o è l'API.
+User-agent: *
+Allow: /$
+Allow: /login
+Allow: /registrati
+Disallow: /api/
+Disallow: /p/
+Disallow: /u/
+Disallow: /g/
+Disallow: /nuovo
+Disallow: /notifiche
+Disallow: /amici
+Disallow: /profilo
+Disallow: /impostazioni
+Disallow: /classifica
+Disallow: /admin
+Disallow: /join/
+Disallow: /unisciti
+Disallow: /gruppi
+
+Sitemap: https://auratracker.fredduzinthahouse.workers.dev/sitemap.xml
