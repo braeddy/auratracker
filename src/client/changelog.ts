@@ -1,6 +1,14 @@
 /** Novità dell'app, dalla più recente. Aggiornare insieme alla "version" in package.json. */
 export const CHANGELOG: Array<{ version: string; date: string; items: string[] }> = [
   {
+    version: "2.4.0",
+    date: "2026-12-04",
+    items: [
+      "📈 Nuovo grafico «Aura nel tempo» nel profilo: una linea morbida invece dei gradini, un passo per ogni volta che l'aura cambia.",
+      "🔍 Tocca la foto profilo di qualcuno per vederla grande.",
+    ],
+  },
+  {
     version: "2.3.0",
     date: "2026-12-04",
     items: ["🗂 Dietro le quinte: il bot Telegram ha una bacheca per dividersi il lavoro nel team di sviluppo, con le attività da fare, in corso e fatte."],

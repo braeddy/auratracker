@@ -24,7 +24,7 @@ Il README spiega installazione, deploy e regole del gioco nel dettaglio; qui c'�
 - **Aura sempre esatta:** si scambia come stringa decimale (JSON e database) e i calcoli si fanno con `BigInt` (`src/shared/aura.ts`). `aura_sort REAL` serve solo agli indici; l'ordinamento vero si fa con `compareAura`.
 - **Mai `dangerouslySetInnerHTML`.**
 
-## Le regole del gioco oggi (versione 2.3.0)
+## Le regole del gioco oggi (versione 2.4.0)
 
 - Social tra amici: amicizie con richiesta e accettazione, ricerca solo per @username.
 - **Amici suggeriti** (dalla 1.8.0): `GET /api/friends/suggestions` (in `routes/friends.ts`, prima delle rotte con `:userId`) restituisce al massimo 10 `FriendSuggestion`.
@@ -57,6 +57,8 @@ Il README spiega installazione, deploy e regole del gioco nel dettaglio; qui c'�
   - Sotto, tre schede (`?vista=` nell'indirizzo, così indietro le ritrova): «Su …» (`/api/feed?user=`), «Scritti» (`/api/feed?author=`, esclusi i post su di sé) e «Aura» (grafico e record).
   - **«Scritti» solo nel proprio profilo** (dalla 2.1.0): nei profili degli altri niente scheda né numero (riquadro a due colonne; `?vista=scritti` mostra «Su …»). Il worker risponde con un elenco vuoto a `?author=` di un altro e `postsWrittenCount` vale 0 per gli altri.
   - I post delle schede «Su …» e «Scritti» sono una griglia come su Instagram (`PostGrid`, dalla 1.4.6): tre riquadri quadrati per riga, separati (`gap-1.5`, angoli `rounded-xl` e bordo `ring-line` sopra la foto, dalla 1.4.8: attaccati sembravano una foto sola). Foto e video riempiono il riquadro con `object-cover` (solo qui: nel feed e nel post tengono le proporzioni); i post senza media mostrano «da …»/«su …» e l'inizio del testo. In basso a sinistra la pastiglia verde/rossa con l'aura del post (`formatCompact`, testo semplice: `AuraNumber` è un pulsante e non può stare dentro il link). Un tocco apre `/p/:id`.
+  - **Foto profilo grande** (dalla 2.4.0): nel riquadro scuro, se la persona ha una foto, toccarla la apre in `MediaViewer` (come le foto dei post). Senza foto l'iniziale non è un pulsante.
+  - **Grafico «Aura nel tempo»** (`AuraChart`, dalla 2.4.0, richiesta dell'utente: il grafico a gradini «esteticamente brutto»): linea morbida (spline monotona, `smoothPath`), un punto per movimento a distanza uguale (in base al tempo i movimenti vicini facevano gradini minuscoli), area sfumata fino allo zero, riga tratteggiata sullo zero, pallino sul valore di adesso. Larghezza misurata con `ResizeObserver`, così cerchi e testo non si deformano. Sotto: «N movimenti» e max/min.
   - Foto, nome, impostazioni e «Esci» stanno in `/profilo/modifica` (`ProfileSettingsPage`), che si apre dall'ingranaggio in alto. Dalla 1.8.1 nel riquadro scuro non c'è più il pulsante «Modifica profilo» (portava nello stesso posto).
   - **Frase sotto l'aura** (dalla 1.8.1, `src/shared/auraPhrases.ts`): sette fasce (≥10.000, ≥1.000, ≥1, 0, fino a −999, fino a −9.999, sotto), 6–8 frasi ciascuna, scritte senza «tu» né «lui/lei» perché compaiono anche sul profilo degli altri. Ne esce una a caso a ogni apertura del profilo (`useMemo` su `p.aura` in `ProfileHero`). Test in `test/aura-phrases.test.ts`.
   - Conteggi (`friendsCount`, `postsAboutCount`, `postsWrittenCount` in `GET /api/users/:id/profile`): i post contano solo quelli che chi guarda può vedere (`VISIBLE_SQL`), come gli elenchi.

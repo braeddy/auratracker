@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { Link, Navigate, useLocation, useParams, useSearchParams } from "react-router";
 import { formatFull } from "../../shared/aura";
 import type { UserProfile } from "../../shared/types";
@@ -11,6 +11,7 @@ import { Avatar } from "../components/Avatar";
 import { HeroLabel, heroNumberClass } from "../components/Hero";
 import { ChevronRightIcon, SettingsIcon } from "../components/icons";
 import { LoadMore } from "../components/InfiniteList";
+import { MediaViewer } from "../components/MediaViewer";
 import { PostGrid } from "../components/PostGrid";
 import { Button, EmptyState, ErrorBox, FullScreenSpinner, Page, Section, Segmented, Spinner, TopBar, buttonClass, cx } from "../components/ui";
 import { randomAuraPhrase } from "../../shared/auraPhrases";
@@ -130,6 +131,8 @@ function ProfileHero({ p, first, onTab }: { p: UserProfile; first: string; onTab
   const phrase = useMemo(() => randomAuraPhrase(p.aura), [p.aura]);
   const friend = useFriendAction();
   const isMe = p.friendship === "self";
+  // toccando la foto profilo si apre grande, come le foto dei post (dalla 2.4.0)
+  const [photoOpen, setPhotoOpen] = useState(false);
   const stat = (n: number, label: string) => (
     <>
       <span className="text-[1.375rem] leading-none font-extrabold tabular-nums">{n.toLocaleString("it-IT")}</span>
@@ -142,7 +145,19 @@ function ProfileHero({ p, first, onTab }: { p: UserProfile; first: string; onTab
   return (
     <section className="hero-surface mb-4 rounded-3xl p-5 pt-6">
       <div className="flex items-center gap-4">
-        <Avatar user={p.user} size={84} className="ring-4 ring-white/15" />
+        {p.user.avatarUrl ? (
+          <button
+            type="button"
+            onClick={() => setPhotoOpen(true)}
+            aria-label={`Ingrandisci la foto di ${p.user.displayName}`}
+            className="shrink-0 rounded-full transition-transform duration-300 ease-spring active:scale-95"
+          >
+            <Avatar user={p.user} size={84} className="ring-4 ring-white/15" />
+          </button>
+        ) : (
+          <Avatar user={p.user} size={84} className="ring-4 ring-white/15" />
+        )}
+        {photoOpen && p.user.avatarUrl && <MediaViewer src={p.user.avatarUrl} alt={`Foto di ${p.user.displayName}`} onClose={() => setPhotoOpen(false)} />}
         <div className="min-w-0">
           <h2 className="text-[1.5rem] leading-tight font-extrabold tracking-[-0.02em] break-words">{p.user.displayName}</h2>
           <p className="text-base text-white/75">
