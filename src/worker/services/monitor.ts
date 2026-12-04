@@ -96,7 +96,7 @@ export async function leaderboardData(db: D1Database): Promise<AdminLeaderboardE
 export async function recentPostsData(db: D1Database, limit = 5): Promise<AdminPost[]> {
   const { results } = await db
     .prepare(
-      `SELECT p.id, p.body, p.created_at, p.image_key, a.username AS author, t.username AS target,
+      `SELECT p.id, p.body, p.audience, p.created_at, p.image_key, a.username AS author, t.username AS target,
               (SELECT COUNT(*) FROM feed_votes v WHERE v.post_id = p.id) AS votes,
               (SELECT COUNT(*) FROM feed_post_people pp WHERE pp.post_id = p.id) AS others
          FROM feed_posts p
@@ -106,10 +106,11 @@ export async function recentPostsData(db: D1Database, limit = 5): Promise<AdminP
         ORDER BY p.created_at DESC LIMIT ?`,
     )
     .bind(Math.min(Math.max(limit, 1), 50))
-    .all<{ id: string; body: string; created_at: number; image_key: string | null; author: string; target: string; votes: number; others: number }>();
+    .all<{ id: string; body: string; audience: string; created_at: number; image_key: string | null; author: string; target: string; votes: number; others: number }>();
   return results.map((p) => ({
     id: p.id,
-    body: p.body,
+    // I post «solo amici stretti» (dalla 2.10.0) restano riservati anche per chi amministra: niente testo.
+    body: p.audience === "close" ? "" : p.body,
     createdAt: p.created_at,
     hasMedia: p.image_key !== null,
     author: p.author,

@@ -1,6 +1,14 @@
 /** Novità dell'app, dalla più recente. Aggiornare insieme alla "version" in package.json. */
 export const CHANGELOG: Array<{ version: string; date: string; items: string[] }> = [
   {
+    version: "2.10.0",
+    date: "2026-12-04",
+    items: [
+      "⭐ Amici stretti: in Amici → «Amici stretti» scegli le persone di cui ti fidi di più. La lista la vedi solo tu.",
+      "🤫 Nel nuovo post tocca «Amici stretti» accanto a «Pubblica»: le persone del post lo vedono sempre, ma tra i loro amici solo i tuoi amici stretti possono vederlo e dare aura.",
+    ],
+  },
+  {
     version: "2.9.0",
     date: "2026-12-04",
     items: ["📸 Ora puoi pubblicare anche solo una foto o un video, senza scrivere niente. Senza foto né video il racconto resta obbligatorio."],

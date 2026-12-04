@@ -6,7 +6,7 @@ it("le migrazioni creano tutte le tabelle", async () => {
     "SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' AND name NOT LIKE '_cf_%' AND name <> 'd1_migrations' ORDER BY name",
   ).all<{ name: string }>();
   expect(results.map((r) => r.name)).toEqual([
-    "aura_events", "aura_history", "aura_ledger", "aura_seasons", "batch_guard", "comments", "feed_comments", "feed_post_people", "feed_post_voters", "feed_posts", "feed_reactions", "feed_vote_shares", "feed_votes",
+    "aura_events", "aura_history", "aura_ledger", "aura_seasons", "batch_guard", "close_friends", "comments", "feed_comments", "feed_post_people", "feed_post_voters", "feed_posts", "feed_reactions", "feed_vote_shares", "feed_votes",
     "friend_notifications", "friendships", "group_members", "groups", "kanban_labels", "kanban_task_labels", "kanban_tasks", "login_attempts", "monitor_errors", "monitor_state", "notifications", "posts", "push_subscriptions",
     "reactions", "sessions", "uploads", "user_notifications", "users", "votes",
   ]);

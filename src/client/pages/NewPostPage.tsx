@@ -7,10 +7,11 @@ import { useFriends } from "../api/friends";
 import { useCreatePost } from "../api/posts";
 import { MAX_VIDEO_MB, useUploadPostMedia, type UploadedMedia } from "../api/uploads";
 import { Avatar } from "../components/Avatar";
-import { CameraIcon, CheckIcon, CloseIcon, ImageIcon, SearchIcon, VideoIcon } from "../components/icons";
+import { CameraIcon, CheckIcon, CloseIcon, ImageIcon, SearchIcon, StarIcon, VideoIcon } from "../components/icons";
 import { EmptyState, ErrorBox, Page, Spinner, TopBar, cx, inputClass } from "../components/ui";
 import { AuraPicker, type VoteParse } from "../components/AuraPicker";
 import { useCurrentUser } from "../lib/currentUser";
+import { useToast } from "../lib/toast";
 
 /**
  * Su Android un solo campo con «image/*» e tipi video precisi apre Google Foto (o il selettore
@@ -44,6 +45,17 @@ export function NewPostPage() {
   const [progress, setProgress] = useState(0);
   const upload = useUploadPostMedia(setProgress);
   const [photo, setPhoto] = useState<UploadedMedia | null>(null);
+  // «Solo amici stretti» (dalla 2.10.0): il post lo vedono le persone e, dei loro amici, solo i tuoi amici stretti.
+  const [closeOnly, setCloseOnly] = useState(false);
+  const toast = useToast();
+  const closeCount = friends.data?.closeIds.length ?? 0;
+  const toggleClose = () => {
+    if (!closeOnly && closeCount === 0) {
+      toast({ message: "Non hai ancora scelto i tuoi amici stretti.", actionLabel: "Scegli", onAction: () => navigate("/amici/stretti") });
+      return;
+    }
+    setCloseOnly((v) => !v);
+  };
 
   // In cima «Io», poi gli amici in ordine alfabetico; la ricerca filtra per nome o username.
   const people = useMemo<UserPublic[]>(() => {
@@ -86,7 +98,13 @@ export function NewPostPage() {
             setTouched(true);
             if (!valid) return;
             create.mutate(
-              { targetUserIds: targets, body: body.trim(), proposedValue: !selfIn && vote.ok ? vote.value : undefined, imageKey: photo?.key },
+              {
+                targetUserIds: targets,
+                body: body.trim(),
+                proposedValue: !selfIn && vote.ok ? vote.value : undefined,
+                imageKey: photo?.key,
+                audience: closeOnly ? "close" : "friends",
+              },
               { onSuccess: (p) => navigate(`/p/${p.id}`, { replace: true }) },
             );
           }}
@@ -230,11 +248,30 @@ export function NewPostPage() {
           {create.error && <ErrorBox error={create.error} />}
 
           {/* «Pubblica» in basso, sotto il pollice (dalla 1.7.1; prima stava in alto a destra). Resta attaccato al fondo dello schermo mentre si scorre. */}
-          <div className="sticky bottom-0 z-10 -mx-4 bg-linear-to-t from-canvas from-60% to-transparent px-4 pt-2 pb-(--tabbar-bottom) lg:-mx-6 lg:px-6 lg:pb-6">
+          {/* Accanto, «Amici stretti» (dalla 2.10.0): sulla stessa riga per non togliere spazio al racconto. */}
+          <div className="sticky bottom-0 z-10 -mx-4 flex gap-2 bg-linear-to-t from-canvas from-60% to-transparent px-4 pt-2 pb-(--tabbar-bottom) lg:-mx-6 lg:px-6 lg:pb-6">
+            <button
+              type="button"
+              role="switch"
+              aria-checked={closeOnly}
+              aria-label="Solo amici stretti"
+              onClick={toggleClose}
+              className={cx(
+                "flex h-14 w-[8.25rem] shrink-0 items-center gap-1.5 rounded-full px-4 text-[0.9375rem] leading-tight font-semibold transition duration-300 ease-spring active:scale-95",
+                closeOnly ? "bg-info-soft text-info-ink ring-2 ring-info-ink/30" : "bg-card text-muted shadow-[0_8px_24px_-14px_rgb(0_0_0/0.3)]",
+              )}
+            >
+              <StarIcon className="size-5" fill={closeOnly ? "currentColor" : "none"} />
+              <span className="text-left">
+                {closeOnly ? "Solo amici" : "Amici"}
+                <br />
+                stretti
+              </span>
+            </button>
             <button
               type="submit"
               disabled={create.isPending || upload.isPending}
-              className="glass-tint flex h-14 w-full items-center justify-center gap-2 rounded-full text-lg font-semibold transition-transform duration-300 ease-spring active:scale-[.97] disabled:opacity-50"
+              className="glass-tint flex h-14 min-w-0 flex-1 items-center justify-center gap-2 rounded-full text-lg font-semibold transition-transform duration-300 ease-spring active:scale-[.97] disabled:opacity-50"
             >
               {create.isPending && <Spinner className="size-5" />}
               Pubblica

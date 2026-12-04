@@ -10,6 +10,7 @@ import { seasonStart } from "../services/season";
 import {
   decodeCursor,
   encodeCursor,
+  CLOSE_OK_SQL,
   FRIEND_OF_A_PERSON_SQL,
   getPost,
   MAX_POST_PEOPLE,
@@ -109,19 +110,26 @@ postRoutes.post("/", async (c) => {
   }
 
   // Da avvisare: gli amici di almeno una persona del post (né le persone, né l'autore).
+  // Post «solo amici stretti» (dalla 2.10.0): di questi solo chi è tra gli amici stretti dell'autore.
+  const close = input.audience === "close";
   const friendLists = await Promise.all(ids.map((id) => db.prepare(friendIdsSql("?1")).bind(id).all<Record<string, string>>()));
   const people = new Set(ids);
-  const friendIds = [...new Set(friendLists.flatMap((l) => l.results.map((r) => Object.values(r)[0]!)))].filter((id) => !people.has(id) && id !== me.id);
+  let friendIds = [...new Set(friendLists.flatMap((l) => l.results.map((r) => Object.values(r)[0]!)))].filter((id) => !people.has(id) && id !== me.id);
+  if (close) {
+    const { results: closeRows } = await db.prepare("SELECT friend_id FROM close_friends WHERE owner_id = ?").bind(me.id).all<{ friend_id: string }>();
+    const closeSet = new Set(closeRows.map((r) => r.friend_id));
+    friendIds = friendIds.filter((id) => closeSet.has(id));
+  }
 
   const id = crypto.randomUUID();
   const now = Date.now();
   const stmts: D1PreparedStatement[] = [
     db
       .prepare(
-        `INSERT INTO feed_posts (id, author_id, target_user_id, body, image_key, proposed_value, status, created_at, closes_at, eligible_count)
-         VALUES (?, ?, ?, ?, ?, ?, 'open', ?, ?, 0)`,
+        `INSERT INTO feed_posts (id, author_id, target_user_id, body, image_key, proposed_value, status, created_at, closes_at, eligible_count, audience)
+         VALUES (?, ?, ?, ?, ?, ?, 'open', ?, ?, 0, ?)`,
       )
-      .bind(id, me.id, ids[0]!, input.body, input.imageKey ?? null, value ?? "0", now, now),
+      .bind(id, me.id, ids[0]!, input.body, input.imageKey ?? null, value ?? "0", now, now, close ? "close" : "friends"),
     ...ids.slice(1).map((uid, i) => db.prepare("INSERT INTO feed_post_people (post_id, user_id, position) VALUES (?, ?, ?)").bind(id, uid, i + 1)),
   ];
   if (input.imageKey) stmts.push(db.prepare("UPDATE uploads SET attached_at = ? WHERE key = ?").bind(now, input.imageKey));
@@ -337,7 +345,7 @@ export async function pendingVotesCount(db: D1Database, meId: string, now = Date
     .prepare(
       `SELECT COUNT(*) AS n FROM feed_posts p
         WHERE p.status = 'open' AND p.archived_at IS NULL AND p.created_at > ?2 AND NOT ${personSql("?1")}
-          AND ${FRIEND_OF_A_PERSON_SQL}
+          AND ${FRIEND_OF_A_PERSON_SQL} AND ${CLOSE_OK_SQL}
           AND NOT EXISTS (SELECT 1 FROM feed_votes v WHERE v.post_id = p.id AND v.user_id = ?1)`,
     )
     .bind(meId, now - PENDING_WINDOW_MS)

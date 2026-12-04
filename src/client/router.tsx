@@ -3,6 +3,7 @@ import { AppShell, GuestOnly, RequireAuth } from "./components/Layout";
 import { AdminPage } from "./pages/AdminPage";
 import { LoginPage, RegisterPage } from "./pages/AuthPages";
 import { ErrorPage } from "./pages/ErrorPage";
+import { CloseFriendsPage } from "./pages/CloseFriendsPage";
 import { FriendsPage } from "./pages/FriendsPage";
 import { HomePage } from "./pages/HomePage";
 import { LeaderboardPage } from "./pages/LeaderboardPage";
@@ -58,6 +59,7 @@ export const router = createBrowserRouter([
               { path: "u/:userId", element: <UserProfilePage /> },
               { path: "notifiche", element: <NotificationsPage /> },
               { path: "amici", element: <FriendsPage /> },
+              { path: "amici/stretti", element: <CloseFriendsPage /> },
               { path: "profilo", element: <MyProfilePage /> },
               { path: "profilo/modifica", element: <ProfileSettingsPage /> },
               { path: "impostazioni", element: <SettingsPage /> },

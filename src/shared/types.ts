@@ -91,6 +91,8 @@ export interface Post {
   canGive: boolean;
   /** Post di prima dell'azzeramento dell'aura: un ricordo, non conta più e non si dà più aura. */
   archived: boolean;
+  /** Post «solo amici stretti» (dalla 2.10.0): lo vedono l'autore, le persone del post e gli amici stretti dell'autore che le conoscono. */
+  closeFriends: boolean;
   /** Solo per i post vecchi a votazione chiusa. */
   result: PostResult | null;
   reactions: ReactionCount[];
@@ -194,6 +196,8 @@ export interface FriendsOverview {
   incoming: UserPublic[];
   /** Richieste inviate, in attesa. */
   outgoing: UserPublic[];
+  /** I tuoi amici stretti (dalla 2.10.0): id tra quelli di `friends`. La lista la vedi solo tu. */
+  closeIds: string[];
 }
 
 // ---------------------------------------------------------------------------

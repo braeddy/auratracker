@@ -25,7 +25,7 @@ Il README spiega installazione, deploy e regole del gioco nel dettaglio; qui c'�
 - **Aura sempre esatta:** si scambia come stringa decimale (JSON e database) e i calcoli si fanno con `BigInt` (`src/shared/aura.ts`). `aura_sort REAL` serve solo agli indici; l'ordinamento vero si fa con `compareAura`.
 - **Mai `dangerouslySetInnerHTML`.**
 
-## Le regole del gioco oggi (versione 2.9.0)
+## Le regole del gioco oggi (versione 2.10.0)
 
 - Social tra amici: amicizie con richiesta e accettazione. **Ricerca** (`GET /api/users/search`, in `routes/friends.ts`): dalla 2.5.0 per nome o username (richiesta dell'utente: «la ricerca per nome non funziona»; prima solo username). Trova chi ha lo username che inizia con il testo o una parola del nome che inizia così (`display_name LIKE 'q%'` o `'% q%'`); con la @ davanti solo lo username. Ordine: username esatto, username che inizia così, amici, poi gli altri. Al massimo 20.
 - **Amici suggeriti** (dalla 1.8.0): `GET /api/friends/suggestions` (in `routes/friends.ts`, prima delle rotte con `:userId`) restituisce al massimo 10 `FriendSuggestion`.
@@ -45,6 +45,11 @@ Il README spiega installazione, deploy e regole del gioco nel dettaglio; qui c'�
   - Nel `Post` ci sono `people` (tutte, la prima uguale a `target`) e `recipientIds` (a chi va la tua aura). `auraTotal` è la somma delle aggiunte sul post: una persona di cui non tutti sono amici può averne ricevuta meno.
   - SQL: `personSql(param)` («è una delle persone») e `FRIEND_OF_A_PERSON_SQL` in `services/posts.ts`; li usano visibilità, feed `?user=`/`?author=`, numeri del profilo, «post che aspettano la tua aura» e Telegram. Eliminare il post ricalcola l'aura e lo storico di ogni persona.
   - Notifiche: `post_about_you` a ogni persona, `vote_needed` agli amici di almeno una; `othersCount` (e `others` nelle push) per scrivere «Marco e altre 2 persone» (`src/shared/people.ts`).
+- **Amici stretti** (dalla 2.10.0, migrazione 0016; richiesta dell'utente: «se qualcuno mette un post troppo privato» non deve vederlo tutta la lista degli amici; scelta l'opzione «lista dell'autore»):
+  - Ognuno ha la sua lista privata, `close_friends` (`owner_id` chi la tiene, `friend_id` chi ci sta). `GET /api/friends` restituisce `closeIds` (solo amici di adesso); `PUT /api/friends/:userId/close` con `{ close }` (403 se non è un amico). Togliere un'amicizia cancella le righe nei due sensi. Nessuno vede in quali liste è.
+  - `feed_posts.audience`: `'friends'` (predefinito, tutti i post di prima) o `'close'` (`audience: "close"` in `POST /api/posts`; nel `Post` c'è `closeFriends`). Un post `'close'` lo vedono l'autore, le persone del post e chi, oltre a vederlo con le regole normali, è nella lista dell'autore: `CLOSE_OK_SQL` in `services/posts.ts`, dentro `VISIBLE_SQL`. Quindi solo loro ricevono `vote_needed`, danno aura (`requireVisiblePost`) e lo contano nel profilo. Le notifiche (elenco e conteggio) e «post che aspettano la tua aura» filtrano con `CLOSE_OK_SQL`: chi esce dalla lista non vede più né il post né le notifiche; l'aura già data resta.
+  - Client: `CloseFriendsPage` (`/amici/stretti`, stelle con `useSetCloseFriend`, aggiornamento ottimistico), riga «Amici stretti» in Amici sotto «Condividi il link dell'app» (solo con almeno un amico), in `NewPostPage` il pulsante «Amici stretti» (`role="switch"`, blu `info`) sulla stessa riga di «Pubblica» per non togliere spazio (con la lista vuota un avviso con «Scegli»), e in `PostHeader` un tondino blu con la stella in alto a destra (richiesta dell'utente: niente scritta). Il blu `info` è il colore degli amici stretti (verde e rosso sono dell'aura, viola delle azioni).
+  - Dashboard admin e bot: gli ultimi post `'close'` arrivano senza testo (`recentPostsData` in `monitor.ts`).
 - **Aura diretta, niente votazioni:**
   - danno aura gli amici di adesso della persona, mai la persona stessa (con più persone vedi sopra);
   - una sola aggiunta a testa per post (riga in `feed_votes`), che si può cambiare o togliere;
@@ -80,13 +85,13 @@ Un solo Cloudflare Worker serve sia l'API (Hono, `basePath /api`) sia la SPA Rea
 | Servizi | `src/worker/services/*`: `contributions.ts` (aggiunte di aura), `posts.ts` (visibilità, serializzazione), `friends.ts`, `notifications.ts`, `push.ts`, `season.ts`, `uploads.ts` |
 | Condiviso client/server | `src/shared/` (aura BigInt, schemi Zod, tipi) |
 | Client | `src/client/` (React, React Router, TanStack Query, Tailwind); API in `src/client/api/`, pagine in `src/client/pages/` |
-| Database | D1 `auratracker-db`, migrazioni in `migrations/` (0001…0015) |
+| Database | D1 `auratracker-db`, migrazioni in `migrations/` (0001…0016) |
 | File | R2 `auratracker-media` (foto, video, avatar), serviti da `/api/files/*` con controllo di visibilità |
 | Cron | ogni 5 minuti: somma le aggiunte rimaste indietro, pulisce sessioni e upload orfani, invia le push; alle 7:00 UTC il riepilogo del bot Telegram |
 
 ### Tabelle principali (modello attuale)
 
-- `users` (con `aura` e `aura_sort`) e `friendships` (coppia con `user_a < user_b`).
+- `users` (con `aura` e `aura_sort`) e `friendships` (coppia con `user_a < user_b`); `close_friends` (amici stretti, dalla 2.10.0).
 - `feed_posts`, `feed_votes` (le aggiunte; `applied` = quanto è già sommato all'aura), `feed_comments`, `feed_reactions`.
 - `feed_post_people` (le persone oltre la prima) e `feed_vote_shares` (le aggiunte divise per persona), dalla 1.7.0.
 - `aura_events`: storico con più movimenti per post. `aura_ledger` è il vecchio storico, non più usato.
@@ -163,7 +168,7 @@ Un solo Cloudflare Worker serve sia l'API (Hono, `basePath /api`) sia la SPA Rea
 - **Colori dell'aura** (dalla 1.4.2): sempre verde/rossa con `AuraNumber colored`, anche nel riquadro scuro (profilo, post, classifiche): `.hero-surface` ridefinisce `--color-up-ink`/`--color-down-ink` più chiari. Una regola `.hero-surface .text-up-ink` non basterebbe, perché le classi di Tailwind stanno in un layer più alto. Il carattere resta quello dell'app (Bangers e Unbounded provati e scartati).
 - **Condividere l'app** (`src/client/components/ShareApp.tsx`, dalla 1.4.1): `ShareAppRow` in Amici (sotto la ricerca, quando non si cerca) e in «Modifica profilo» → App. Usa `shareOrCopy` (`lib/share.ts`) con l'indirizzo base, dove gli ospiti trovano la landing; senza foglio di condivisione copia il link.
 - **Foto e video nel nuovo post su Android** (`NewPostPage`, dalla 1.4.5): un campo unico con `image/*` e tipi video apriva Google Foto. Su Android ci sono tre pulsanti: «Foto» e «Video» (`capture="environment"`, aprono la fotocamera) e «Galleria». Su iPhone e computer resta il campo unico.
-- **Visibilità dei post** (`VISIBLE_SQL`): solo i post della stagione corrente (dalla 2.2.0), e di quelli l'autore, le persone del post, gli amici delle persone e chi era tra gli aventi diritto delle vecchie votazioni. Dalla 2.1.0 non più gli amici dell'autore (richiesta dell'utente: «devono poterlo vedere gli amici della persona postata»).
+- **Visibilità dei post** (`VISIBLE_SQL`): solo i post della stagione corrente (dalla 2.2.0), senza i post «amici stretti» per chi non è nella lista dell'autore (dalla 2.10.0, `CLOSE_OK_SQL`), e di quelli l'autore, le persone del post, gli amici delle persone e chi era tra gli aventi diritto delle vecchie votazioni. Dalla 2.1.0 non più gli amici dell'autore (richiesta dell'utente: «devono poterlo vedere gli amici della persona postata»).
 - **PWA:**
   - `vite-plugin-pwa` con `skipWaiting` e `clientsClaim`; `/api` sempre dalla rete.
   - Il banner di aggiornamento usa `/api/version` e l'id di build `AURA_BUILD_TIME`, condiviso tra client e worker.

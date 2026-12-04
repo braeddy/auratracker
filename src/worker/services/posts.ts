@@ -20,14 +20,23 @@ export const FRIEND_OF_A_PERSON_SQL = `(p.target_user_id IN (${FRIEND_IDS_SQL})
    OR EXISTS (SELECT 1 FROM feed_post_people pp WHERE pp.post_id = p.id AND pp.user_id IN (${FRIEND_IDS_SQL})))`;
 
 /**
- * Chi vede un post: l'autore, le persone del post e gli amici delle persone.
+ * Post «solo amici stretti» (dalla 2.10.0, migrazione 0016): oltre alla regola di sempre, chi guarda deve
+ * essere l'autore, una persona del post o nella lista degli amici stretti dell'autore (`close_friends`).
+ * I post normali (audience 'friends') non cambiano. SQL booleano sul post con alias `p`; ?1 = chi guarda.
+ */
+export const CLOSE_OK_SQL = `(p.audience <> 'close' OR p.author_id = ?1 OR ${personSql("?1")}
+   OR EXISTS (SELECT 1 FROM close_friends cf WHERE cf.owner_id = p.author_id AND cf.friend_id = ?1))`;
+
+/**
+ * Chi vede un post: l'autore, le persone del post e gli amici delle persone; i post «solo amici stretti»
+ * di questi solo l'autore, le persone e gli amici stretti dell'autore (CLOSE_OK_SQL, dalla 2.10.0).
  * Dalla 2.2.0 nessuno vede più i post di prima dell'azzeramento (archived_at, migrazione 0010):
  * non contavano per l'aura. Restano nel database (migrazioni solo additive, rollback), ma l'app non li mostra.
  * Dalla 2.1.0 non più gli amici di chi l'ha scritto: un post su Marco lo vedono gli amici di Marco.
  * In più chi era tra gli aventi diritto delle vecchie votazioni (post copiati dai gruppi).
  * SQL booleano sul post con alias `p`; ?1 = utente che guarda.
  */
-export const VISIBLE_SQL = `(p.archived_at IS NULL AND (p.author_id = ?1 OR ${personSql("?1")}
+export const VISIBLE_SQL = `(p.archived_at IS NULL AND ${CLOSE_OK_SQL} AND (p.author_id = ?1 OR ${personSql("?1")}
    OR ${FRIEND_OF_A_PERSON_SQL}
    OR EXISTS (SELECT 1 FROM feed_post_voters fv WHERE fv.post_id = p.id AND fv.user_id = ?1)))`;
 
@@ -45,6 +54,7 @@ interface PostRow {
   status: PostStatus;
   created_at: number;
   archived_at: number | null;
+  audience: string;
   result_avg: string | null;
   result_voters: number | null;
   result_min: string | null;
@@ -67,7 +77,7 @@ interface PostRow {
 
 /** SELECT dei post con tutto il necessario per la scheda. ?1 = id dell'utente corrente. */
 const POST_SELECT = `
-  SELECT p.id, p.body, p.image_key, p.proposed_value, p.status, p.created_at, p.archived_at,
+  SELECT p.id, p.body, p.image_key, p.proposed_value, p.status, p.created_at, p.archived_at, p.audience,
          p.result_avg, p.result_voters, p.result_min, p.result_max,
          a.id AS a_id, a.username AS a_username, a.display_name AS a_display_name, a.avatar_key AS a_avatar_key,
          t.id AS t_id, t.username AS t_username, t.display_name AS t_display_name, t.avatar_key AS t_avatar_key,
@@ -108,6 +118,7 @@ function serialize(r: PostRow, reactions: ReactionCount[], extra: ExtraPerson[])
     myAura: r.my_vote,
     canGive: open && r.archived_at === null && recipientIds.length > 0,
     archived: r.archived_at !== null,
+    closeFriends: r.audience === "close",
     result:
       r.status === "closed" && r.result_avg !== null
         ? { avg: r.result_avg, voters: r.result_voters ?? 0, min: r.result_min ?? "0", max: r.result_max ?? "0" }
