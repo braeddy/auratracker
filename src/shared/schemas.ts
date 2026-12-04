@@ -140,3 +140,35 @@ export type RegisterInput = z.infer<typeof registerSchema>;
 export type LoginInput = z.infer<typeof loginSchema>;
 export type GroupInput = z.input<typeof groupSchema>;
 export type CreatePostInput = z.input<typeof createPostSchema>;
+
+// ---------------------------------------------------------------------------
+// Dashboard admin (dalla 2.8.0): bacheca del team. Stessi limiti del bot (services/kanban.ts).
+// ---------------------------------------------------------------------------
+
+export const TASK_TITLE_MAX = 200;
+const taskTitle = z
+  .string()
+  .transform((s) => s.replace(/\s+/g, " ").trim())
+  .pipe(z.string().min(1, "Scrivi cosa c'è da fare.").max(TASK_TITLE_MAX, `Al massimo ${TASK_TITLE_MAX} caratteri.`));
+const taskPriority = z.number().int().min(0).max(3);
+const labelIds = z.array(z.number().int().positive()).max(30);
+
+export const adminTaskCreateSchema = z.object({
+  title: taskTitle,
+  priority: taskPriority.default(2),
+  labelIds: labelIds.default([]),
+});
+
+export const adminTaskUpdateSchema = z
+  .object({
+    status: z.enum(["todo", "doing", "done"]).optional(),
+    title: taskTitle.optional(),
+    priority: taskPriority.optional(),
+    labelIds: labelIds.optional(),
+  })
+  .refine((v) => Object.values(v).some((x) => x !== undefined), "Niente da cambiare.");
+
+export const adminLabelSchema = z.object({
+  name: z.string().max(40),
+  emoji: z.string().max(16).optional(),
+});

@@ -1,5 +1,6 @@
 import { Navigate, Outlet, ScrollRestoration, createBrowserRouter, useParams } from "react-router";
 import { AppShell, GuestOnly, RequireAuth } from "./components/Layout";
+import { AdminPage } from "./pages/AdminPage";
 import { LoginPage, RegisterPage } from "./pages/AuthPages";
 import { ErrorPage } from "./pages/ErrorPage";
 import { FriendsPage } from "./pages/FriendsPage";
@@ -61,6 +62,8 @@ export const router = createBrowserRouter([
               { path: "profilo/modifica", element: <ProfileSettingsPage /> },
               { path: "impostazioni", element: <SettingsPage /> },
               { path: "classifica", element: <LeaderboardPage /> },
+              // Dashboard admin (dalla 2.8.0): per chi non è admin è «Pagina non trovata».
+              { path: "admin", element: <AdminPage /> },
               { path: "g/:groupId/p/:postId", element: <OldPostLink /> },
               { path: "g/:groupId/m/:userId", element: <OldMemberLink /> },
               { path: "g/:groupId/nuovo", element: <Navigate to="/nuovo" replace /> },

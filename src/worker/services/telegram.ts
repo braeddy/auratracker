@@ -15,9 +15,26 @@
  * Gli id non sono segreti (un id da solo non permette di scrivere in quella chat). Avvisi e comandi valgono per tutte.
  * (Nella 2.1.1–2.4.1 c'era TELEGRAM_EXTRA_CHAT_IDS, che si sommava al segreto.)
  */
-import { compareAura, formatFull } from "../../shared/aura";
+import { formatFull } from "../../shared/aura";
+import { teamMembers, telegramActor } from "./team";
 import { boardSummaryLine, handleKanbanButton, handleKanbanCommand, type BotReply, type InlineKeyboard, type TelegramUser } from "./kanban";
-import { personSql } from "./posts";
+import {
+  count,
+  CRON_LATE_AFTER,
+  errorsData,
+  healthData,
+  leaderboardData,
+  lonelyData,
+  minutesAgo,
+  mostActiveData,
+  recentPostsData,
+  recentUsersData,
+  romeMidnight,
+  searchUsersData,
+  statsData,
+  userInfoData,
+  weekData,
+} from "./monitor";
 
 export type TelegramEnv = Env & {
   TELEGRAM_BOT_TOKEN?: string;
@@ -265,211 +282,89 @@ export async function sendDailySummary(env: TelegramEnv, now = Date.now()) {
 // Comandi
 // ---------------------------------------------------------------------------
 
-async function count(db: D1Database, sql: string, ...params: unknown[]): Promise<number> {
-  const row = await db
-    .prepare(sql)
-    .bind(...params)
-    .first<{ n: number }>();
-  return row?.n ?? 0;
-}
+// I numeri vengono da services/monitor.ts (gli stessi della dashboard admin): qui si fanno solo i testi.
+
+export { romeMidnight };
 
 export async function buildStats(db: D1Database, now = Date.now()): Promise<string> {
-  const d1 = now - DAY;
-  const d7 = now - 7 * DAY;
-  const [users, users1, users7, posts, posts1, posts7, votes1, comments1, friends1, active1, active7, devices, groups] = await Promise.all([
-    count(db, "SELECT COUNT(*) AS n FROM users"),
-    count(db, "SELECT COUNT(*) AS n FROM users WHERE created_at > ?", d1),
-    count(db, "SELECT COUNT(*) AS n FROM users WHERE created_at > ?", d7),
-    count(db, "SELECT COUNT(*) AS n FROM feed_posts WHERE archived_at IS NULL"),
-    count(db, "SELECT COUNT(*) AS n FROM feed_posts WHERE created_at > ?", d1),
-    count(db, "SELECT COUNT(*) AS n FROM feed_posts WHERE created_at > ?", d7),
-    count(db, "SELECT COUNT(*) AS n FROM feed_votes WHERE updated_at > ?", d1),
-    count(db, "SELECT COUNT(*) AS n FROM feed_comments WHERE created_at > ?", d1),
-    count(db, "SELECT COUNT(*) AS n FROM friendships WHERE status = 'accepted' AND accepted_at > ?", d1),
-    count(db, ACTIVE_SQL, d1),
-    count(db, ACTIVE_SQL, d7),
-    count(db, "SELECT COUNT(*) AS n FROM push_subscriptions"),
-    count(db, "SELECT COUNT(*) AS n FROM groups"),
-  ]);
+  const s = await statsData(db, now);
   return [
-    `👥 <b>Utenti:</b> ${users} (+${users1} in 24 ore, +${users7} in 7 giorni)`,
-    `🔥 <b>Attivi:</b> ${active1} in 24 ore, ${active7} in 7 giorni`,
-    `📝 <b>Post:</b> ${posts} della stagione (+${posts1} in 24 ore, +${posts7} in 7 giorni)`,
-    `✨ <b>Aura data</b> in 24 ore: ${votes1} volte`,
-    `💬 <b>Commenti</b> in 24 ore: ${comments1}`,
-    `🤝 <b>Nuove amicizie</b> in 24 ore: ${friends1}`,
-    `🔔 <b>Dispositivi con le push:</b> ${devices}`,
-    `🏆 <b>Gruppi:</b> ${groups}`,
+    `👥 <b>Utenti:</b> ${s.users} (+${s.users24h} in 24 ore, +${s.users7d} in 7 giorni)`,
+    `🔥 <b>Attivi:</b> ${s.active24h} in 24 ore, ${s.active7d} in 7 giorni`,
+    `📝 <b>Post:</b> ${s.posts} della stagione (+${s.posts24h} in 24 ore, +${s.posts7d} in 7 giorni)`,
+    `✨ <b>Aura data</b> in 24 ore: ${s.votes24h} volte`,
+    `💬 <b>Commenti</b> in 24 ore: ${s.comments24h}`,
+    `🤝 <b>Nuove amicizie</b> in 24 ore: ${s.friendships24h}`,
+    `🔔 <b>Dispositivi con le push:</b> ${s.pushDevices}`,
+    `🏆 <b>Gruppi:</b> ${s.groups}`,
   ].join("\n");
 }
 
-/** Chi ha scritto un post, dato aura, commentato o reagito dopo `?1`. */
-const ACTIVE_SQL = `SELECT COUNT(*) AS n FROM (
-  SELECT author_id AS u FROM feed_posts WHERE created_at > ?1
-  UNION SELECT user_id FROM feed_votes WHERE updated_at > ?1
-  UNION SELECT author_id FROM feed_comments WHERE created_at > ?1
-  UNION SELECT user_id FROM feed_reactions WHERE created_at > ?1
-)`;
-
 export async function buildRecentUsers(db: D1Database, limit = 10): Promise<string> {
-  const n = Math.min(Math.max(Math.trunc(limit) || 10, 1), 50);
-  const rows = await db
-    .prepare("SELECT username, display_name, created_at FROM users ORDER BY created_at DESC LIMIT ?")
-    .bind(n)
-    .all<{ username: string; display_name: string; created_at: number }>();
-  if (!rows.results.length) return "Ancora nessun utente.";
-  return `<b>Ultimi ${rows.results.length} iscritti</b>\n${rows.results
-    .map((u) => `• ${formatDate(u.created_at)} · ${escapeHtml(u.display_name)} (@${escapeHtml(u.username)})`)
+  const users = await recentUsersData(db, limit);
+  if (!users.length) return "Ancora nessun utente.";
+  return `<b>Ultimi ${users.length} iscritti</b>\n${users
+    .map((u) => `• ${formatDate(u.createdAt)} · ${escapeHtml(u.displayName)} (@${escapeHtml(u.username)})`)
     .join("\n")}`;
 }
 
 export async function buildUserInfo(db: D1Database, rawUsername: string): Promise<string> {
   const username = rawUsername.trim().replace(/^@/, "");
   if (!username) return "Scrivi l'username, per esempio: /utente @mario";
-  const u = await db
-    .prepare("SELECT id, username, display_name, aura, created_at FROM users WHERE username = ? COLLATE NOCASE")
-    .bind(username)
-    .first<{ id: string; username: string; display_name: string; aura: string; created_at: number }>();
+  const u = await userInfoData(db, username);
   if (!u) return `Nessun utente @${escapeHtml(username)}.`;
-  const [friends, about, written, given, lastSession, devices] = await Promise.all([
-    count(db, "SELECT COUNT(*) AS n FROM friendships WHERE status = 'accepted' AND (user_a = ?1 OR user_b = ?1)", u.id),
-    count(db, `SELECT COUNT(*) AS n FROM feed_posts p WHERE ${personSql("?1")} AND p.archived_at IS NULL`, u.id),
-    count(db, `SELECT COUNT(*) AS n FROM feed_posts p WHERE p.author_id = ?1 AND NOT ${personSql("?1")} AND p.archived_at IS NULL`, u.id),
-    count(db, "SELECT COUNT(*) AS n FROM feed_votes WHERE user_id = ?", u.id),
-    db.prepare("SELECT MAX(created_at) AS t FROM sessions WHERE user_id = ?").bind(u.id).first<{ t: number | null }>(),
-    count(db, "SELECT COUNT(*) AS n FROM push_subscriptions WHERE user_id = ?", u.id),
-  ]);
   return [
-    `👤 <b>${escapeHtml(u.display_name)}</b> (@${escapeHtml(u.username)})`,
+    `👤 <b>${escapeHtml(u.displayName)}</b> (@${escapeHtml(u.username)})`,
     `Aura: <b>${formatFull(u.aura, true)}</b>`,
-    `Iscritto il ${formatDate(u.created_at)}`,
-    `Ultimo accesso: ${lastSession?.t ? formatDate(lastSession.t) : "nessuna sessione attiva"}`,
-    `Amici: ${friends} · post su di lui/lei: ${about} · scritti su altri: ${written}`,
-    `Aura data: ${given} volte · push: ${devices ? `sì (${devices})` : "no"}`,
+    `Iscritto il ${formatDate(u.createdAt)}`,
+    `Ultimo accesso: ${u.lastLoginAt ? formatDate(u.lastLoginAt) : "nessuna sessione attiva"}`,
+    `Amici: ${u.friends} · post su di lui/lei: ${u.postsAbout} · scritti su altri: ${u.postsWritten}`,
+    `Aura data: ${u.auraGiven} volte · push: ${u.pushDevices ? `sì (${u.pushDevices})` : "no"}`,
   ].join("\n");
 }
 
+/** I primi 10 e, se sono più di 13, gli ultimi 3 (così in mezzo c'è almeno qualcuno da saltare). */
+export function splitLeaderboard<T>(sorted: T[]): { top: T[]; bottom: T[] } {
+  return { top: sorted.slice(0, 10), bottom: sorted.length > 13 ? sorted.slice(-3) : [] };
+}
+
 export async function buildLeaderboard(db: D1Database): Promise<string> {
-  const rows = await db.prepare("SELECT username, display_name, aura FROM users").all<{ username: string; display_name: string; aura: string }>();
-  if (!rows.results.length) return "Ancora nessun utente.";
-  const sorted = [...rows.results].sort((a, b) => compareAura(b.aura, a.aura));
-  const line = (u: (typeof sorted)[number], i: number) =>
-    `${i + 1}. ${escapeHtml(u.display_name)} (@${escapeHtml(u.username)}) · ${formatFull(u.aura, true)}`;
-  let text = `🏆 <b>Classifica generale</b>\n${sorted.slice(0, 10).map(line).join("\n")}`;
-  if (sorted.length > 13) {
-    text += `\n…\n${sorted
-      .slice(-3)
-      .map((u, i) => line(u, sorted.length - 3 + i))
-      .join("\n")}`;
-  }
+  const sorted = await leaderboardData(db);
+  if (!sorted.length) return "Ancora nessun utente.";
+  const { top, bottom } = splitLeaderboard(sorted);
+  const line = (u: (typeof sorted)[number]) => `${u.rank}. ${escapeHtml(u.displayName)} (@${escapeHtml(u.username)}) · ${formatFull(u.aura, true)}`;
+  let text = `🏆 <b>Classifica generale</b>\n${top.map(line).join("\n")}`;
+  if (bottom.length) text += `\n…\n${bottom.map(line).join("\n")}`;
   return text;
 }
 
 export async function buildRecentPosts(db: D1Database, limit = 5): Promise<string> {
-  const rows = await db
-    .prepare(
-      `SELECT p.body, p.created_at, p.image_key, a.username AS author, t.username AS target,
-              (SELECT COUNT(*) FROM feed_votes v WHERE v.post_id = p.id) AS votes,
-              (SELECT COUNT(*) FROM feed_post_people pp WHERE pp.post_id = p.id) AS others
-         FROM feed_posts p
-         JOIN users a ON a.id = p.author_id
-         JOIN users t ON t.id = p.target_user_id
-        WHERE p.archived_at IS NULL
-        ORDER BY p.created_at DESC LIMIT ?`,
-    )
-    .bind(limit)
-    .all<{ body: string; created_at: number; image_key: string | null; author: string; target: string; votes: number; others: number }>();
-  if (!rows.results.length) return "Ancora nessun post in questa stagione.";
-  return `<b>Ultimi post</b>\n${rows.results
+  const posts = await recentPostsData(db, limit);
+  if (!posts.length) return "Ancora nessun post in questa stagione.";
+  return `<b>Ultimi post</b>\n${posts
     .map((p) => {
       const others = p.others ? ` e altri ${p.others}` : "";
       const who = p.author === p.target && !p.others ? `@${escapeHtml(p.author)} su di sé` : `@${escapeHtml(p.author)} su @${escapeHtml(p.target)}${others}`;
-      const media = p.image_key ? " 📷" : "";
-      return `• ${formatDate(p.created_at)} · ${who}${media} · ${p.votes} aura\n  «${escapeHtml(truncate(p.body, 120))}»`;
+      const media = p.hasMedia ? " 📷" : "";
+      return `• ${formatDate(p.createdAt)} · ${who}${media} · ${p.votes} aura\n  «${escapeHtml(truncate(p.body, 120))}»`;
     })
     .join("\n")}`;
 }
 
 // --- Salute -----------------------------------------------------------------
 
-interface Health {
-  dbMs: number;
-  cronLastRun: number | null;
-  pendingContributions: number;
-  pendingPush: number;
-  orphanUploads: number;
-  errors24h: number;
-  lastError: { at: number; source: string; message: string } | null;
-  pushConfigured: boolean;
-}
-
-async function readHealth(env: TelegramEnv, now: number): Promise<Health> {
-  const db = env.DB;
-  const t0 = Date.now();
-  await db.prepare("SELECT 1").first();
-  const dbMs = Date.now() - t0;
-  const [cron, pendingVotes, pendingShares, pendingPush, orphanUploads, errors24h, lastError] = await Promise.all([
-    db.prepare("SELECT value FROM monitor_state WHERE key = 'cron_last_run'").first<{ value: string }>(),
-    count(
-      db,
-      `SELECT COUNT(*) AS n FROM feed_votes v JOIN feed_posts p ON p.id = v.post_id
-        WHERE p.status = 'open' AND p.archived_at IS NULL AND v.applied IS NOT v.value`,
-    ),
-    count(
-      db,
-      `SELECT COUNT(*) AS n FROM feed_vote_shares s JOIN feed_posts p ON p.id = s.post_id
-        WHERE p.status = 'open' AND p.archived_at IS NULL AND (s.applied IS NOT s.value OR s.value = '0')`,
-    ),
-    count(db, "SELECT COUNT(*) AS n FROM user_notifications WHERE pushed_at IS NULL AND created_at < ?", now - 10 * 60 * 1000),
-    count(db, "SELECT COUNT(*) AS n FROM uploads WHERE attached_at IS NULL AND created_at < ?", now - 2 * DAY),
-    count(db, "SELECT COUNT(*) AS n FROM monitor_errors WHERE at > ?", now - DAY),
-    db.prepare("SELECT at, source, message FROM monitor_errors ORDER BY at DESC LIMIT 1").first<{ at: number; source: string; message: string }>(),
-  ]);
-  return {
-    dbMs,
-    cronLastRun: cron ? Number(cron.value) : null,
-    pendingContributions: pendingVotes + pendingShares,
-    pendingPush,
-    orphanUploads,
-    errors24h,
-    lastError: lastError ?? null,
-    pushConfigured: Boolean((env as TelegramEnv & { VAPID_PRIVATE_KEY?: string }).VAPID_PRIVATE_KEY),
-  };
-}
-
-function minutesAgo(ms: number, now: number): string {
-  const min = Math.max(0, Math.round((now - ms) / 60000));
-  if (min < 60) return `${min} min fa`;
-  const h = Math.floor(min / 60);
-  return h < 48 ? `${h} ore fa` : `${Math.floor(h / 24)} giorni fa`;
-}
-
-/** Le cose che non vanno, in parole: vuoto se è tutto a posto. */
-function problemsOf(h: Health, now: number): string[] {
-  const out: string[] = [];
-  if (h.cronLastRun === null) out.push("il cron non ha ancora registrato nessun giro");
-  else if (now - h.cronLastRun > 15 * 60 * 1000) out.push(`il cron non gira da ${minutesAgo(h.cronLastRun, now).replace(" fa", "")}`);
-  if (h.pendingContributions > 0) out.push(`${h.pendingContributions} aggiunte di aura non ancora sommate`);
-  if (h.pendingPush > 0) out.push(`${h.pendingPush} notifiche push ferme da più di 10 minuti`);
-  if (h.orphanUploads > 0) out.push(`${h.orphanUploads} foto mai pubblicate non ancora cancellate`);
-  if (h.errors24h > 0) out.push(`${h.errors24h} errori nelle ultime 24 ore (/errori)`);
-  if (h.dbMs > 1000) out.push(`database lento (${h.dbMs} ms)`);
-  return out;
-}
-
 export async function healthProblems(env: TelegramEnv, now = Date.now()): Promise<string[]> {
-  return problemsOf(await readHealth(env, now), now);
+  return (await healthData(env, now)).problems.map((p) => (p.includes("errori nelle ultime 24 ore") ? `${p} (/errori)` : p));
 }
 
 export async function buildHealth(env: TelegramEnv, now = Date.now()): Promise<string> {
-  const h = await readHealth(env, now);
-  const problems = problemsOf(h, now);
+  const h = await healthData(env, now);
   const ok = (good: boolean) => (good ? "✅" : "⚠️");
   const lines = [
     `🩺 <b>Salute di AuraTracker</b>`,
     "",
     `${ok(h.dbMs <= 1000)} Database: risponde in ${h.dbMs} ms`,
-    `${ok(h.cronLastRun !== null && now - h.cronLastRun <= 15 * 60 * 1000)} Cron: ${h.cronLastRun ? `ultimo giro ${minutesAgo(h.cronLastRun, now)}` : "nessun giro registrato"}`,
+    `${ok(h.cronLastRun !== null && now - h.cronLastRun <= CRON_LATE_AFTER)} Cron: ${h.cronLastRun ? `ultimo giro ${minutesAgo(h.cronLastRun, now)}` : "nessun giro registrato"}`,
     `${ok(h.pendingContributions === 0)} Aggiunte di aura da sommare: ${h.pendingContributions}`,
     `${ok(h.pendingPush === 0)} Push ferme da più di 10 minuti: ${h.pendingPush}`,
     `${ok(h.orphanUploads === 0)} Foto mai pubblicate da cancellare: ${h.orphanUploads}`,
@@ -479,127 +374,60 @@ export async function buildHealth(env: TelegramEnv, now = Date.now()): Promise<s
   if (h.lastError) {
     lines.push("", `Ultimo errore ${minutesAgo(h.lastError.at, now)}:`, `<code>${escapeHtml(h.lastError.source)}</code> ${escapeHtml(truncate(h.lastError.message, 200))}`);
   }
-  lines.push("", problems.length ? `Da controllare: ${problems.length}` : "Tutto a posto.");
+  lines.push("", h.problems.length ? `Da controllare: ${h.problems.length}` : "Tutto a posto.");
   lines.push(`Versione ${appVersion()}${typeof __BUILD_TIME__ !== "undefined" ? ` · build ${formatDate(Date.parse(__BUILD_TIME__))}` : ""}`);
   return lines.join("\n");
 }
 
 export async function buildErrors(db: D1Database, now = Date.now()): Promise<string> {
-  const rows = await db
-    .prepare("SELECT at, source, message FROM monitor_errors ORDER BY at DESC LIMIT 10")
-    .all<{ at: number; source: string; message: string }>();
-  if (!rows.results.length) return "✅ Nessun errore registrato negli ultimi 30 giorni.";
-  return `⚠️ <b>Ultimi errori</b>\n${rows.results
+  const errors = await errorsData(db, 10);
+  if (!errors.length) return "✅ Nessun errore registrato negli ultimi 30 giorni.";
+  return `⚠️ <b>Ultimi errori</b>\n${errors
     .map((e) => `• ${formatDate(e.at)} (${minutesAgo(e.at, now)})\n  <code>${escapeHtml(e.source)}</code> ${escapeHtml(truncate(e.message, 200))}`)
     .join("\n")}`;
 }
 
 // --- Andamento, attività, ricerca ------------------------------------------
 
-const dayPartsFormatter = new Intl.DateTimeFormat("en-GB", {
-  timeZone: "Europe/Rome",
-  hour: "2-digit",
-  minute: "2-digit",
-  second: "2-digit",
-  hourCycle: "h23",
-});
-const dayLabelFormatter = new Intl.DateTimeFormat("it-IT", { timeZone: "Europe/Rome", weekday: "short", day: "2-digit", month: "2-digit" });
-
-/** La mezzanotte (ora italiana) del giorno di `ms`. Nei giorni del cambio d'ora può sbagliare di un'ora: va bene per le statistiche. */
-export function romeMidnight(ms: number): number {
-  const parts = Object.fromEntries(dayPartsFormatter.formatToParts(new Date(ms)).map((p) => [p.type, p.value]));
-  const sinceMidnight = (Number(parts.hour) * 3600 + Number(parts.minute) * 60 + Number(parts.second)) * 1000 + (ms % 1000);
-  return ms - sinceMidnight;
-}
-
 export async function buildWeek(db: D1Database, now = Date.now()): Promise<string> {
-  const today = romeMidnight(now);
-  // Sette giorni, da sei giorni fa a oggi; i confini dei giorni ricalcolati a mezzogiorno per stare lontani dal cambio d'ora.
-  const starts = Array.from({ length: 7 }, (_, i) => romeMidnight(today - (6 - i) * DAY + 12 * HOUR));
-  const ranges = starts.map((start, i) => [start, starts[i + 1] ?? now + 1] as const);
-  const queries = [
-    "SELECT COUNT(*) AS n FROM users WHERE created_at >= ?1 AND created_at < ?2",
-    "SELECT COUNT(*) AS n FROM feed_posts WHERE created_at >= ?1 AND created_at < ?2",
-    "SELECT COUNT(*) AS n FROM feed_votes WHERE updated_at >= ?1 AND updated_at < ?2",
-    `SELECT COUNT(*) AS n FROM (
-       SELECT author_id AS u FROM feed_posts WHERE created_at >= ?1 AND created_at < ?2
-       UNION SELECT user_id FROM feed_votes WHERE updated_at >= ?1 AND updated_at < ?2
-       UNION SELECT author_id FROM feed_comments WHERE created_at >= ?1 AND created_at < ?2
-       UNION SELECT user_id FROM feed_reactions WHERE created_at >= ?1 AND created_at < ?2)`,
-  ];
-  const results = await db.batch<{ n: number }>(ranges.flatMap(([a, b]) => queries.map((q) => db.prepare(q).bind(a, b))));
-  const value = (day: number, q: number) => results[day * queries.length + q]?.results[0]?.n ?? 0;
-  const rows = ranges.map(([start], d) => {
-    const label = dayLabelFormatter.format(new Date(start + 12 * HOUR)).replace(",", "");
-    return `${label.padEnd(10)} ${String(value(d, 0)).padStart(4)} ${String(value(d, 1)).padStart(5)} ${String(value(d, 2)).padStart(5)} ${String(value(d, 3)).padStart(6)}`;
-  });
-  const total = (q: number) => ranges.reduce((sum, _, d) => sum + value(d, q), 0);
+  const days = await weekData(db, now);
+  const rows = days.map(
+    (d) => `${d.label.padEnd(10)} ${String(d.users).padStart(4)} ${String(d.posts).padStart(5)} ${String(d.votes).padStart(5)} ${String(d.active).padStart(6)}`,
+  );
+  const total = (k: "users" | "posts" | "votes") => days.reduce((sum, d) => sum + d[k], 0);
   return [
     "📈 <b>Ultimi 7 giorni</b>",
     "<pre>",
     `${"giorno".padEnd(10)} ${"iscr".padStart(4)} ${"post".padStart(5)} ${"aura".padStart(5)} ${"attivi".padStart(6)}`,
     ...rows,
-    `${"totale".padEnd(10)} ${String(total(0)).padStart(4)} ${String(total(1)).padStart(5)} ${String(total(2)).padStart(5)}`,
+    `${"totale".padEnd(10)} ${String(total("users")).padStart(4)} ${String(total("posts")).padStart(5)} ${String(total("votes")).padStart(5)}`,
     "</pre>",
   ].join("\n");
 }
 
 export async function buildMostActive(db: D1Database, now = Date.now()): Promise<string> {
-  const rows = await db
-    .prepare(
-      `SELECT u.username, u.display_name, COUNT(*) AS n,
-              SUM(a.kind = 'p') AS posts, SUM(a.kind = 'v') AS votes, SUM(a.kind = 'c') AS comments
-         FROM (
-           SELECT author_id AS uid, 'p' AS kind FROM feed_posts WHERE created_at > ?1
-           UNION ALL SELECT user_id, 'v' FROM feed_votes WHERE updated_at > ?1
-           UNION ALL SELECT author_id, 'c' FROM feed_comments WHERE created_at > ?1
-           UNION ALL SELECT user_id, 'r' FROM feed_reactions WHERE created_at > ?1
-         ) a JOIN users u ON u.id = a.uid
-        GROUP BY u.id ORDER BY n DESC LIMIT 10`,
-    )
-    .bind(now - 7 * DAY)
-    .all<{ username: string; display_name: string; n: number; posts: number; votes: number; comments: number }>();
-  if (!rows.results.length) return "Nessuna attività negli ultimi 7 giorni.";
-  return `🔥 <b>I più attivi (7 giorni)</b>\n${rows.results
-    .map((u, i) => `${i + 1}. ${escapeHtml(u.display_name)} (@${escapeHtml(u.username)}) · ${u.n} azioni (${u.posts} post, ${u.votes} aura, ${u.comments} commenti)`)
+  const users = await mostActiveData(db, now);
+  if (!users.length) return "Nessuna attività negli ultimi 7 giorni.";
+  return `🔥 <b>I più attivi (7 giorni)</b>\n${users
+    .map((u, i) => `${i + 1}. ${escapeHtml(u.displayName)} (@${escapeHtml(u.username)}) · ${u.actions} azioni (${u.posts} post, ${u.votes} aura, ${u.comments} commenti)`)
     .join("\n")}`;
 }
 
 export async function buildLonely(db: D1Database, now = Date.now()): Promise<string> {
-  const lonely = `FROM users u WHERE NOT EXISTS (
-      SELECT 1 FROM friendships f WHERE f.status = 'accepted' AND (f.user_a = u.id OR f.user_b = u.id))`;
-  const [total, pending, rows] = await Promise.all([
-    count(db, `SELECT COUNT(*) AS n ${lonely}`),
-    count(
-      db,
-      `SELECT COUNT(*) AS n ${lonely} AND EXISTS (
-         SELECT 1 FROM friendships f WHERE f.status <> 'accepted' AND (f.user_a = u.id OR f.user_b = u.id))`,
-    ),
-    db
-      .prepare(`SELECT u.username, u.display_name, u.created_at ${lonely} ORDER BY u.created_at DESC LIMIT 15`)
-      .all<{ username: string; display_name: string; created_at: number }>(),
-  ]);
+  const { total, pending, users } = await lonelyData(db);
   if (!total) return "🤝 Tutti gli iscritti hanno almeno un amico.";
-  return `🫥 <b>Iscritti senza amici: ${total}</b> (${pending} con una richiesta in sospeso)\n${rows.results
-    .map((u) => `• ${escapeHtml(u.display_name)} (@${escapeHtml(u.username)}) · iscritto ${minutesAgo(u.created_at, now)}`)
-    .join("\n")}${total > rows.results.length ? "\n…" : ""}`;
+  return `🫥 <b>Iscritti senza amici: ${total}</b> (${pending} con una richiesta in sospeso)\n${users
+    .map((u) => `• ${escapeHtml(u.displayName)} (@${escapeHtml(u.username)}) · iscritto ${minutesAgo(u.createdAt, now)}`)
+    .join("\n")}${total > users.length ? "\n…" : ""}`;
 }
 
 export async function buildSearch(db: D1Database, rawQuery: string): Promise<string> {
   const query = rawQuery.trim().replace(/^@/, "");
-  if (query.length < 2) return "Scrivi almeno due lettere, per esempio: /cerca mar";
-  const like = `%${query.replace(/[\\%_]/g, (ch) => `\\${ch}`)}%`;
-  const rows = await db
-    .prepare(
-      `SELECT username, display_name, aura, created_at FROM users
-        WHERE username LIKE ?1 ESCAPE '\\' OR display_name LIKE ?1 ESCAPE '\\'
-        ORDER BY created_at DESC LIMIT 15`,
-    )
-    .bind(like)
-    .all<{ username: string; display_name: string; aura: string; created_at: number }>();
-  if (!rows.results.length) return `Nessun utente trovato per «${escapeHtml(query)}».`;
-  return `🔎 <b>Risultati per «${escapeHtml(query)}»</b>\n${rows.results
-    .map((u) => `• ${escapeHtml(u.display_name)} (@${escapeHtml(u.username)}) · ${formatFull(u.aura, true)} · dal ${formatDate(u.created_at).split(",")[0]}`)
+  const users = await searchUsersData(db, query);
+  if (users === null) return "Scrivi almeno due lettere, per esempio: /cerca mar";
+  if (!users.length) return `Nessun utente trovato per «${escapeHtml(query)}».`;
+  return `🔎 <b>Risultati per «${escapeHtml(query)}»</b>\n${users
+    .map((u) => `• ${escapeHtml(u.displayName)} (@${escapeHtml(u.username)}) · ${formatFull(u.aura, true)} · dal ${formatDate(u.createdAt).split(",")[0]}`)
     .join("\n")}\n\nPer la scheda: /utente @username`;
 }
 
@@ -658,7 +486,8 @@ export async function handleBotUpdate(env: TelegramEnv, update: TelegramUpdate, 
     if (chat === undefined || !adminChatIds(env).includes(String(chat))) {
       return { kind: "button", callbackId: cb.id, toast: NOT_AUTHORIZED };
     }
-    const { toast, card } = await handleKanbanButton(env.DB, cb.data ?? "", cb.from, now);
+    const actor = await telegramActor(env, env.DB, cb.from);
+    const { toast, card } = await handleKanbanButton(env.DB, cb.data ?? "", actor, now);
     return { kind: "button", callbackId: cb.id, toast, edit: card && { chatId: chat, messageId: cb.message!.message_id, reply: card } };
   }
   const msg = update.message;
@@ -690,7 +519,9 @@ async function handleMessage(env: TelegramEnv, msg: NonNullable<TelegramUpdate["
     return `${NOT_AUTHORIZED}\nSe sei tu l'amministratore, aggiungi a TELEGRAM_CHAT_IDS in wrangler.jsonc il numero <code>${escapeHtml(chatId)}</code>.`;
   }
 
-  const kanban = await handleKanbanCommand(env.DB, command, arg, msg.from, now);
+  // Chi ha l'account Telegram collegato a una persona del team agisce come quella persona (dalla 2.8.0).
+  const [actor, team] = await Promise.all([telegramActor(env, env.DB, msg.from), command === "/assegna" ? teamMembers(env, env.DB) : []]);
+  const kanban = await handleKanbanCommand(env.DB, command, arg, actor, now, team);
   if (kanban) return kanban;
 
   switch (command) {

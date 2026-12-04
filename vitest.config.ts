@@ -16,6 +16,8 @@ export default defineConfig({
           TELEGRAM_WEBHOOK_SECRET: "segreto-di-prova",
           // Le chat di wrangler.jsonc sono quelle vere: nei test si usa solo TELEGRAM_CHAT_ID.
           TELEGRAM_CHAT_IDS: "",
+          // Dashboard admin: nei test è admin solo chi si registra con questi username (capo_prova e terzo_prova collegati a Telegram).
+          ADMIN_USERNAMES: "capo_prova=@Capo_TG, @Vice_Prova, terzo_prova = terzo_tg",
         },
       },
     })),

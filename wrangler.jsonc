@@ -31,7 +31,11 @@
   "vars": {
     // Bot Telegram: le chat che ricevono gli avvisi e usano i comandi (dalla 2.4.2). Id separati da virgola,
     // si scoprono scrivendo /id al bot; non sono segreti. Se non è vuota, il segreto TELEGRAM_CHAT_ID non conta più.
-    "TELEGRAM_CHAT_IDS": "-5507165025"
+    "TELEGRAM_CHAT_IDS": "-5507165025",
+    // Team e dashboard admin (dalla 2.8.0, pagina /admin): username dell'app che la vedono, separati da virgola, senza @.
+    // Con "=" l'username Telegram collegato: dal gruppo quella persona agisce sulla bacheca come nell'app.
+    // Vuota = nessuno (la pagina e le sue API rispondono «non trovato» a tutti).
+    "ADMIN_USERNAMES": "Brae=Braeddyy, simo=Simo7772, Pompiere"
   },
   "observability": { "enabled": true },
   "preview_urls": true

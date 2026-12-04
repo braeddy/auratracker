@@ -7,6 +7,8 @@
  * Dalla 2.6.0 (migrazione 0014) ogni attività ha una priorità (urgente, alta, normale, bassa) ed etichette:
  * alcune pronte (bug, funzione, design, idea), le altre le crea il team con /etichette nuova.
  */
+import type { AdminBoard, AdminTask, AdminTeamMember } from "../../shared/types";
+import { findMember } from "./team";
 import { escapeHtml, formatDate } from "./telegram";
 
 const DAY = 24 * 60 * 60 * 1000;
@@ -22,7 +24,10 @@ export interface KanbanTask {
   status: TaskStatus;
   assignee_name: string | null;
   assignee_tg_id: number | null;
+  /** Dalla 2.8.0 (migrazione 0015): username dell'app, se chi ci lavora è del team. */
+  assignee_username: string | null;
   created_by_name: string;
+  created_by_username: string | null;
   created_at: number;
   updated_at: number;
   done_at: number | null;
@@ -125,6 +130,21 @@ export interface TelegramUser {
   first_name?: string;
   last_name?: string;
   username?: string;
+}
+
+/**
+ * Chi fa un'azione: dal bot (nome e id di Telegram) o dalla dashboard admin (nome nell'app, senza id Telegram).
+ * username è lo username dell'app quando è una persona del team (anche da Telegram, se collegata: services/team.ts).
+ */
+export interface Actor {
+  name: string;
+  tgId: number | null;
+  username: string | null;
+}
+
+function toActor(who: TelegramUser | Actor | undefined): Actor {
+  if (who && "name" in who) return who;
+  return { name: displayName(who), tgId: who?.id ?? null, username: null };
 }
 
 /** Il nome con cui una persona compare sulla bacheca: il nome di Telegram, altrimenti l'@username. */
@@ -290,27 +310,55 @@ async function buildLabelList(db: D1Database): Promise<string> {
   ].join("\n");
 }
 
-async function createLabel(db: D1Database, rawName: string | undefined, rawEmoji: string | undefined, user: TelegramUser | undefined, now: number): Promise<string> {
+export type LabelError = "invalid_name" | "is_priority" | "bad_emoji" | "exists" | "too_many";
+
+/** Crea un'etichetta (bot e dashboard). */
+export async function addLabel(
+  db: D1Database,
+  rawName: string | undefined,
+  rawEmoji: string | undefined,
+  creatorName: string,
+  now: number,
+): Promise<{ label: KanbanLabel } | { error: LabelError; name?: string }> {
   const name = normalizeLabelName(rawName);
-  if (!name) {
-    return `Il nome è una parola sola (lettere, numeri, - e _), al massimo ${LABEL_NAME_MAX} caratteri. Per esempio <code>/etichette nuova android 🤖</code>.`;
-  }
-  if (parsePriority(name) !== null) return `«${escapeHtml(name)}» è già una priorità: scegli un altro nome.`;
+  if (!name) return { error: "invalid_name" };
+  if (parsePriority(name) !== null) return { error: "is_priority", name };
   const emoji = (rawEmoji ?? "").trim();
-  if (emoji && (emoji.length > 16 || !/\p{Extended_Pictographic}/u.test(emoji))) return "Dopo il nome puoi mettere solo un'emoji, per esempio <code>/etichette nuova android 🤖</code>.";
-  if (await findLabel(db, name)) return `L'etichetta #${escapeHtml(name)} c'è già.`;
+  if (emoji && (emoji.length > 16 || !/\p{Extended_Pictographic}/u.test(emoji))) return { error: "bad_emoji", name };
+  if (await findLabel(db, name)) return { error: "exists", name };
   const count = (await db.prepare("SELECT COUNT(*) AS n FROM kanban_labels WHERE deleted_at IS NULL").first<{ n: number }>())?.n ?? 0;
-  if (count >= LABELS_MAX) return `Ci sono già ${LABELS_MAX} etichette: eliminane qualcuna con <code>/etichette elimina nome</code>.`;
+  if (count >= LABELS_MAX) return { error: "too_many", name };
   try {
-    await db
-      .prepare("INSERT INTO kanban_labels (name, emoji, created_by_name, created_at) VALUES (?, ?, ?, ?)")
-      .bind(name, emoji || "🏷", displayName(user), now)
-      .run();
+    const label = await db
+      .prepare("INSERT INTO kanban_labels (name, emoji, created_by_name, created_at) VALUES (?, ?, ?, ?) RETURNING id, name, emoji")
+      .bind(name, emoji || "🏷", creatorName, now)
+      .first<KanbanLabel>();
+    return { label: label! };
   } catch (err) {
-    if (String(err).includes("UNIQUE")) return `L'etichetta #${escapeHtml(name)} c'è già.`;
+    if (String(err).includes("UNIQUE")) return { error: "exists", name };
     throw err;
   }
-  return `🏷 Creata ${escapeHtml(emoji || "🏷")} <b>${escapeHtml(name)}</b>. Usala con <code>/nuovo testo #${escapeHtml(name)}</code> o col pulsante 🏷 sulle schede.`;
+}
+
+async function createLabel(db: D1Database, rawName: string | undefined, rawEmoji: string | undefined, user: TelegramUser | Actor | undefined, now: number): Promise<string> {
+  const res = await addLabel(db, rawName, rawEmoji, toActor(user).name, now);
+  if ("label" in res) {
+    const { name, emoji } = res.label;
+    return `🏷 Creata ${escapeHtml(emoji)} <b>${escapeHtml(name)}</b>. Usala con <code>/nuovo testo #${escapeHtml(name)}</code> o col pulsante 🏷 sulle schede.`;
+  }
+  const name = escapeHtml(res.name ?? "");
+  switch (res.error) {
+    case "invalid_name":
+      return `Il nome è una parola sola (lettere, numeri, - e _), al massimo ${LABEL_NAME_MAX} caratteri. Per esempio <code>/etichette nuova android 🤖</code>.`;
+    case "is_priority":
+      return `«${name}» è già una priorità: scegli un altro nome.`;
+    case "bad_emoji":
+      return "Dopo il nome puoi mettere solo un'emoji, per esempio <code>/etichette nuova android 🤖</code>.";
+    case "exists":
+      return `L'etichetta #${name} c'è già.`;
+    case "too_many":
+      return `Ci sono già ${LABELS_MAX} etichette: eliminane qualcuna con <code>/etichette elimina nome</code>.`;
+  }
 }
 
 async function deleteLabel(db: D1Database, rawName: string | undefined, now: number): Promise<string> {
@@ -352,26 +400,29 @@ async function setPriority(db: D1Database, id: number, priority: number, now: nu
 }
 
 /** Sposta un'attività. Restituisce l'attività aggiornata, o null se non esiste (o è stata eliminata). */
-export async function applyAction(db: D1Database, id: number, action: TaskAction, user: TelegramUser | undefined, now = Date.now()) {
-  const name = displayName(user);
-  const tgId = user?.id ?? null;
+export async function applyAction(db: D1Database, id: number, action: TaskAction, who: TelegramUser | Actor | undefined, now = Date.now()) {
+  const { name, tgId, username } = toActor(who);
   const sql: Record<TaskAction, D1PreparedStatement> = {
     take: db
-      .prepare("UPDATE kanban_tasks SET status = 'doing', assignee_name = ?2, assignee_tg_id = ?3, done_at = NULL, updated_at = ?4 WHERE id = ?1 AND deleted_at IS NULL")
-      .bind(id, name, tgId, now),
+      .prepare(
+        "UPDATE kanban_tasks SET status = 'doing', assignee_name = ?2, assignee_tg_id = ?3, assignee_username = ?5, done_at = NULL, updated_at = ?4 WHERE id = ?1 AND deleted_at IS NULL",
+      )
+      .bind(id, name, tgId, now, username),
     // Chi segna «Fatto» un'attività senza nome diventa chi l'ha fatta.
     done: db
       .prepare(
         `UPDATE kanban_tasks SET status = 'done', done_at = ?4, updated_at = ?4,
-           assignee_name = COALESCE(assignee_name, ?2), assignee_tg_id = CASE WHEN assignee_name IS NULL THEN ?3 ELSE assignee_tg_id END
+           assignee_tg_id = CASE WHEN assignee_name IS NULL THEN ?3 ELSE assignee_tg_id END,
+           assignee_username = CASE WHEN assignee_name IS NULL THEN ?5 ELSE assignee_username END,
+           assignee_name = COALESCE(assignee_name, ?2)
          WHERE id = ?1 AND deleted_at IS NULL`,
       )
-      .bind(id, name, tgId, now),
+      .bind(id, name, tgId, now, username),
     drop: db
-      .prepare("UPDATE kanban_tasks SET status = 'todo', assignee_name = NULL, assignee_tg_id = NULL, done_at = NULL, updated_at = ?2 WHERE id = ?1 AND deleted_at IS NULL")
+      .prepare("UPDATE kanban_tasks SET status = 'todo', assignee_name = NULL, assignee_tg_id = NULL, assignee_username = NULL, done_at = NULL, updated_at = ?2 WHERE id = ?1 AND deleted_at IS NULL")
       .bind(id, now),
     reopen: db
-      .prepare("UPDATE kanban_tasks SET status = 'todo', assignee_name = NULL, assignee_tg_id = NULL, done_at = NULL, updated_at = ?2 WHERE id = ?1 AND deleted_at IS NULL")
+      .prepare("UPDATE kanban_tasks SET status = 'todo', assignee_name = NULL, assignee_tg_id = NULL, assignee_username = NULL, done_at = NULL, updated_at = ?2 WHERE id = ?1 AND deleted_at IS NULL")
       .bind(id, now),
   };
   const res = await sql[action].run();
@@ -396,8 +447,10 @@ export async function handleKanbanCommand(
   db: D1Database,
   command: string,
   arg: string,
-  user: TelegramUser | undefined,
+  user: TelegramUser | Actor | undefined,
   now = Date.now(),
+  /** Le persone del team, per /assegna @nome (dalla 2.8.0). */
+  team: AdminTeamMember[] = [],
 ): Promise<BotReply | null> {
   const card = /^\/a(\d{1,9})$/.exec(command);
   if (card) {
@@ -436,8 +489,8 @@ export async function handleKanbanCommand(
       if (!title) return { text: "Scrivi l'attività dopo il comando, per esempio:\n<code>/nuovo Sistemare il login su Android #bug !alta</code>" };
       if (title.length > TITLE_MAX) return { text: `Al massimo ${TITLE_MAX} caratteri (questa ne ha ${title.length}).` };
       const row = await db
-        .prepare("INSERT INTO kanban_tasks (title, created_by_name, created_at, updated_at, priority) VALUES (?1, ?2, ?3, ?3, ?4) RETURNING *")
-        .bind(title, displayName(user), now, priority)
+        .prepare("INSERT INTO kanban_tasks (title, created_by_name, created_by_username, created_at, updated_at, priority) VALUES (?1, ?2, ?5, ?3, ?3, ?4) RETURNING *")
+        .bind(title, toActor(user).name, now, priority, toActor(user).username)
         .first<KanbanTask>();
       if (labels.length) {
         await db.batch(labels.map((l) => db.prepare("INSERT OR IGNORE INTO kanban_task_labels (task_id, label_id) VALUES (?, ?)").bind(row!.id, l.id)));
@@ -512,9 +565,13 @@ export async function handleKanbanCommand(
       const name = rest.join(" ").trim();
       if (id === null || !name) return { text: "Scrivi il numero e a chi, per esempio <code>/assegna 7 @marco</code>." };
       if (name.length > 64) return { text: "Nome troppo lungo." };
+      // Una persona del team (per username dell'app, di Telegram o per nome) diventa quella persona, come se l'avesse presa lei.
+      const member = findMember(team, name);
       const res = await db
-        .prepare("UPDATE kanban_tasks SET status = 'doing', assignee_name = ?2, assignee_tg_id = NULL, done_at = NULL, updated_at = ?3 WHERE id = ?1 AND deleted_at IS NULL")
-        .bind(id, name, now)
+        .prepare(
+          "UPDATE kanban_tasks SET status = 'doing', assignee_name = ?2, assignee_tg_id = NULL, assignee_username = ?4, done_at = NULL, updated_at = ?3 WHERE id = ?1 AND deleted_at IS NULL",
+        )
+        .bind(id, member?.displayName ?? name, now, member?.username ?? null)
         .run();
       const t = res.meta.changes ? await getTask(db, id) : null;
       return t ? cardFor(db, t) : { text: NOT_FOUND };
@@ -538,7 +595,7 @@ export async function handleKanbanCommand(
 export async function handleKanbanButton(
   db: D1Database,
   data: string,
-  user: TelegramUser | undefined,
+  user: TelegramUser | Actor | undefined,
   now = Date.now(),
 ): Promise<{ toast: string; card?: BotReply }> {
   const m = /^k:(take|done|drop|reopen|prio|lab|back|p[0-3]|l\d{1,9}):(\d{1,9})$/.exec(data);
@@ -566,4 +623,121 @@ export async function handleKanbanButton(
   const on = await toggleLabel(db, id, label.id);
   await db.prepare("UPDATE kanban_tasks SET updated_at = ? WHERE id = ?").bind(now, id).run();
   return { toast: `${on ? "Messa" : "Tolta"}: ${label.emoji} ${label.name}`, card: await labelsMenu(db, t) };
+}
+
+// ---------------------------------------------------------------------------
+// Dashboard admin (dalla 2.8.0): la stessa bacheca come JSON, con le stesse regole del bot.
+// ---------------------------------------------------------------------------
+
+function toAdminTask(t: KanbanTask, labels: KanbanLabel[]): AdminTask {
+  return {
+    id: t.id,
+    title: t.title,
+    status: t.status,
+    priority: t.priority,
+    assigneeName: t.assignee_name,
+    assigneeUsername: t.assignee_username,
+    createdByName: t.created_by_name,
+    createdAt: t.created_at,
+    updatedAt: t.updated_at,
+    doneAt: t.done_at,
+    labels,
+  };
+}
+
+async function adminTask(db: D1Database, id: number): Promise<AdminTask | null> {
+  const t = await getTask(db, id);
+  return t ? toAdminTask(t, (await labelsOf(db, [id])).get(id) ?? []) : null;
+}
+
+/** Tutte le attività aperte e le finite negli ultimi 7 giorni (come /bacheca), dalla più urgente, e le etichette. */
+export async function boardData(db: D1Database, now = Date.now(), team: AdminTeamMember[] = []): Promise<AdminBoard> {
+  const [{ results }, labelRows] = await Promise.all([
+    db
+      .prepare(
+        `SELECT * FROM kanban_tasks
+         WHERE deleted_at IS NULL AND (status != 'done' OR done_at > ?1)
+         ORDER BY CASE status WHEN 'doing' THEN 0 WHEN 'todo' THEN 1 ELSE 2 END, priority, id`,
+      )
+      .bind(now - DONE_VISIBLE_FOR)
+      .all<KanbanTask>(),
+    db
+      .prepare(
+        `SELECT l.id, l.name, l.emoji, COUNT(t.id) AS open FROM kanban_labels l
+           LEFT JOIN kanban_task_labels tl ON tl.label_id = l.id
+           LEFT JOIN kanban_tasks t ON t.id = tl.task_id AND t.deleted_at IS NULL AND t.status != 'done'
+          WHERE l.deleted_at IS NULL GROUP BY l.id ORDER BY l.name`,
+      )
+      .all<KanbanLabel & { open: number }>(),
+  ]);
+  const labels = await labelsOf(db, results.map((t) => t.id));
+  return { tasks: results.map((t) => toAdminTask(t, labels.get(t.id) ?? [])), labels: labelRows.results, team };
+}
+
+/** Solo le etichette che esistono (le altre si ignorano), senza doppioni. */
+async function validLabelIds(db: D1Database, ids: number[]): Promise<number[]> {
+  if (!ids.length) return [];
+  const { results } = await db
+    .prepare("SELECT id FROM kanban_labels WHERE deleted_at IS NULL AND id IN (SELECT value FROM json_each(?))")
+    .bind(JSON.stringify([...new Set(ids)]))
+    .all<{ id: number }>();
+  return results.map((r) => r.id);
+}
+
+async function replaceLabels(db: D1Database, taskId: number, labelIds: number[]) {
+  const ids = await validLabelIds(db, labelIds);
+  await db.batch([
+    db.prepare("DELETE FROM kanban_task_labels WHERE task_id = ?").bind(taskId),
+    ...ids.map((labelId) => db.prepare("INSERT OR IGNORE INTO kanban_task_labels (task_id, label_id) VALUES (?, ?)").bind(taskId, labelId)),
+  ]);
+}
+
+export async function createTaskFromAdmin(
+  db: D1Database,
+  input: { title: string; priority: number; labelIds: number[] },
+  actor: Actor,
+  now = Date.now(),
+): Promise<AdminTask> {
+  const row = await db
+    .prepare("INSERT INTO kanban_tasks (title, created_by_name, created_by_username, created_at, updated_at, priority) VALUES (?1, ?2, ?5, ?3, ?3, ?4) RETURNING id")
+    .bind(input.title, actor.name, now, input.priority, actor.username)
+    .first<{ id: number }>();
+  if (input.labelIds.length) await replaceLabels(db, row!.id, input.labelIds);
+  return (await adminTask(db, row!.id))!;
+}
+
+const STATUS_ACTION: Record<TaskStatus, TaskAction> = { todo: "drop", doing: "take", done: "done" };
+
+/** Cambia un'attività: colonna (con le stesse regole dei pulsanti del bot), titolo, priorità, etichette. Null se non c'è. */
+export async function updateTaskFromAdmin(
+  db: D1Database,
+  id: number,
+  input: { status?: TaskStatus; title?: string; priority?: number; labelIds?: number[] },
+  actor: Actor,
+  now = Date.now(),
+): Promise<AdminTask | null> {
+  if (!(await getTask(db, id))) return null;
+  if (input.status && !(await applyAction(db, id, STATUS_ACTION[input.status], actor, now))) return null;
+  if (input.title !== undefined || input.priority !== undefined) {
+    await db
+      .prepare("UPDATE kanban_tasks SET title = COALESCE(?2, title), priority = COALESCE(?3, priority), updated_at = ?4 WHERE id = ?1 AND deleted_at IS NULL")
+      .bind(id, input.title ?? null, input.priority ?? null, now)
+      .run();
+  }
+  if (input.labelIds) {
+    await replaceLabels(db, id, input.labelIds);
+    await db.prepare("UPDATE kanban_tasks SET updated_at = ? WHERE id = ?").bind(now, id).run();
+  }
+  return adminTask(db, id);
+}
+
+/** Come /elimina: la riga resta, con deleted_at. */
+export async function deleteTaskFromAdmin(db: D1Database, id: number, now = Date.now()): Promise<boolean> {
+  const res = await db.prepare("UPDATE kanban_tasks SET deleted_at = ?2, updated_at = ?2 WHERE id = ?1 AND deleted_at IS NULL").bind(id, now).run();
+  return res.meta.changes > 0;
+}
+
+export async function deleteLabelById(db: D1Database, id: number, now = Date.now()): Promise<boolean> {
+  const res = await db.prepare("UPDATE kanban_labels SET deleted_at = ? WHERE id = ? AND deleted_at IS NULL").bind(now, id).run();
+  return res.meta.changes > 0;
 }

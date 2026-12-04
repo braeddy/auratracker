@@ -195,3 +195,158 @@ export interface FriendsOverview {
   /** Richieste inviate, in attesa. */
   outgoing: UserPublic[];
 }
+
+// ---------------------------------------------------------------------------
+// Dashboard admin (dalla 2.8.0): gli stessi dati del bot Telegram, come JSON.
+// ---------------------------------------------------------------------------
+
+export interface AdminStats {
+  users: number;
+  users24h: number;
+  users7d: number;
+  posts: number;
+  posts24h: number;
+  posts7d: number;
+  votes24h: number;
+  comments24h: number;
+  friendships24h: number;
+  active24h: number;
+  active7d: number;
+  pushDevices: number;
+  groups: number;
+}
+
+export interface AdminWeekDay {
+  /** Mezzanotte del giorno (ora italiana), in millisecondi. */
+  start: number;
+  /** "mer 03/12" */
+  label: string;
+  users: number;
+  posts: number;
+  votes: number;
+  active: number;
+}
+
+export interface AdminErrorEntry {
+  at: number;
+  source: string;
+  message: string;
+}
+
+export interface AdminHealth {
+  dbMs: number;
+  cronLastRun: number | null;
+  pendingContributions: number;
+  pendingPush: number;
+  orphanUploads: number;
+  errors24h: number;
+  lastError: AdminErrorEntry | null;
+  pushConfigured: boolean;
+  /** Le cose che non vanno, in parole; vuoto se è tutto a posto. */
+  problems: string[];
+}
+
+export interface AdminOverview {
+  stats: AdminStats;
+  week: AdminWeekDay[];
+  health: AdminHealth;
+  errors: AdminErrorEntry[];
+  version: string;
+  build: string;
+}
+
+export interface AdminUserRow {
+  id: string;
+  username: string;
+  displayName: string;
+  createdAt: number;
+}
+
+export interface AdminActiveUser extends AdminUserRow {
+  actions: number;
+  posts: number;
+  votes: number;
+  comments: number;
+}
+
+export interface AdminUserInfo extends AdminUserRow {
+  aura: string;
+  lastLoginAt: number | null;
+  friends: number;
+  postsAbout: number;
+  postsWritten: number;
+  auraGiven: number;
+  pushDevices: number;
+}
+
+export interface AdminUsers {
+  recent: AdminUserRow[];
+  active: AdminActiveUser[];
+  lonely: { total: number; pending: number; users: AdminUserRow[] };
+}
+
+export interface AdminLeaderboardEntry {
+  rank: number;
+  id: string;
+  username: string;
+  displayName: string;
+  aura: string;
+}
+
+export interface AdminPost {
+  id: string;
+  body: string;
+  createdAt: number;
+  hasMedia: boolean;
+  /** username di chi l'ha scritto e della prima persona; `others` = quante persone in più. */
+  author: string;
+  target: string;
+  others: number;
+  votes: number;
+}
+
+export interface AdminCommunity {
+  /** I primi 10 e, se sono più di 13, gli ultimi 3 (come /classifica). */
+  top: AdminLeaderboardEntry[];
+  bottom: AdminLeaderboardEntry[];
+  posts: AdminPost[];
+}
+
+/** Bacheca del team (la stessa del bot). Priorità: 0 urgente, 1 alta, 2 normale, 3 bassa. */
+export type AdminTaskStatus = "todo" | "doing" | "done";
+
+export interface AdminLabel {
+  id: number;
+  name: string;
+  emoji: string;
+}
+
+export interface AdminTask {
+  id: number;
+  title: string;
+  status: AdminTaskStatus;
+  priority: number;
+  assigneeName: string | null;
+  /** Username dell'app di chi ci lavora, se è del team (dalla 2.8.0). */
+  assigneeUsername: string | null;
+  createdByName: string;
+  createdAt: number;
+  updatedAt: number;
+  doneAt: number | null;
+  labels: AdminLabel[];
+}
+
+/** Una persona del team: admin della dashboard, con il suo account Telegram se collegato. */
+export interface AdminTeamMember {
+  username: string;
+  /** Nome nell'app; null se lo username non è ancora iscritto. */
+  displayName: string | null;
+  /** Username Telegram senza @, o null. */
+  telegram: string | null;
+}
+
+export interface AdminBoard {
+  tasks: AdminTask[];
+  labels: Array<AdminLabel & { open: number }>;
+  team: AdminTeamMember[];
+}

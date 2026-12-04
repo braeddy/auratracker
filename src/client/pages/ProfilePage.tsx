@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from "react";
 import { displayNameSchema } from "../../shared/schemas";
+import { useIsAdmin } from "../api/admin";
 import { useLogout, useUpdateMe } from "../api/auth";
 import { useRemoveAvatar, useUploadAvatar } from "../api/uploads";
 import { Avatar } from "../components/Avatar";
@@ -19,6 +20,8 @@ export function ProfileSettingsPage() {
   const [error, setError] = useState<string>();
   const uploadAvatar = useUploadAvatar();
   const removeAvatar = useRemoveAvatar();
+  // Solo gli admin vedono la voce; per gli altri la richiesta risponde 404 e non compare nulla.
+  const isAdmin = useIsAdmin();
 
   function onSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -83,6 +86,7 @@ export function ProfileSettingsPage() {
             <RowLink to="/impostazioni?tab=notifiche" icon="🔔" title="Notifiche" />
             <RowButton onClick={openTutorial} icon="🧭" title="Come funziona" detail="Rivedi il tutorial" />
             <RowLink to="/impostazioni?tab=info" icon="ℹ️" title="Versione e novità" value={__APP_VERSION__} />
+            {isAdmin && <RowLink to="/admin" icon="🛠️" title="Dashboard admin" detail="Statistiche, salute e bacheca del team" />}
             <ShareAppRow />
           </RowList>
         </Section>

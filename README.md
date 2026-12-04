@@ -214,7 +214,7 @@ Per dividersi il lavoro nel team di sviluppo il bot ha una bacheca con tre colon
 - Dopo, con i pulsanti **⚡ Priorità** e **🏷 Etichette** sotto la scheda (le etichette si accendono e spengono con un tocco), oppure con `/priorita 7 alta` e `/etichetta 7 bug` (di nuovo per toglierla).
 - Filtri: `/bacheca #bug` mostra solo un'etichetta, `/bacheca urgente` solo una priorità.
 
-I dati stanno nella tabella `kanban_tasks` (migrazione 0013; dalla 0014 anche `priority`, `kanban_labels` e `kanban_task_labels`). Perché i pulsanti funzionino, Telegram deve mandare al webhook anche i tocchi (`callback_query`). Il bot sistema da solo il webhook alla prima chiamata dopo il deploy, quindi non serve rilanciare lo script.
+I dati stanno nella tabella `kanban_tasks` (migrazione 0013; dalla 0014 anche `priority`, `kanban_labels` e `kanban_task_labels`; dalla 0015 `assignee_username` e `created_by_username` per le persone del team). Perché i pulsanti funzionino, Telegram deve mandare al webhook anche i tocchi (`callback_query`). Il bot sistema da solo il webhook alla prima chiamata dopo il deploy, quindi non serve rilanciare lo script.
 
 ### Attivarlo (una sola volta)
 
@@ -244,6 +244,20 @@ Avvisi e comandi possono valere per una o più chat (più account, un gruppo). O
 Nella 2.1.1–2.4.1 c'era `TELEGRAM_EXTRA_CHAT_IDS`, che si sommava al segreto.
 
 L'id di una chat lo dà il bot con `/id`. Se un gruppo diventa supergruppo (per esempio quando si cambiano certe impostazioni), Telegram gli dà un id nuovo che comincia con `-100`: il bot lo dice rispondendo «chat non autorizzata».
+
+## Dashboard admin (dalla 2.8.0)
+
+In `/admin` chi gestisce l'app trova quello che fa il bot Telegram: statistiche e grafico degli ultimi 7 giorni, salute ed errori, utenti, classifica generale, ultimi post e la bacheca del team (modificabile, è la stessa del bot).
+
+È visibile solo agli username elencati in `ADMIN_USERNAMES`, dentro `vars` di `wrangler.jsonc`:
+
+```jsonc
+"ADMIN_USERNAMES": "Brae=Braeddyy, simo=Simo7772, Pompiere"
+```
+
+Più username dell'app separati da virgola, senza @. Dopo `=` va lo username Telegram della stessa persona (facoltativo): quando scrive nel gruppo del bot, sulla bacheca compare col nome dell'app ed è la stessa persona che agisce dalla dashboard, quindi «Prendo io», «Fatto» e `/assegna 7 @Braeddyy` valgono per tutti e due. Si cambia con un commit e un push: il deploy fa il resto. Con l'elenco vuoto nessuno la vede. Per tutti gli altri gli indirizzi della dashboard rispondono come se non esistessero, e la voce «Dashboard admin» (in Modifica profilo → App) non compare.
+
+In locale basta aggiungere `ADMIN_USERNAMES=tuo_username` a `.dev.vars`.
 
 ## Sviluppo in locale
 

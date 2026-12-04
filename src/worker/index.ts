@@ -3,6 +3,7 @@ import { csrf } from "hono/csrf";
 import { secureHeaders } from "hono/secure-headers";
 import { errorBody, handleError } from "./lib/errors";
 import { requireAuth } from "./middleware/auth";
+import { adminRoutes } from "./routes/admin";
 import { authRoutes } from "./routes/auth";
 import { fileRoutes, uploadRoutes } from "./routes/files";
 import { groupRoutes, inviteRoutes } from "./routes/groups";
@@ -101,6 +102,8 @@ app.post("/telegram/webhook", async (c) => {
 // Da qui in poi serve una sessione valida.
 app.use("*", requireAuth);
 app.route("/me", meRoutes);
+// Dashboard admin (dalla 2.8.0): solo gli username in ADMIN_USERNAMES, per gli altri 404.
+app.route("/admin", adminRoutes);
 app.route("/groups", statsRoutes);
 app.route("/groups", groupRoutes);
 app.route("/posts", postRoutes);
