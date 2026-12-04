@@ -1,6 +1,11 @@
 /** Novità dell'app, dalla più recente. Aggiornare insieme alla "version" in package.json. */
 export const CHANGELOG: Array<{ version: string; date: string; items: string[] }> = [
   {
+    version: "2.8.1",
+    date: "2026-12-04",
+    items: ["🔔 Toccando la notifica di un post ora arrivi sempre al post giusto, al centro dello schermo: anche se è appena uscito o sta più in basso nel feed, e resta al suo posto mentre si caricano le foto."],
+  },
+  {
     version: "2.8.0",
     date: "2026-12-04",
     items: ["🛠️ Dietro le quinte: chi gestisce l'app ha una dashboard con statistiche, salute del sistema e la bacheca del team. Per tutti gli altri non cambia niente."],
