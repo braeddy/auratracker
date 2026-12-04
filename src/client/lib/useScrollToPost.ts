@@ -13,16 +13,19 @@ type Feed = ReturnType<typeof useFeed>;
 
 const idOf = (postId: string) => `post-${postId}`;
 
+/** Il fondo della barra in alto: sopra, il contenuto è coperto. */
+export const visibleTop = () => Math.max(0, document.querySelector("header.edge-top")?.getBoundingClientRect().bottom ?? 0);
+
 /** La parte dello schermo davvero libera: sotto la barra in alto e sopra la barra di navigazione in basso (solo sul telefono). */
 function visibleArea(): { top: number; bottom: number } {
-  const top = document.querySelector("header.edge-top")?.getBoundingClientRect().bottom ?? 0;
+  const top = visibleTop();
   // ci sono due «Navigazione principale» (barra in basso del telefono e laterale del computer): conta quella visibile in basso
   let navTop = window.innerHeight;
   for (const nav of document.querySelectorAll<HTMLElement>('nav[aria-label="Navigazione principale"]')) {
     const r = nav.getBoundingClientRect();
     if (r.height > 0 && r.top > window.innerHeight / 2) navTop = Math.min(navTop, r.top - 8);
   }
-  return { top: Math.max(0, top), bottom: Math.min(window.innerHeight, navTop) };
+  return { top, bottom: Math.min(window.innerHeight, navTop) };
 }
 
 /** Porta la scheda al centro della parte libera dello schermo; se è più alta, la mette subito sotto la barra in alto. */

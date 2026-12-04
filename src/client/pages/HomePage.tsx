@@ -7,6 +7,7 @@ import { PostCard } from "../components/PostCard";
 import { EmptyState, ErrorBox, Page, Spinner, TopBar, cx } from "../components/ui";
 import { Wordmark } from "../components/Wordmark";
 import { useCurrentUser } from "../lib/currentUser";
+import { useFeedScrollMemory } from "../lib/useFeedScrollMemory";
 import { useScrollToPost } from "../lib/useScrollToPost";
 import { PULL_THRESHOLD, usePullToRefresh } from "../lib/usePullToRefresh";
 
@@ -24,6 +25,8 @@ export function HomePage() {
   // Da una notifica (?post=id, dalla 2.7.0; rifatto nella 2.8.1): trova il post, anche nelle pagine dopo,
   // lo tiene al centro mentre si caricano le foto e lo evidenzia. Tutto in lib/useScrollToPost.ts.
   const flash = useScrollToPost(feed);
+  // Tornando indietro da un post si riparte dalla scheda dove eri, anche se sopra è cambiato qualcosa (dalla 2.10.2).
+  useFeedScrollMemory(posts.length > 0, feed.isFetching && !feed.isFetchingNextPage);
 
   return (
     <>
