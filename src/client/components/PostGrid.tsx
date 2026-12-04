@@ -2,7 +2,7 @@ import { Link } from "react-router";
 import { formatCompact, formatFull } from "../../shared/aura";
 import { joinNames } from "../../shared/people";
 import type { Post } from "../../shared/types";
-import { VideoIcon } from "./icons";
+import { StarIcon, VideoIcon } from "./icons";
 import { cx } from "./ui";
 
 /**
@@ -37,7 +37,7 @@ function PostTile({ post, by }: { post: Post; by: "about" | "author" }) {
   const total = BigInt(post.auraTotal);
   const kind = post.mediaType === "video" ? "Video" : post.imageUrl ? "Foto" : "Post";
   const excerpt = post.body ? `: ${post.body.slice(0, 80).replace(/[.!?…\s]+$/, "")}` : "";
-  const label = `${kind} ${otherLabel}${excerpt}. ${formatFull(total, true)} aura`;
+  const label = `${kind} ${otherLabel}${post.closeFriends ? " (solo amici stretti)" : ""}${excerpt}. ${formatFull(total, true)} aura`;
 
   return (
     <Link
@@ -60,17 +60,35 @@ function PostTile({ post, by }: { post: Post; by: "about" | "author" }) {
         <img src={post.imageUrl} alt="" loading="lazy" className="size-full object-cover transition-transform duration-500 ease-spring group-hover:scale-[1.03]" />
       ) : (
         <div className="flex size-full flex-col bg-card p-2.5 pb-9">
-          <span className="truncate text-xs font-semibold text-muted">{otherLabel}</span>
-          <p className="mt-1 line-clamp-4 text-[0.8125rem] leading-snug font-medium text-ink [overflow-wrap:anywhere] sm:line-clamp-6 sm:text-sm">{post.body}</p>
+          <span className={cx("truncate text-xs font-semibold text-muted", post.closeFriends && "pr-7")}>{otherLabel}</span>
+          <p
+            className={cx(
+              "text-[0.8125rem] leading-snug font-medium text-ink [overflow-wrap:anywhere] sm:line-clamp-6 sm:text-sm",
+              // con la stella in alto a destra il testo parte un po' più in basso, per non finirci sotto
+              post.closeFriends ? "mt-2.5 line-clamp-2" : "mt-1 line-clamp-4",
+            )}
+          >
+            {post.body}
+          </p>
         </div>
       )}
 
       {/* bordo sopra la foto: un'immagine scura non si confonde con lo sfondo né con la vicina */}
       <span aria-hidden className="pointer-events-none absolute inset-0 rounded-xl ring-1 ring-line ring-inset" />
 
-      {post.mediaType === "video" && post.imageUrl && (
-        <span className="absolute top-1.5 right-1.5 grid size-7 place-items-center rounded-full bg-black/45 text-white">
-          <VideoIcon className="size-4" />
+      {/* In alto a destra: la stella dei post «solo amici stretti» (dalla 2.10.1) e, per i video, la videocamera. */}
+      {(post.closeFriends || (post.mediaType === "video" && post.imageUrl)) && (
+        <span aria-hidden className="absolute top-1.5 right-1.5 flex gap-1">
+          {post.closeFriends && (
+            <span className="grid size-7 place-items-center rounded-full bg-info-soft text-info-ink shadow-[0_1px_4px_rgb(0_0_0/0.25)]">
+              <StarIcon className="size-4" fill="currentColor" />
+            </span>
+          )}
+          {post.mediaType === "video" && post.imageUrl && (
+            <span className="grid size-7 place-items-center rounded-full bg-black/45 text-white">
+              <VideoIcon className="size-4" />
+            </span>
+          )}
         </span>
       )}
 

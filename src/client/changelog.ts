@@ -1,6 +1,11 @@
 /** Novità dell'app, dalla più recente. Aggiornare insieme alla "version" in package.json. */
 export const CHANGELOG: Array<{ version: string; date: string; items: string[] }> = [
   {
+    version: "2.10.1",
+    date: "2026-12-04",
+    items: ["⭐ Nel profilo, le anteprime dei post «solo amici stretti» hanno un tondino con la stella in alto a destra."],
+  },
+  {
     version: "2.10.0",
     date: "2026-12-04",
     items: [
