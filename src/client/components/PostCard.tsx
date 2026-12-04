@@ -215,7 +215,8 @@ function GiveForm({ post, primary, onDone, onCancel }: { post: Post; primary: bo
           </Button>
         )}
         <Button type="submit" variant={primary ? "primary" : "dark"} disabled={!parsed.ok} loading={give.isPending}>
-          {post.myAura === null ? "Dai aura" : "Aggiorna"}
+          {/* «Conferma» sia per dare sia per togliere (dalla 2.4.1): «Dai aura» o «Togli aura» è già scritto sopra */}
+          Conferma
         </Button>
       </div>
     </form>

@@ -1,6 +1,11 @@
 /** Novità dell'app, dalla più recente. Aggiornare insieme alla "version" in package.json. */
 export const CHANGELOG: Array<{ version: string; date: string; items: string[] }> = [
   {
+    version: "2.4.1",
+    date: "2026-12-04",
+    items: ["✅ Il pulsante per dare o togliere l'aura nel feed e nel post ora dice «Conferma»: prima diceva «Dai aura» anche quando la stavi togliendo."],
+  },
+  {
     version: "2.4.0",
     date: "2026-12-04",
     items: [
