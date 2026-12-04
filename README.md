@@ -196,6 +196,18 @@ Un bot Telegram tiene d'occhio l'app: vive nello stesso Worker (`src/worker/serv
   - `/classifica`, `/post`, `/gruppi`, `/id`, `/aiuto`.
 - L'elenco dei comandi che Telegram mostra col «/» il bot lo aggiorna da solo (a ogni `/aiuto` e a ogni riepilogo).
 
+### Bacheca del team (dalla 2.3.0)
+
+Per dividersi il lavoro nel team di sviluppo il bot ha una bacheca con tre colonne: 📋 **Da fare**, 🔨 **In corso** e ✅ **Fatto**. È una sola per tutte le chat autorizzate. Chi ci lavora compare col suo nome di Telegram, e il team non deve essere iscritto all'app.
+
+- `/nuovo Sistemare il login su Android`: aggiunge un'attività in «Da fare» (al massimo 200 caratteri).
+- `/bacheca`: le tre colonne con numeri e nomi. Le attività finite restano visibili per 7 giorni. Ogni riga comincia con `/a7`: toccandolo il bot mostra la scheda con i pulsanti.
+- Sotto ogni scheda ci sono i pulsanti **🙋 Prendo io**, **✅ Fatto**, **↩️ Lascia** e **↩️ Riapri**: premendoli la scheda si aggiorna.
+- Gli stessi spostamenti si fanno coi comandi: `/prendo 7`, `/fatto 7`, `/lascio 7`, `/assegna 7 @marco` e `/elimina 7`. Un'attività eliminata sparisce dalla bacheca ma resta nel database.
+- Il riepilogo del mattino dice quante attività ci sono da fare e in corso.
+
+I dati stanno nella tabella `kanban_tasks` (migrazione 0013). Perché i pulsanti funzionino, Telegram deve mandare al webhook anche i tocchi (`callback_query`). Il bot sistema da solo il webhook alla prima chiamata dopo il deploy, quindi non serve rilanciare lo script.
+
 ### Attivarlo (una sola volta)
 
 1. Su Telegram scrivi a **@BotFather** → `/newbot` e copia il token che ti dà.

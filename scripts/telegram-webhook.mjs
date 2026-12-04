@@ -39,7 +39,7 @@ const me = await call("getMe", {});
 await call("setWebhook", {
   url: `${appUrl}/api/telegram/webhook`,
   secret_token: secret,
-  allowed_updates: ["message"],
+  allowed_updates: ["message", "callback_query"], // come WEBHOOK_UPDATES in telegram.ts
   drop_pending_updates: true,
 });
 await call("setMyCommands", { commands });

@@ -24,7 +24,7 @@ Il README spiega installazione, deploy e regole del gioco nel dettaglio; qui c'�
 - **Aura sempre esatta:** si scambia come stringa decimale (JSON e database) e i calcoli si fanno con `BigInt` (`src/shared/aura.ts`). `aura_sort REAL` serve solo agli indici; l'ordinamento vero si fa con `compareAura`.
 - **Mai `dangerouslySetInnerHTML`.**
 
-## Le regole del gioco oggi (versione 2.2.0)
+## Le regole del gioco oggi (versione 2.3.0)
 
 - Social tra amici: amicizie con richiesta e accettazione, ricerca solo per @username.
 - **Amici suggeriti** (dalla 1.8.0): `GET /api/friends/suggestions` (in `routes/friends.ts`, prima delle rotte con `:userId`) restituisce al massimo 10 `FriendSuggestion`.
@@ -75,7 +75,7 @@ Un solo Cloudflare Worker serve sia l'API (Hono, `basePath /api`) sia la SPA Rea
 | Servizi | `src/worker/services/*`: `contributions.ts` (aggiunte di aura), `posts.ts` (visibilità, serializzazione), `friends.ts`, `notifications.ts`, `push.ts`, `season.ts`, `uploads.ts` |
 | Condiviso client/server | `src/shared/` (aura BigInt, schemi Zod, tipi) |
 | Client | `src/client/` (React, React Router, TanStack Query, Tailwind); API in `src/client/api/`, pagine in `src/client/pages/` |
-| Database | D1 `auratracker-db`, migrazioni in `migrations/` (0001…0012) |
+| Database | D1 `auratracker-db`, migrazioni in `migrations/` (0001…0013) |
 | File | R2 `auratracker-media` (foto, video, avatar), serviti da `/api/files/*` con controllo di visibilità |
 | Cron | ogni 5 minuti: somma le aggiunte rimaste indietro, pulisce sessioni e upload orfani, invia le push; alle 7:00 UTC il riepilogo del bot Telegram |
 
@@ -108,6 +108,11 @@ Un solo Cloudflare Worker serve sia l'API (Hono, `basePath /api`) sia la SPA Rea
   - Segreti facoltativi `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID`, `TELEGRAM_WEBHOOK_SECRET`: senza token e chat il bot è spento (nei test non c'è il token, quindi niente chiamate a Telegram).
   - Webhook `POST /api/telegram/webhook`, prima di `requireAuth`: senza l'header `x-telegram-bot-api-secret-token` giusto risponde 404.
   - Più chat (dalla 2.1.1): `adminChatIds()` unisce `TELEGRAM_CHAT_ID` (anche con più id separati da virgola) e `TELEGRAM_EXTRA_CHAT_IDS` in `vars` di `wrangler.jsonc` (oggi il gruppo `-5507165025`). Gli id non sono segreti e così si aggiungono senza terminale, con un commit. Gli avvisi vanno a tutte, i comandi funzionano da tutte. Nei test `vitest.config.ts` azzera `TELEGRAM_EXTRA_CHAT_IDS`.
+  - **Bacheca del team** (dalla 2.3.0, migrazione 0013, `src/worker/services/kanban.ts`, test in `test/kanban.test.ts`): tabella `kanban_tasks` con `status` `todo`/`doing`/`done`, `assignee_name` (nome Telegram, oppure il testo di `/assegna`), `done_at` e `deleted_at` (`/elimina` non cancella la riga). Una bacheca sola per tutte le chat autorizzate; il team non deve essere iscritto all'app.
+    - Comandi `/bacheca` (anche `/kanban`), `/nuovo testo` (max 200 caratteri), `/prendo n`, `/fatto n`, `/lascio n`, `/assegna n nome`, `/elimina n`; `/a<n>` (le righe della bacheca sono toccabili) mostra la scheda. Le finite restano sulla bacheca 7 giorni (`DONE_VISIBLE_FOR`). «Fatto» su un'attività senza nome le dà il nome di chi la chiude.
+    - Pulsanti sotto ogni scheda (`callback_data` `k:<take|done|drop|reopen>:<id>`): `handleBotUpdate` restituisce un `BotAction`; per i pulsanti il webhook aggiorna la scheda con `editMessageText` e risponde con `answerCallbackQuery`. `handleUpdate` resta e restituisce solo il testo (lo usano i test vecchi).
+    - Il webhook deve ricevere anche `callback_query`: `ensureWebhook` (in `waitUntil` a ogni chiamata del webhook) rifà `setWebhook` con `WEBHOOK_UPDATES` una volta sola, ricordandolo in `monitor_state` (`webhook_updates`). Se cambi `WEBHOOK_UPDATES` basta il deploy e un messaggio qualsiasi al bot; anche `scripts/telegram-webhook.mjs` va tenuto allineato.
+    - Il riepilogo del mattino aggiunge «Bacheca: n da fare, n in corso» (`boardSummaryLine`). Nell'aiuto i comandi della bacheca stanno in una sezione loro (`KANBAN_COMMANDS`).
   - Comandi solo dalle chat autorizzate; dalle altre `/id` e, per ogni altro comando, «chat non autorizzata» con il numero da salvare (dalla 1.6.1: prima taceva e non si capiva il problema). Con il token la risposta parte con `sendMessage` (errori nei log), altrimenti nel corpo della risposta. L'elenco sta solo in `BOT_COMMANDS`: `scripts/telegram-webhook.mjs` (che imposta il webhook) lo legge dal file, e dalla 1.9.0 il bot lo manda a Telegram da solo (`syncCommands`, a ogni `/aiuto` e riepilogo). Per un comando nuovo basta aggiungerlo lì e allo `switch` di `handleUpdate` (un test controlla che ogni comando dell'elenco abbia risposta).
   - Avvisi: nuova registrazione (`notifyNewUser` in `waitUntil` da `/auth/register`) e riepilogo del mattino dal secondo cron `0 7 * * *` (`DAILY_SUMMARY_CRON`; `scheduled` lo distingue con `controller.cron`). I testi scritti dagli utenti passano da `escapeHtml` (`parse_mode: HTML`).
   - Dalla 1.9.0 (migrazione 0012): `monitor_errors` (errori non gestiti, tenuti 30 giorni) e `monitor_state` (`cron_last_run`, `error_alert_at`).

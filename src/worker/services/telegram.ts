@@ -15,6 +15,7 @@
  * Anche TELEGRAM_CHAT_ID accetta più id separati da virgola. Avvisi e comandi valgono per tutte le chat.
  */
 import { compareAura, formatFull } from "../../shared/aura";
+import { boardSummaryLine, handleKanbanButton, handleKanbanCommand, type BotReply, type InlineKeyboard, type TelegramUser } from "./kanban";
 import { personSql } from "./posts";
 
 export type TelegramEnv = Env & {
@@ -30,7 +31,17 @@ const DAY = 24 * HOUR;
 /** Il cron del riepilogo del mattino (07:00 UTC: le 8 in inverno, le 9 d'estate). Deve stare anche in wrangler.jsonc. */
 export const DAILY_SUMMARY_CRON = "0 7 * * *";
 
+/** I comandi della bacheca (services/kanban.ts): nell'aiuto stanno in una sezione loro. */
+const KANBAN_COMMANDS = new Set(["bacheca", "nuovo", "prendo", "fatto", "lascio", "assegna", "elimina"]);
+
 export const BOT_COMMANDS = [
+  { command: "bacheca", description: "Bacheca del team: da fare, in corso, fatto" },
+  { command: "nuovo", description: "Nuova attività (es. /nuovo Sistemare il login)" },
+  { command: "prendo", description: "Prendi un'attività (es. /prendo 7)" },
+  { command: "fatto", description: "Segna un'attività come fatta (es. /fatto 7)" },
+  { command: "lascio", description: "Rimetti un'attività in Da fare (es. /lascio 7)" },
+  { command: "assegna", description: "Dai un'attività a qualcuno (es. /assegna 7 @marco)" },
+  { command: "elimina", description: "Elimina un'attività (es. /elimina 7)" },
   { command: "stato", description: "Numeri dell'app: utenti, post, attività" },
   { command: "settimana", description: "Andamento degli ultimi 7 giorni, giorno per giorno" },
   { command: "salute", description: "Controlli: database, cron, code, errori" },
@@ -94,19 +105,64 @@ export async function sendTelegram(env: TelegramEnv, text: string): Promise<bool
 }
 
 /** Invia un messaggio a una chat qualsiasi (le risposte ai comandi). Registra nei log ogni errore di Telegram. */
-export async function sendTelegramTo(env: TelegramEnv, chatId: string | number, text: string): Promise<boolean> {
+export async function sendTelegramTo(env: TelegramEnv, chatId: string | number, text: string, keyboard?: InlineKeyboard): Promise<boolean> {
+  return telegramApi(env, "sendMessage", messageBody(chatId, { text, keyboard }));
+}
+
+/** Il corpo di sendMessage (ed editMessageText): HTML, niente anteprime dei link, pulsanti se ci sono. */
+export function messageBody(chatId: string | number, reply: BotReply) {
+  return {
+    chat_id: chatId,
+    text: reply.text,
+    parse_mode: "HTML",
+    link_preview_options: { is_disabled: true },
+    ...(reply.keyboard ? { reply_markup: { inline_keyboard: reply.keyboard } } : {}),
+  };
+}
+
+/** Chiama un metodo dell'API di Telegram. Non lancia mai; registra nei log ogni errore. */
+export async function telegramApi(env: TelegramEnv, method: string, body: unknown): Promise<boolean> {
   if (!env.TELEGRAM_BOT_TOKEN) return false;
   try {
-    const res = await fetch(`https://api.telegram.org/bot${env.TELEGRAM_BOT_TOKEN.trim()}/sendMessage`, {
+    const res = await fetch(`https://api.telegram.org/bot${env.TELEGRAM_BOT_TOKEN.trim()}/${method}`, {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ chat_id: chatId, text, parse_mode: "HTML", link_preview_options: { is_disabled: true } }),
+      body: JSON.stringify(body),
     });
-    if (!res.ok) console.error("Telegram: invio fallito", res.status, await res.text());
+    if (!res.ok) console.error(`Telegram: ${method} fallito`, res.status, await res.text());
     return res.ok;
   } catch (err) {
-    console.error("Telegram: invio fallito", err);
+    console.error(`Telegram: ${method} fallito`, err);
     return false;
+  }
+}
+
+/** Gli aggiornamenti che il webhook deve ricevere: i messaggi e, dalla 2.3.0, i tocchi sui pulsanti della bacheca. */
+export const WEBHOOK_UPDATES = ["message", "callback_query"];
+
+/**
+ * Riallinea il webhook (indirizzo, segreto, tipi di aggiornamento) una volta sola dopo ogni cambio di WEBHOOK_UPDATES,
+ * così non serve rilanciare scripts/telegram-webhook.mjs. La chiama il webhook stesso, che conosce il proprio indirizzo.
+ */
+export async function ensureWebhook(env: TelegramEnv, requestUrl: string): Promise<void> {
+  if (!env.TELEGRAM_BOT_TOKEN || !env.TELEGRAM_WEBHOOK_SECRET) return;
+  const wanted = WEBHOOK_UPDATES.join(",");
+  try {
+    const row = await env.DB.prepare("SELECT value FROM monitor_state WHERE key = 'webhook_updates'").first<{ value: string }>();
+    if (row?.value === wanted) return;
+    const url = new URL(requestUrl);
+    const ok = await telegramApi(env, "setWebhook", {
+      url: `${url.origin}${url.pathname}`,
+      secret_token: env.TELEGRAM_WEBHOOK_SECRET.trim(),
+      allowed_updates: WEBHOOK_UPDATES,
+    });
+    if (ok) {
+      await env.DB.prepare("INSERT INTO monitor_state (key, value) VALUES ('webhook_updates', ?1) ON CONFLICT (key) DO UPDATE SET value = ?1")
+        .bind(wanted)
+        .run();
+    }
+  } catch (err) {
+    console.error("Telegram: webhook non riallineato", err);
   }
 }
 
@@ -173,6 +229,8 @@ export async function sendDailySummary(env: TelegramEnv, now = Date.now()) {
   let text = `☀️ <b>Riepilogo delle ultime 24 ore</b>\n\n${await buildStats(env.DB, now)}`;
   const problems = await healthProblems(env, now);
   text += problems.length ? `\n\n⚠️ <b>Da controllare</b>\n${problems.map((p) => `• ${p}`).join("\n")}` : "\n\n✅ Nessun problema rilevato.";
+  const board = await boardSummaryLine(env.DB);
+  if (board) text += `\n\n${board}`;
   if (newUsers.results.length) {
     text += `\n\n<b>Iscritti nelle 24 ore</b>\n${newUsers.results
       .map((u) => `• ${escapeHtml(u.display_name)} (@${escapeHtml(u.username)})`)
@@ -558,21 +616,55 @@ export async function syncCommands(env: TelegramEnv): Promise<void> {
 }
 
 function helpText(): string {
-  return `🤖 <b>AuraTracker · monitoraggio</b>\n${BOT_COMMANDS.map((c) => `/${c.command} · ${c.description}`).join("\n")}`;
+  const line = (c: (typeof BOT_COMMANDS)[number]) => `/${c.command} · ${c.description}`;
+  const kanban = BOT_COMMANDS.filter((c) => KANBAN_COMMANDS.has(c.command)).map(line);
+  const monitor = BOT_COMMANDS.filter((c) => !KANBAN_COMMANDS.has(c.command)).map(line);
+  return `🗂 <b>Bacheca del team</b>\n${kanban.join("\n")}\n\n🤖 <b>AuraTracker · monitoraggio</b>\n${monitor.join("\n")}`;
 }
 
 /** Il pezzo di un aggiornamento di Telegram che ci serve. */
 export interface TelegramUpdate {
-  message?: { chat: { id: number }; text?: string };
+  message?: { message_id?: number; chat: { id: number }; from?: TelegramUser; text?: string };
+  callback_query?: { id: string; from?: TelegramUser; data?: string; message?: { message_id: number; chat: { id: number } } };
 }
 
+/** Cosa fare dopo un aggiornamento: rispondere con un messaggio, o (pulsanti) mostrare un avviso e aggiornare la scheda. */
+export type BotAction =
+  | { kind: "message"; chatId: number; reply: BotReply }
+  | { kind: "button"; callbackId: string; toast: string; edit?: { chatId: number; messageId: number; reply: BotReply } };
+
+const NOT_AUTHORIZED = "Questo bot è privato e questa chat non è autorizzata.";
+
 /**
- * Risponde a un messaggio. Restituisce il testo della risposta, o null se non c'è niente da dire.
- * Chi non è nella chat dell'amministratore può solo chiedere /id (serve per la configurazione).
+ * Risponde a un messaggio o al tocco su un pulsante. Null se non c'è niente da fare.
+ * Chi non è in una chat autorizzata può solo chiedere /id (serve per la configurazione).
  */
-export async function handleUpdate(env: TelegramEnv, update: TelegramUpdate, now = Date.now()): Promise<string | null> {
+export async function handleBotUpdate(env: TelegramEnv, update: TelegramUpdate, now = Date.now()): Promise<BotAction | null> {
+  const cb = update.callback_query;
+  if (cb) {
+    const chat = cb.message?.chat.id;
+    if (chat === undefined || !adminChatIds(env).includes(String(chat))) {
+      return { kind: "button", callbackId: cb.id, toast: NOT_AUTHORIZED };
+    }
+    const { toast, card } = await handleKanbanButton(env.DB, cb.data ?? "", cb.from, now);
+    return { kind: "button", callbackId: cb.id, toast, edit: card && { chatId: chat, messageId: cb.message!.message_id, reply: card } };
+  }
   const msg = update.message;
-  if (!msg?.text) return null;
+  if (!msg) return null;
+  const text = await handleMessage(env, msg, now);
+  if (text === null) return null;
+  return { kind: "message", chatId: msg.chat.id, reply: typeof text === "string" ? { text } : text };
+}
+
+/** Come handleBotUpdate, ma solo il testo (per i test e per chi non usa i pulsanti). */
+export async function handleUpdate(env: TelegramEnv, update: TelegramUpdate, now = Date.now()): Promise<string | null> {
+  const action = await handleBotUpdate(env, update, now);
+  if (!action) return null;
+  return action.kind === "message" ? action.reply.text : (action.edit?.reply.text ?? action.toast);
+}
+
+async function handleMessage(env: TelegramEnv, msg: NonNullable<TelegramUpdate["message"]>, now: number): Promise<string | BotReply | null> {
+  if (!msg.text) return null;
   const [rawCommand = "", ...rest] = msg.text.trim().split(/\s+/);
   // "/stato@NomeBot" nei gruppi: il nome del bot non ci interessa.
   const command = rawCommand.toLowerCase().split("@")[0] ?? "";
@@ -583,8 +675,11 @@ export async function handleUpdate(env: TelegramEnv, update: TelegramUpdate, now
   if (!command.startsWith("/")) return null;
   if (!adminChatIds(env).includes(chatId)) {
     // Lo dice chiaramente (con il numero da salvare), invece di tacere: altrimenti non si capisce cosa non va.
-    return `Questo bot è privato e questa chat non è autorizzata.\nSe sei tu l'amministratore, salva come segreto TELEGRAM_CHAT_ID il numero <code>${escapeHtml(chatId)}</code>.`;
+    return `${NOT_AUTHORIZED}\nSe sei tu l'amministratore, salva come segreto TELEGRAM_CHAT_ID il numero <code>${escapeHtml(chatId)}</code>.`;
   }
+
+  const kanban = await handleKanbanCommand(env.DB, command, arg, msg.from, now);
+  if (kanban) return kanban;
 
   switch (command) {
     case "/start":

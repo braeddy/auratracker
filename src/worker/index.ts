@@ -16,7 +16,21 @@ import { leaderboardRoutes, statsRoutes, userProfileRoutes } from "./routes/stat
 import { flushPush } from "./services/push";
 import { cleanupOrphanUploads } from "./services/uploads";
 import { applyPendingContributions } from "./services/contributions";
-import { DAILY_SUMMARY_CRON, handleUpdate, markCronRun, recordError, sameSecret, sendDailySummary, sendTelegramTo, type TelegramEnv, type TelegramUpdate } from "./services/telegram";
+import {
+  DAILY_SUMMARY_CRON,
+  ensureWebhook,
+  handleBotUpdate,
+  markCronRun,
+  messageBody,
+  recordError,
+  sameSecret,
+  sendDailySummary,
+  sendTelegramTo,
+  telegramApi,
+  type BotAction,
+  type TelegramEnv,
+  type TelegramUpdate,
+} from "./services/telegram";
 import type { AppEnv } from "./types";
 
 const app = new Hono<AppEnv>().basePath("/api");
@@ -64,19 +78,24 @@ app.post("/telegram/webhook", async (c) => {
   } catch {
     return c.json({ ok: true });
   }
-  const reply = await handleUpdate(env, update).catch((err) => {
+  // Dalla 2.3.0 il webhook riceve anche i tocchi sui pulsanti: lo riallinea il bot da solo, una volta.
+  c.executionCtx.waitUntil(ensureWebhook(env, c.req.url));
+  const action = await handleBotUpdate(env, update).catch((err): BotAction | null => {
     console.error("Telegram: comando fallito", err);
-    return "Qualcosa è andato storto, riprova.";
+    if (update.callback_query) return { kind: "button", callbackId: update.callback_query.id, toast: "Qualcosa è andato storto, riprova." };
+    if (update.message) return { kind: "message", chatId: update.message.chat.id, reply: { text: "Qualcosa è andato storto, riprova." } };
+    return null;
   });
-  if (!reply || !update.message) return c.json({ ok: true });
-  if (env.TELEGRAM_BOT_TOKEN && (await sendTelegramTo(env, update.message.chat.id, reply))) return c.json({ ok: true });
-  return c.json({
-    method: "sendMessage",
-    chat_id: update.message.chat.id,
-    text: reply,
-    parse_mode: "HTML",
-    link_preview_options: { is_disabled: true },
-  });
+  if (!action) return c.json({ ok: true });
+  if (action.kind === "button") {
+    // La scheda si aggiorna con editMessageText; l'avviso breve parte come risposta al webhook.
+    if (action.edit) {
+      await telegramApi(env, "editMessageText", { ...messageBody(action.edit.chatId, action.edit.reply), message_id: action.edit.messageId });
+    }
+    return c.json({ method: "answerCallbackQuery", callback_query_id: action.callbackId, text: action.toast });
+  }
+  if (env.TELEGRAM_BOT_TOKEN && (await sendTelegramTo(env, action.chatId, action.reply.text, action.reply.keyboard))) return c.json({ ok: true });
+  return c.json({ method: "sendMessage", ...messageBody(action.chatId, action.reply) });
 });
 
 // Da qui in poi serve una sessione valida.
