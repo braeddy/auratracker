@@ -24,7 +24,7 @@ Il README spiega installazione, deploy e regole del gioco nel dettaglio; qui c'�
 - **Aura sempre esatta:** si scambia come stringa decimale (JSON e database) e i calcoli si fanno con `BigInt` (`src/shared/aura.ts`). `aura_sort REAL` serve solo agli indici; l'ordinamento vero si fa con `compareAura`.
 - **Mai `dangerouslySetInnerHTML`.**
 
-## Le regole del gioco oggi (versione 2.5.0)
+## Le regole del gioco oggi (versione 2.6.0)
 
 - Social tra amici: amicizie con richiesta e accettazione. **Ricerca** (`GET /api/users/search`, in `routes/friends.ts`): dalla 2.5.0 per nome o username (richiesta dell'utente: «la ricerca per nome non funziona»; prima solo username). Trova chi ha lo username che inizia con il testo o una parola del nome che inizia così (`display_name LIKE 'q%'` o `'% q%'`); con la @ davanti solo lo username. Ordine: username esatto, username che inizia così, amici, poi gli altri. Al massimo 20.
 - **Amici suggeriti** (dalla 1.8.0): `GET /api/friends/suggestions` (in `routes/friends.ts`, prima delle rotte con `:userId`) restituisce al massimo 10 `FriendSuggestion`.
@@ -77,7 +77,7 @@ Un solo Cloudflare Worker serve sia l'API (Hono, `basePath /api`) sia la SPA Rea
 | Servizi | `src/worker/services/*`: `contributions.ts` (aggiunte di aura), `posts.ts` (visibilità, serializzazione), `friends.ts`, `notifications.ts`, `push.ts`, `season.ts`, `uploads.ts` |
 | Condiviso client/server | `src/shared/` (aura BigInt, schemi Zod, tipi) |
 | Client | `src/client/` (React, React Router, TanStack Query, Tailwind); API in `src/client/api/`, pagine in `src/client/pages/` |
-| Database | D1 `auratracker-db`, migrazioni in `migrations/` (0001…0013) |
+| Database | D1 `auratracker-db`, migrazioni in `migrations/` (0001…0014) |
 | File | R2 `auratracker-media` (foto, video, avatar), serviti da `/api/files/*` con controllo di visibilità |
 | Cron | ogni 5 minuti: somma le aggiunte rimaste indietro, pulisce sessioni e upload orfani, invia le push; alle 7:00 UTC il riepilogo del bot Telegram |
 
@@ -114,7 +114,11 @@ Un solo Cloudflare Worker serve sia l'API (Hono, `basePath /api`) sia la SPA Rea
     - Comandi `/bacheca` (anche `/kanban`), `/nuovo testo` (max 200 caratteri), `/prendo n`, `/fatto n`, `/lascio n`, `/assegna n nome`, `/elimina n`; `/a<n>` (le righe della bacheca sono toccabili) mostra la scheda. Le finite restano sulla bacheca 7 giorni (`DONE_VISIBLE_FOR`). «Fatto» su un'attività senza nome le dà il nome di chi la chiude.
     - Pulsanti sotto ogni scheda (`callback_data` `k:<take|done|drop|reopen>:<id>`): `handleBotUpdate` restituisce un `BotAction`; per i pulsanti il webhook aggiorna la scheda con `editMessageText` e risponde con `answerCallbackQuery`. `handleUpdate` resta e restituisce solo il testo (lo usano i test vecchi).
     - Il webhook deve ricevere anche `callback_query`: `ensureBotSetup` (in `waitUntil` a ogni chiamata del webhook; `ensureWebhook` nella 2.3.0) rifà `setWebhook` con `WEBHOOK_UPDATES` una volta sola, ricordandolo in `monitor_state` (`webhook_updates`). Dalla 2.4.2 fa lo stesso con l'elenco del «/» (`setMyCommands` quando cambia `BOT_COMMANDS`, chiave `bot_commands`): nella 2.3.0 l'elenco si aggiornava solo con `/aiuto` e col riepilogo, e i comandi della bacheca non comparivano. Se cambi `WEBHOOK_UPDATES` o `BOT_COMMANDS` basta il deploy e un messaggio qualsiasi al bot; anche `scripts/telegram-webhook.mjs` va tenuto allineato. Telegram tiene in memoria l'elenco: a volte bisogna chiudere e riaprire la chat.
-    - Il riepilogo del mattino aggiunge «Bacheca: n da fare, n in corso» (`boardSummaryLine`). Nell'aiuto i comandi della bacheca stanno in una sezione loro (`KANBAN_COMMANDS`).
+    - **Priorità ed etichette** (dalla 2.6.0, migrazione 0014): `kanban_tasks.priority` 0 urgente, 1 alta, 2 normale (predefinita), 3 bassa (`PRIORITIES`, `parsePriority`); `kanban_labels` (nome di una parola, minuscolo, unico tra le non eliminate; quattro pronte: bug, funzione, design, idea; massimo 30) e `kanban_task_labels`. Eliminare un'etichetta scrive `deleted_at`.
+      - `/nuovo testo #etichetta !priorità` (le etichette che non esistono non si creano: il bot lo dice), `/priorita n livello` (anche `/priorità`; senza livello i pulsanti), `/etichetta n nome…` (accende/spegne), `/etichette` (elenco), `/etichette nuova nome [emoji]`, `/etichette elimina nome`. `/bacheca #bug` o `/bacheca urgente` filtrano.
+      - Sulla scheda una riga in più: ⚡ Priorità (`k:prio:<id>`, poi `k:p<0-3>:<id>`) e 🏷 Etichette (`k:lab:<id>`, poi `k:l<labelId>:<id>`, che resta nel menu per sceglierne più di una), `k:back:<id>` torna alla scheda. Le schede si costruiscono con `cardFor` (legge le etichette).
+      - Sulla bacheca ogni colonna è ordinata per priorità; la normale non mostra il pallino.
+    - Il riepilogo del mattino aggiunge «Bacheca: n da fare, n in corso» (`boardSummaryLine`), dalla 2.6.0 con le urgenti. Nell'aiuto i comandi della bacheca stanno in una sezione loro (`KANBAN_COMMANDS`).
   - Comandi solo dalle chat autorizzate; dalle altre `/id` e, per ogni altro comando, «chat non autorizzata» con il numero da salvare (dalla 1.6.1: prima taceva e non si capiva il problema). Con il token la risposta parte con `sendMessage` (errori nei log), altrimenti nel corpo della risposta. L'elenco sta solo in `BOT_COMMANDS`: `scripts/telegram-webhook.mjs` (che imposta il webhook) lo legge dal file, e dalla 1.9.0 il bot lo manda a Telegram da solo (`syncCommands`, a ogni `/aiuto` e riepilogo). Per un comando nuovo basta aggiungerlo lì e allo `switch` di `handleUpdate` (un test controlla che ogni comando dell'elenco abbia risposta).
   - Avvisi: nuova registrazione (`notifyNewUser` in `waitUntil` da `/auth/register`) e riepilogo del mattino dal secondo cron `0 7 * * *` (`DAILY_SUMMARY_CRON`; `scheduled` lo distingue con `controller.cron`). I testi scritti dagli utenti passano da `escapeHtml` (`parse_mode: HTML`).
   - Dalla 1.9.0 (migrazione 0012): `monitor_errors` (errori non gestiti, tenuti 30 giorni) e `monitor_state` (`cron_last_run`, `error_alert_at`).

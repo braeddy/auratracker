@@ -204,9 +204,17 @@ Per dividersi il lavoro nel team di sviluppo il bot ha una bacheca con tre colon
 - `/bacheca`: le tre colonne con numeri e nomi. Le attività finite restano visibili per 7 giorni. Ogni riga comincia con `/a7`: toccandolo il bot mostra la scheda con i pulsanti.
 - Sotto ogni scheda ci sono i pulsanti **🙋 Prendo io**, **✅ Fatto**, **↩️ Lascia** e **↩️ Riapri**: premendoli la scheda si aggiorna.
 - Gli stessi spostamenti si fanno coi comandi: `/prendo 7`, `/fatto 7`, `/lascio 7`, `/assegna 7 @marco` e `/elimina 7`. Un'attività eliminata sparisce dalla bacheca ma resta nel database.
-- Il riepilogo del mattino dice quante attività ci sono da fare e in corso.
+- Il riepilogo del mattino dice quante attività ci sono da fare e in corso, e quante sono urgenti.
 
-I dati stanno nella tabella `kanban_tasks` (migrazione 0013). Perché i pulsanti funzionino, Telegram deve mandare al webhook anche i tocchi (`callback_query`). Il bot sistema da solo il webhook alla prima chiamata dopo il deploy, quindi non serve rilanciare lo script.
+**Priorità ed etichette** (dalla 2.6.0):
+
+- Ogni attività ha una priorità: 🔴 **urgente**, 🟠 **alta**, ⚪ **normale** (quella di partenza) o 🔵 **bassa**. Sulla bacheca ogni colonna parte dalle più urgenti.
+- Le **etichette** dicono di che cosa si tratta. Ce ne sono quattro pronte (🐛 bug, ✨ funzione, 🎨 design, 💡 idea) e se ne creano altre: `/etichette nuova android 🤖` (una parola; l'emoji è facoltativa). `/etichette` le elenca con quante attività aperte le usano; `/etichette elimina android` la toglie da tutte.
+- Si scelgono già in `/nuovo`: `/nuovo Login rotto su Android #bug #android !urgente`. Le parole con `#` sono etichette, quella con `!` la priorità; non finiscono nel titolo.
+- Dopo, con i pulsanti **⚡ Priorità** e **🏷 Etichette** sotto la scheda (le etichette si accendono e spengono con un tocco), oppure con `/priorita 7 alta` e `/etichetta 7 bug` (di nuovo per toglierla).
+- Filtri: `/bacheca #bug` mostra solo un'etichetta, `/bacheca urgente` solo una priorità.
+
+I dati stanno nella tabella `kanban_tasks` (migrazione 0013; dalla 0014 anche `priority`, `kanban_labels` e `kanban_task_labels`). Perché i pulsanti funzionino, Telegram deve mandare al webhook anche i tocchi (`callback_query`). Il bot sistema da solo il webhook alla prima chiamata dopo il deploy, quindi non serve rilanciare lo script.
 
 ### Attivarlo (una sola volta)
 

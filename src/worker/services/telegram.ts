@@ -33,15 +33,18 @@ const DAY = 24 * HOUR;
 export const DAILY_SUMMARY_CRON = "0 7 * * *";
 
 /** I comandi della bacheca (services/kanban.ts): nell'aiuto stanno in una sezione loro. */
-const KANBAN_COMMANDS = new Set(["bacheca", "nuovo", "prendo", "fatto", "lascio", "assegna", "elimina"]);
+const KANBAN_COMMANDS = new Set(["bacheca", "nuovo", "prendo", "fatto", "lascio", "assegna", "priorita", "etichetta", "etichette", "elimina"]);
 
 export const BOT_COMMANDS = [
-  { command: "bacheca", description: "Bacheca del team: da fare, in corso, fatto" },
-  { command: "nuovo", description: "Nuova attività (es. /nuovo Sistemare il login)" },
+  { command: "bacheca", description: "Bacheca del team (filtri: /bacheca #bug, /bacheca urgente)" },
+  { command: "nuovo", description: "Nuova attività (es. /nuovo Sistemare il login #bug !alta)" },
   { command: "prendo", description: "Prendi un'attività (es. /prendo 7)" },
   { command: "fatto", description: "Segna un'attività come fatta (es. /fatto 7)" },
   { command: "lascio", description: "Rimetti un'attività in Da fare (es. /lascio 7)" },
   { command: "assegna", description: "Dai un'attività a qualcuno (es. /assegna 7 @marco)" },
+  { command: "priorita", description: "Priorità di un'attività (es. /priorita 7 urgente)" },
+  { command: "etichetta", description: "Metti o togli un'etichetta (es. /etichetta 7 bug)" },
+  { command: "etichette", description: "Elenco, nuova o elimina (es. /etichette nuova android)" },
   { command: "elimina", description: "Elimina un'attività (es. /elimina 7)" },
   { command: "stato", description: "Numeri dell'app: utenti, post, attività" },
   { command: "settimana", description: "Andamento degli ultimi 7 giorni, giorno per giorno" },

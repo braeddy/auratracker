@@ -57,7 +57,7 @@ describe("bacheca del team", () => {
     expect(card.text).toContain("📋");
     expect(card.text).toContain("Sistemare &lt;b&gt;login&lt;/b&gt; &amp; co");
     expect(card.text).toContain("Aggiunta da Marco");
-    expect(buttons(card)).toEqual([`k:take:${id}`, `k:done:${id}`]);
+    expect(buttons(card)).toEqual([`k:take:${id}`, `k:done:${id}`, `k:prio:${id}`, `k:lab:${id}`]);
     expect((await status(id))!.status).toBe("todo");
 
     expect((await say("/nuovo")).text).toContain("Scrivi l'attività");
@@ -73,7 +73,7 @@ describe("bacheca del team", () => {
 
     const done = await say(`/fatto #${id}`, ANNA);
     expect(done.text).toContain("Fatto · Anna");
-    expect(buttons(done)).toEqual([`k:reopen:${id}`]);
+    expect(buttons(done)).toEqual([`k:reopen:${id}`, `k:prio:${id}`, `k:lab:${id}`]);
 
     await say(`/lascio ${id}`);
     expect(await status(id)).toMatchObject({ status: "todo", assignee_name: null });
@@ -141,7 +141,7 @@ describe("bacheca del team", () => {
     expect(board).not.toContain("Fatta vecchia");
 
     // Il tocco su /a<numero> mostra la scheda con i pulsanti.
-    expect(buttons(await say(`/a${a.id}`))).toEqual([`k:take:${a.id}`, `k:done:${a.id}`]);
+    expect(buttons(await say(`/a${a.id}`))).toEqual([`k:take:${a.id}`, `k:done:${a.id}`, `k:prio:${a.id}`, `k:lab:${a.id}`]);
     expect((await say(`/a${old.id}`)).text).toContain("Fatta vecchia");
   });
 
@@ -192,5 +192,131 @@ describe("bacheca del team", () => {
     await ensureBotSetup(on, "https://aura.test/api/telegram/webhook");
     expect(calls.map((c) => c.method)).toEqual(["setMyCommands", "setMyCommands"]);
     expect(BOT_COMMANDS.length).toBeLessThanOrEqual(100);
+  });
+});
+
+describe("priorità ed etichette della bacheca", () => {
+  const prioOf = async (id: number) => (await env.DB.prepare("SELECT priority FROM kanban_tasks WHERE id = ?").bind(id).first<{ priority: number }>())!.priority;
+  const labelsOfTask = async (id: number) =>
+    (
+      await env.DB.prepare(
+        "SELECT l.name FROM kanban_task_labels tl JOIN kanban_labels l ON l.id = tl.label_id WHERE tl.task_id = ? AND l.deleted_at IS NULL ORDER BY l.name",
+      )
+        .bind(id)
+        .all<{ name: string }>()
+    ).results.map((r) => r.name);
+
+  it("le attività nuove sono «normale»; /nuovo legge #etichette e !priorità dal testo", async () => {
+    const plain = await newTask("Rifare le icone");
+    expect(await prioOf(plain.id)).toBe(2);
+    expect(plain.card.text).toContain("Priorità: ⚪ Normale");
+
+    const { id, card } = await newTask("Login rotto #bug !urgente #Design #inventata");
+    const row = await env.DB.prepare("SELECT title FROM kanban_tasks WHERE id = ?").bind(id).first<{ title: string }>();
+    expect(row!.title).toBe("Login rotto");
+    expect(await prioOf(id)).toBe(0);
+    expect(await labelsOfTask(id)).toEqual(["bug", "design"]);
+    expect(card.text).toContain("Priorità: 🔴 Urgente");
+    expect(card.text).toContain("Etichette: 🐛 bug, 🎨 design");
+    expect(card.text).toContain("#inventata");
+    expect(card.text).toContain("non messe");
+  });
+
+  it("/priorita cambia la priorità; senza livello mostra i pulsanti", async () => {
+    const { id } = await newTask("Notifiche doppie");
+    expect((await say(`/priorita ${id} alta`)).text).toContain("🟠 Alta");
+    expect(await prioOf(id)).toBe(1);
+    expect((await say(`/priorità ${id} !bassa`)).text).toContain("🔵 Bassa");
+    expect((await say(`/priorita ${id} boh`)).text).toContain("urgente, alta, normale, bassa");
+    const menu = await say(`/priorita ${id}`);
+    expect(buttons(menu)).toEqual([`k:p0:${id}`, `k:p1:${id}`, `k:p2:${id}`, `k:p3:${id}`, `k:back:${id}`]);
+    expect(menu.reply_markup!.inline_keyboard.flat()[3]!.text).toBe("✓ 🔵 Bassa");
+  });
+
+  /** Il tocco su un pulsante: la scheda che il webhook manderebbe con editMessageText. */
+  async function tap(data: string): Promise<Body & { toast: string }> {
+    const action = await handleBotUpdate(env as TelegramEnv, {
+      callback_query: { id: "cb", from: ANNA, data, message: { message_id: 5, chat: { id: ADMIN } } },
+    });
+    if (action?.kind !== "button" || !action.edit) throw new Error(`nessuna scheda per ${data}`);
+    return { toast: action.toast, text: action.edit.reply.text, reply_markup: { inline_keyboard: action.edit.reply.keyboard ?? [] } };
+  }
+
+  it("i pulsanti aprono i menu, cambiano priorità ed etichette e tornano alla scheda", async () => {
+    const { id } = await newTask("Pagina lenta");
+    const prioMenu = await tap(`k:prio:${id}`);
+    expect(prioMenu.text).toContain("Scegli la priorità");
+    expect(buttons(prioMenu)).toContain(`k:p0:${id}`);
+    const set = await tap(`k:p1:${id}`);
+    expect(set.toast).toBe("Priorità: 🟠 Alta");
+    expect(await prioOf(id)).toBe(1);
+    expect(buttons(set)).toContain(`k:prio:${id}`);
+
+    const labMenu = await tap(`k:lab:${id}`);
+    const bug = buttons(labMenu).find((d) => labMenu.reply_markup!.inline_keyboard.flat().find((b) => b.callback_data === d)!.text.includes("bug"))!;
+    expect(bug).toMatch(new RegExp(`^k:l\\d+:${id}$`));
+    const on = await tap(bug);
+    expect(await labelsOfTask(id)).toEqual(["bug"]);
+    expect(on.reply_markup!.inline_keyboard.flat().find((b) => b.callback_data === bug)!.text).toBe("✓ 🐛 bug");
+    await tap(bug);
+    expect(await labelsOfTask(id)).toEqual([]);
+    const back = await tap(`k:back:${id}`);
+    expect(buttons(back)).toContain(`k:take:${id}`);
+  });
+
+  it("/etichetta mette e toglie; /etichette crea ed elimina le etichette personalizzate", async () => {
+    const { id } = await newTask("App per Android");
+    expect((await say(`/etichette nuova Android 🤖`)).text).toContain("Creata 🤖 <b>android</b>");
+    expect((await say(`/etichette nuova android`)).text).toContain("c'è già");
+    expect((await say(`/etichette nuova alta`)).text).toContain("è già una priorità");
+    expect((await say(`/etichette nuova x<y`)).text).toContain("una parola sola");
+    expect((await say(`/etichette nuova mobile ciao`)).text).toContain("solo un'emoji");
+
+    const added = await say(`/etichetta ${id} android #idea`);
+    expect(await labelsOfTask(id)).toEqual(["android", "idea"]);
+    expect(added.text).toContain("➕ 🤖 android");
+    await say(`/etichetta ${id} idea`);
+    expect(await labelsOfTask(id)).toEqual(["android"]);
+    expect((await say(`/etichetta ${id} nonesiste`)).text).toContain("non esiste");
+
+    const list = (await say("/etichette")).text!;
+    expect(list).toContain("🤖 android · 1 aperta");
+    expect(list).toContain("🐛 bug");
+
+    expect((await say("/etichette elimina android")).text).toContain("Eliminata");
+    expect(await labelsOfTask(id)).toEqual([]);
+    expect((await say("/etichette")).text).not.toContain("android");
+    // Si può ricreare con lo stesso nome.
+    expect((await say(`/etichette nuova android`)).text).toContain("Creata");
+  });
+
+  it("/bacheca ordina per priorità e filtra per etichetta o priorità", async () => {
+    const low = await newTask("Zzz piano piano !bassa");
+    const urgent = await newTask("Zzz subito #bug !urgente");
+    const normal = await newTask("Zzz normale #design");
+    const board = (await say("/bacheca")).text!;
+    expect(board.indexOf(`/a${urgent.id} 🔴 Zzz subito #bug`)).toBeGreaterThan(-1);
+    expect(board.indexOf(`/a${urgent.id}`)).toBeLessThan(board.indexOf(`/a${normal.id}`));
+    expect(board.indexOf(`/a${normal.id} Zzz normale #design`)).toBeLessThan(board.indexOf(`/a${low.id} 🔵`));
+
+    const onlyBug = (await say("/bacheca #bug")).text!;
+    expect(onlyBug).toContain("solo 🐛 bug");
+    expect(onlyBug).toContain(`/a${urgent.id}`);
+    expect(onlyBug).not.toContain(`/a${normal.id}`);
+    const onlyUrgent = (await say("/bacheca urgente")).text!;
+    expect(onlyUrgent).toContain(`/a${urgent.id}`);
+    expect(onlyUrgent).not.toContain(`/a${low.id}`);
+    expect((await say("/bacheca #boh")).text).toContain("Non conosco");
+  });
+
+  it("il riepilogo del mattino conta le urgenti", async () => {
+    await newTask("Server giù !urgente");
+    const sent: string[] = [];
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
+      if (String(input).endsWith("/sendMessage")) sent.push(JSON.parse(String(init?.body)).text);
+      return new Response(JSON.stringify({ ok: true, result: true }));
+    });
+    await sendDailySummary({ ...env, TELEGRAM_BOT_TOKEN: "123:abc" } as TelegramEnv);
+    expect(sent.join("\n")).toMatch(/\d+ urgent[ei] 🔴/);
   });
 });
