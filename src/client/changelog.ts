@@ -1,6 +1,11 @@
 /** Novità dell'app, dalla più recente. Aggiornare insieme alla "version" in package.json. */
 export const CHANGELOG: Array<{ version: string; date: string; items: string[] }> = [
   {
+    version: "2.12.1",
+    date: "2026-12-06",
+    items: ["🔔 Notifiche più affidabili, soprattutto su Android: a ogni apertura l'app ricontrolla che il telefono sia ancora iscritto e, se il server l'aveva perso, lo riscrive da sola."],
+  },
+  {
     version: "2.12.0",
     date: "2026-12-06",
     items: ["⭐ Gli amici stretti non ci sono più: i post si pubblicano sempre per tutti gli amici delle persone del post. I post pubblicati come «amici stretti» sono stati eliminati, insieme all'aura che avevano portato."],

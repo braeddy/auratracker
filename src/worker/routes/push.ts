@@ -15,9 +15,11 @@ pushRoutes.post("/subscribe", async (c) => {
   if (!vapidPublicKey(c.env)) throw new ApiError("CONFLICT", "Le notifiche push non sono ancora attive su questo server.");
   const sub = await readJson(c, pushSubscriptionSchema);
   const me = c.get("user");
+  // Dalla 2.12.1 l'app rimanda l'abbonamento a ogni apertura: se lo conosciamo già non si toglie nessun dispositivo.
+  const known = await c.env.DB.prepare("SELECT 1 FROM push_subscriptions WHERE endpoint = ? AND user_id = ?").bind(sub.endpoint, me.id).first();
   const count = await c.env.DB.prepare("SELECT COUNT(*) AS n FROM push_subscriptions WHERE user_id = ?").bind(me.id).first<{ n: number }>();
-  if ((count?.n ?? 0) >= 10) {
-    // Tiene solo i 10 dispositivi più recenti.
+  if (!known && (count?.n ?? 0) >= 10) {
+    // Tiene solo i 10 dispositivi usati più di recente (created_at si aggiorna a ogni apertura dell'app).
     await c.env.DB.prepare(
       "DELETE FROM push_subscriptions WHERE endpoint IN (SELECT endpoint FROM push_subscriptions WHERE user_id = ? ORDER BY created_at LIMIT 1)",
     )
@@ -26,7 +28,7 @@ pushRoutes.post("/subscribe", async (c) => {
   }
   await c.env.DB.prepare(
     `INSERT INTO push_subscriptions (endpoint, user_id, p256dh, auth, created_at) VALUES (?, ?, ?, ?, ?)
-     ON CONFLICT (endpoint) DO UPDATE SET user_id = excluded.user_id, p256dh = excluded.p256dh, auth = excluded.auth`,
+     ON CONFLICT (endpoint) DO UPDATE SET user_id = excluded.user_id, p256dh = excluded.p256dh, auth = excluded.auth, created_at = excluded.created_at`,
   )
     .bind(sub.endpoint, me.id, sub.keys.p256dh, sub.keys.auth, Date.now())
     .run();

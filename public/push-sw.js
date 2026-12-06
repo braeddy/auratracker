@@ -44,3 +44,32 @@ self.addEventListener("notificationclick", (event) => {
     })(),
   );
 });
+
+/*
+ * Chrome (soprattutto su Android) a volte rinnova l'abbonamento da solo: senza questo il server continuava a
+ * mandare al vecchio indirizzo e le notifiche non arrivavano più (dalla 2.12.1). Si riabbona e lo dice al server;
+ * se non ci riesce, ci pensa l'app alla prossima apertura (syncPush).
+ */
+self.addEventListener("pushsubscriptionchange", (event) => {
+  event.waitUntil(
+    (async () => {
+      let sub = event.newSubscription;
+      if (!sub) {
+        let key = event.oldSubscription && event.oldSubscription.options && event.oldSubscription.options.applicationServerKey;
+        if (!key) {
+          const res = await fetch("/api/push/key", { credentials: "same-origin" });
+          key = res.ok ? (await res.json()).publicKey : null;
+        }
+        if (!key) return;
+        if (typeof key === "string") key = Uint8Array.from(atob(key.replaceAll("-", "+").replaceAll("_", "/")), (ch) => ch.charCodeAt(0));
+        sub = await self.registration.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key });
+      }
+      await fetch("/api/push/subscribe", {
+        method: "POST",
+        credentials: "same-origin",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify(sub.toJSON()),
+      });
+    })().catch(() => {}),
+  );
+});

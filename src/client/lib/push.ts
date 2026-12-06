@@ -41,6 +41,33 @@ export async function enablePush() {
   await post("/push/subscribe", sub.toJSON());
 }
 
+/**
+ * Riallinea l'abbonamento di questo dispositivo col server, in silenzio (dalla 2.12.1).
+ * Il server può averlo perso (risposta 404/410 del servizio push, troppi dispositivi, endpoint rinnovato da
+ * Chrome su Android) mentre il telefono lo crede ancora attivo: le notifiche smettevano di arrivare senza
+ * nessun avviso. Se il permesso c'è, rimanda l'abbonamento (o ne crea uno nuovo, senza chiedere nulla).
+ * Una volta per apertura dell'app; non lancia mai.
+ */
+let synced = false;
+export async function syncPush() {
+  if (synced) return;
+  synced = true;
+  try {
+    if (!pushSupported() || Notification.permission !== "granted") return;
+    const reg = await registration();
+    if (!reg) return;
+    let sub = await reg.pushManager.getSubscription();
+    if (!sub) {
+      const { publicKey } = await get<{ publicKey: string | null }>("/push/key");
+      if (!publicKey) return;
+      sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: keyToBytes(publicKey) });
+    }
+    await post("/push/subscribe", sub.toJSON());
+  } catch {
+    /* si riprova alla prossima apertura */
+  }
+}
+
 export async function disablePush() {
   const reg = await registration();
   const sub = await reg?.pushManager.getSubscription();

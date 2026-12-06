@@ -1,10 +1,11 @@
-import type { MouseEvent, ReactNode, SVGProps } from "react";
+import { useEffect, type MouseEvent, type ReactNode, type SVGProps } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { Link, NavLink, Navigate, Outlet, useLocation } from "react-router";
 import { useMe } from "../api/auth";
 import { useFriends } from "../api/friends";
 import { summaryKey } from "../api/posts";
 import { CurrentUserContext, useCurrentUser } from "../lib/currentUser";
+import { syncPush } from "../lib/push";
 import { LandingPage } from "../pages/LandingPage";
 import { ToastProvider } from "../lib/toast";
 import { HOME_REFRESH_EVENT } from "../lib/usePullToRefresh";
@@ -20,6 +21,11 @@ import { TutorialHost } from "./Tutorial";
 export function RequireAuth() {
   const me = useMe();
   const location = useLocation();
+  const loggedIn = !!me.data;
+  // dalla 2.12.1: a ogni apertura riallinea l'abbonamento alle push (vedi syncPush)
+  useEffect(() => {
+    if (loggedIn) void syncPush();
+  }, [loggedIn]);
   if (me.isPending) return <FullScreenSpinner />;
   if (me.isError)
     return (
