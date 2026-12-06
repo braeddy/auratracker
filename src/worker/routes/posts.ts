@@ -3,14 +3,13 @@ import { createPostSchema, voteSchema } from "../../shared/schemas";
 import type { Page, Post, VoteEntry } from "../../shared/types";
 import { ApiError } from "../lib/errors";
 import { readJson } from "../lib/validate";
-import { applyContribution, guard, isGuardFailure } from "../services/contributions";
+import { applyContribution } from "../services/contributions";
 import { areFriends, FRIEND_IDS_SQL, friendIdsSql } from "../services/friends";
 import { notificationStmts } from "../services/notifications";
-import { seasonStart } from "../services/season";
+import { deletePost } from "../services/postDelete";
 import {
   decodeCursor,
   encodeCursor,
-  CLOSE_OK_SQL,
   FRIEND_OF_A_PERSON_SQL,
   getPost,
   MAX_POST_PEOPLE,
@@ -20,7 +19,6 @@ import {
   requireVisiblePost,
 } from "../services/posts";
 import { toUserPublic, type AppEnv, type UserRow } from "../types";
-import { auraSortKey } from "../../shared/aura";
 
 const PAGE_SIZE = 20;
 const PENDING_WINDOW_MS = 7 * 24 * 60 * 60 * 1000;
@@ -78,6 +76,10 @@ postRoutes.post("/", async (c) => {
   const me = c.get("user");
   const db = c.env.DB;
   const input = await readJson(c, createPostSchema);
+  // Un'app ancora alla 2.10–2.11 potrebbe chiedere un post «amici stretti»: non c'è più, meglio dirlo che pubblicarlo per tutti.
+  if (input.audience === "close") {
+    throw new ApiError("VALIDATION", "Gli amici stretti non ci sono più: aggiorna l'app e pubblica di nuovo.", { audience: "Non più disponibile." });
+  }
   const ids = [...new Set(input.targetUserIds ?? (input.targetUserId ? [input.targetUserId] : []))];
   if (ids.length === 0) throw new ApiError("VALIDATION", "Scegli la persona.", { targetUserIds: "Scegli la persona." });
   if (ids.length > MAX_POST_PEOPLE) {
@@ -110,26 +112,19 @@ postRoutes.post("/", async (c) => {
   }
 
   // Da avvisare: gli amici di almeno una persona del post (né le persone, né l'autore).
-  // Post «solo amici stretti» (dalla 2.10.0): di questi solo chi è tra gli amici stretti dell'autore.
-  const close = input.audience === "close";
   const friendLists = await Promise.all(ids.map((id) => db.prepare(friendIdsSql("?1")).bind(id).all<Record<string, string>>()));
   const people = new Set(ids);
-  let friendIds = [...new Set(friendLists.flatMap((l) => l.results.map((r) => Object.values(r)[0]!)))].filter((id) => !people.has(id) && id !== me.id);
-  if (close) {
-    const { results: closeRows } = await db.prepare("SELECT friend_id FROM close_friends WHERE owner_id = ?").bind(me.id).all<{ friend_id: string }>();
-    const closeSet = new Set(closeRows.map((r) => r.friend_id));
-    friendIds = friendIds.filter((id) => closeSet.has(id));
-  }
+  const friendIds = [...new Set(friendLists.flatMap((l) => l.results.map((r) => Object.values(r)[0]!)))].filter((id) => !people.has(id) && id !== me.id);
 
   const id = crypto.randomUUID();
   const now = Date.now();
   const stmts: D1PreparedStatement[] = [
     db
       .prepare(
-        `INSERT INTO feed_posts (id, author_id, target_user_id, body, image_key, proposed_value, status, created_at, closes_at, eligible_count, audience)
-         VALUES (?, ?, ?, ?, ?, ?, 'open', ?, ?, 0, ?)`,
+        `INSERT INTO feed_posts (id, author_id, target_user_id, body, image_key, proposed_value, status, created_at, closes_at, eligible_count)
+         VALUES (?, ?, ?, ?, ?, ?, 'open', ?, ?, 0)`,
       )
-      .bind(id, me.id, ids[0]!, input.body, input.imageKey ?? null, value ?? "0", now, now, close ? "close" : "friends"),
+      .bind(id, me.id, ids[0]!, input.body, input.imageKey ?? null, value ?? "0", now, now),
     ...ids.slice(1).map((uid, i) => db.prepare("INSERT INTO feed_post_people (post_id, user_id, position) VALUES (?, ?, ?)").bind(id, uid, i + 1)),
   ];
   if (input.imageKey) stmts.push(db.prepare("UPDATE uploads SET attached_at = ? WHERE key = ?").bind(now, input.imageKey));
@@ -273,70 +268,14 @@ postRoutes.get("/:postId/aura", async (c) => {
   return c.json({ votes });
 });
 
-/**
- * Elimina un post: solo chi l'ha scritto.
- * L'aura che aveva portato viene tolta e lo storico ricalcolato, tutto in una transazione.
- */
+/** Elimina un post: solo chi l'ha scritto (aura e storico ricalcolati in `deletePost`). */
 postRoutes.delete("/:postId", async (c) => {
   const me = c.get("user");
   const postId = c.req.param("postId");
-  const db = c.env.DB;
-  const visible = await requireVisiblePost(db, me.id, postId);
+  const visible = await requireVisiblePost(c.env.DB, me.id, postId);
   if (visible.author_id !== me.id) throw new ApiError("FORBIDDEN", "Puoi eliminare solo i post che hai scritto tu.");
-  const post = await db.prepare("SELECT target_user_id, image_key FROM feed_posts WHERE id = ?").bind(postId).first<{ target_user_id: string; image_key: string | null }>();
-  if (!post) throw new ApiError("NOT_FOUND", "Post non trovato.");
-  // Tutte le persone del post: a ciascuna si toglie l'aura che le ha portato.
-  const people = await postPeopleIds(db, postId, post.target_user_id);
-  // Contano solo i movimenti dall'ultimo azzeramento: un post di prima non cambia più l'aura.
-  const since = await seasonStart(db);
-
-  for (let attempt = 0; attempt < 6; attempt++) {
-    const stmts: D1PreparedStatement[] = [
-      // Aggiunte non ancora sommate su questo post: l'aggiornamento è in corso, si riprova.
-      guard(db, "NOT EXISTS (SELECT 1 FROM feed_votes WHERE post_id = ? AND applied IS NOT value)", postId),
-      guard(db, "NOT EXISTS (SELECT 1 FROM feed_vote_shares WHERE post_id = ? AND (applied IS NOT value OR value = '0'))", postId),
-    ];
-    for (const userId of people) {
-      const user = await db.prepare("SELECT aura FROM users WHERE id = ?").bind(userId).first<{ aura: string }>();
-      const { results: events } = await db
-        .prepare("SELECT id, post_id, delta, total_after FROM aura_events WHERE user_id = ? AND created_at >= ? ORDER BY rowid")
-        .bind(userId, since)
-        .all<{ id: string; post_id: string; delta: string; total_after: string }>();
-      const removed = events.filter((e) => e.post_id === postId).reduce((s, e) => s + BigInt(e.delta), 0n);
-      // Nessun movimento nuovo nel frattempo (altrimenti si riprova con i numeri aggiornati).
-      stmts.push(guard(db, "(SELECT COUNT(*) FROM aura_events WHERE user_id = ? AND created_at >= ?) = ?", userId, since, events.length));
-      if (!user || removed === 0n) continue;
-      const total = BigInt(user.aura) - removed;
-      stmts.push(
-        guard(db, "EXISTS (SELECT 1 FROM users WHERE id = ? AND aura = ?)", userId, user.aura),
-        db.prepare("UPDATE users SET aura = ?, aura_sort = ? WHERE id = ?").bind(total.toString(), auraSortKey(total), userId),
-      );
-      // I movimenti successivi restano, ma i loro totali si spostano di quanto tolto prima di loro.
-      let shift = 0n;
-      for (const e of events) {
-        if (e.post_id === postId) {
-          shift += BigInt(e.delta);
-          continue;
-        }
-        if (shift === 0n) continue;
-        const t = BigInt(e.total_after) - shift;
-        stmts.push(db.prepare("UPDATE aura_events SET total_after = ?, total_after_sort = ? WHERE id = ?").bind(t.toString(), auraSortKey(t), e.id));
-      }
-    }
-    // Aggiunte, commenti, reazioni, notifiche e storico se ne vanno in cascata.
-    stmts.push(db.prepare("DELETE FROM feed_posts WHERE id = ?").bind(postId));
-    // Se era un post copiato dai gruppi, via anche la copia vecchia.
-    stmts.push(db.prepare("DELETE FROM posts WHERE id = ?").bind(postId));
-    if (post.image_key) stmts.push(db.prepare("DELETE FROM uploads WHERE key = ?").bind(post.image_key));
-    try {
-      await db.batch(stmts);
-      if (post.image_key) c.executionCtx.waitUntil(c.env.BUCKET.delete(post.image_key));
-      return c.json({ ok: true });
-    } catch (err) {
-      if (!isGuardFailure(err)) throw err;
-    }
-  }
-  throw new ApiError("CONFLICT", "Il post è cambiato proprio adesso. Riprova.");
+  if (!(await deletePost(c.env, postId, (p) => c.executionCtx.waitUntil(p)))) throw new ApiError("NOT_FOUND", "Post non trovato.");
+  return c.json({ ok: true });
 });
 
 /** Post degli ultimi 7 giorni sui tuoi amici (dove non ci sei anche tu) e dove non hai ancora dato aura. */
@@ -344,8 +283,8 @@ export async function pendingVotesCount(db: D1Database, meId: string, now = Date
   const row = await db
     .prepare(
       `SELECT COUNT(*) AS n FROM feed_posts p
-        WHERE p.status = 'open' AND p.archived_at IS NULL AND p.created_at > ?2 AND NOT ${personSql("?1")}
-          AND ${FRIEND_OF_A_PERSON_SQL} AND ${CLOSE_OK_SQL}
+        WHERE p.status = 'open' AND p.archived_at IS NULL AND p.audience <> 'close' AND p.created_at > ?2 AND NOT ${personSql("?1")}
+          AND ${FRIEND_OF_A_PERSON_SQL}
           AND NOT EXISTS (SELECT 1 FROM feed_votes v WHERE v.post_id = p.id AND v.user_id = ?1)`,
     )
     .bind(meId, now - PENDING_WINDOW_MS)

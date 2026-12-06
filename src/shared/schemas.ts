@@ -109,15 +109,10 @@ export const createPostSchema = z
   /** L'aura che dà l'autore (la sua aggiunta). Non serve se il post è su di sé. */
   proposedValue: voteValueSchema.optional(),
   imageKey: z.string().max(200).optional(),
-  /** «friends» (tutti quelli che possono vederlo) o «close» (solo amici stretti, dalla 2.10.0). */
-  audience: z.enum(["friends", "close"]).default("friends"),
+  /** Solo per le app ferme alla 2.10–2.11: «close» (amici stretti, tolti nella 2.12.0) viene rifiutato. */
+  audience: z.enum(["friends", "close"]).optional(),
 })
   .refine((p) => p.body.length > 0 || !!p.imageKey, { path: ["body"], error: "Scrivi cosa è successo o aggiungi una foto o un video." });
-
-/** Metti o togli un amico dagli amici stretti (dalla 2.10.0). */
-export const closeFriendSchema = z.object({
-  close: z.boolean(),
-});
 
 export const voteSchema = z.object({
   value: voteValueSchema,

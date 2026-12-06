@@ -3,9 +3,9 @@ import { joinNames } from "../../shared/people";
 import type { FriendStatus, FriendSuggestion, UserPublic } from "../../shared/types";
 import { useFriendAction, useFriends, useFriendSuggestions, useUserSearch } from "../api/friends";
 import { FriendRow } from "../components/FriendRow";
-import { CloseIcon, StarIcon } from "../components/icons";
+import { CloseIcon } from "../components/icons";
 import { ShareAppRow } from "../components/ShareApp";
-import { EmptyState, ErrorBox, Page, RowLink, RowList, Section, Spinner, TopBar, cx, inputClass, noAutofill } from "../components/ui";
+import { EmptyState, ErrorBox, Page, RowList, Section, Spinner, TopBar, cx, inputClass, noAutofill } from "../components/ui";
 import { useToast } from "../lib/toast";
 
 function ActionButton({ user, status }: { user: UserPublic; status: FriendStatus }) {
@@ -165,15 +165,6 @@ export function FriendsPage() {
           <Section>
             <RowList>
               <ShareAppRow detail="Chi non è ancora su AuraTracker lo trova qui" />
-              {friends.data && friends.data.friends.length > 0 && (
-                <RowLink
-                  to="/amici/stretti"
-                  icon={<StarIcon className="size-6 text-info-ink" fill="currentColor" />}
-                  title="Amici stretti"
-                  detail="Per i post che non vuoi far vedere a tutti"
-                  value={friends.data.closeIds.length || undefined}
-                />
-              )}
             </RowList>
           </Section>
         )}

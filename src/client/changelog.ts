@@ -1,6 +1,11 @@
 /** Novità dell'app, dalla più recente. Aggiornare insieme alla "version" in package.json. */
 export const CHANGELOG: Array<{ version: string; date: string; items: string[] }> = [
   {
+    version: "2.12.0",
+    date: "2026-12-06",
+    items: ["⭐ Gli amici stretti non ci sono più: i post si pubblicano sempre per tutti gli amici delle persone del post. I post pubblicati come «amici stretti» sono stati eliminati, insieme all'aura che avevano portato."],
+  },
+  {
     version: "2.11.0",
     date: "2026-12-05",
     items: ["🪪 Ora puoi cambiare il tuo username: Modifica profilo → Account → Username. L'app controlla subito se è libero e per confermare chiede la password. Amici, post e aura restano tutti."],

@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { FriendsOverview, FriendStatus, FriendSuggestion, FriendUser } from "../../shared/types";
-import { del, get, post, put } from "./client";
+import { del, get, post } from "./client";
 
 export const friendKeys = {
   all: ["friends"] as const,
@@ -47,27 +47,6 @@ export function useFriendAction() {
       void qc.invalidateQueries({ queryKey: friendKeys.all });
       void qc.invalidateQueries({ queryKey: ["feed"] });
       void qc.invalidateQueries({ queryKey: ["profile"] });
-    },
-  });
-}
-
-/**
- * Mette o toglie un amico dagli amici stretti (dalla 2.10.0). La lista è privata: la vede solo chi la tiene.
- * Aggiorna subito `closeIds` (la stella si accende al tocco) e, se la richiesta fallisce, rilegge la lista.
- */
-export function useSetCloseFriend() {
-  const qc = useQueryClient();
-  return useMutation({
-    mutationFn: ({ userId, close }: { userId: string; close: boolean }) => put<{ close: boolean }>(`/friends/${userId}/close`, { close }),
-    onMutate: ({ userId, close }) => {
-      qc.setQueryData<FriendsOverview>(friendKeys.overview, (d) =>
-        d ? { ...d, closeIds: close ? [...d.closeIds.filter((x) => x !== userId), userId] : d.closeIds.filter((x) => x !== userId) } : d,
-      );
-    },
-    onSettled: () => {
-      void qc.invalidateQueries({ queryKey: friendKeys.overview });
-      // chi vede i post «solo amici stretti» cambia: il feed degli altri si aggiorna da solo, il nostro no
-      void qc.invalidateQueries({ queryKey: ["feed"] });
     },
   });
 }

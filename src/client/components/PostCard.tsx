@@ -10,7 +10,7 @@ import { useCurrentUser } from "../lib/currentUser";
 import { timeAgo, useNow } from "../lib/time";
 import { AuraNumber } from "./AuraNumber";
 import { Avatar } from "./Avatar";
-import { CommentIcon, SparkIcon, StarIcon } from "./icons";
+import { CommentIcon, SparkIcon } from "./icons";
 import { PostMedia } from "./PostMedia";
 import { ReactionBar } from "./ReactionBar";
 import { Button, ErrorBox, cx } from "./ui";
@@ -89,17 +89,6 @@ export function PostHeader({ post, onDark = false, linkNames = true }: { post: P
           {timeAgo(post.createdAt, now)}
         </p>
       </div>
-      {/* Post «solo amici stretti» (dalla 2.10.0): un tondino con la stella in alto a destra. */}
-      {post.closeFriends && (
-        <span
-          role="img"
-          aria-label="Solo amici stretti"
-          title="Lo vedono solo le persone del post e gli amici stretti di chi l'ha scritto"
-          className={cx("grid size-8 shrink-0 place-items-center self-start rounded-full", onDark ? "bg-white/15 text-white" : "bg-info-soft text-info-ink")}
-        >
-          <StarIcon className="size-4" fill="currentColor" />
-        </span>
-      )}
     </header>
   );
 }

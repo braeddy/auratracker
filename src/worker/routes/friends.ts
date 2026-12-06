@@ -1,10 +1,9 @@
 import { Hono } from "hono";
 import { z } from "zod";
-import { closeFriendSchema } from "../../shared/schemas";
 import type { FriendsOverview, FriendSuggestion, FriendUser, UserPublic } from "../../shared/types";
 import { ApiError } from "../lib/errors";
 import { hitLimit } from "../lib/ratelimit";
-import { parse, readJson } from "../lib/validate";
+import { parse } from "../lib/validate";
 import { FRIEND_IDS_SQL, friendStatus, pair, type FriendStatus } from "../services/friends";
 import { toUserPublic, type AppEnv, type UserRow } from "../types";
 
@@ -73,36 +72,15 @@ friendRoutes.get("/", async (c) => {
   )
     .bind(me.id)
     .all<UserRow & { status: string; requested_by: string }>();
-  // i tuoi amici stretti (dalla 2.10.0): solo tra gli amici di adesso
-  const { results: close } = await c.env.DB.prepare("SELECT friend_id FROM close_friends WHERE owner_id = ?").bind(me.id).all<{ friend_id: string }>();
-  const closeSet = new Set(close.map((r) => r.friend_id));
-  const out: FriendsOverview = { friends: [], incoming: [], outgoing: [], closeIds: [] };
+  const out: FriendsOverview = { friends: [], incoming: [], outgoing: [] };
   for (const r of results) {
     const u = toUserPublic(r);
-    if (r.status === "accepted") {
-      out.friends.push(u);
-      if (closeSet.has(u.id)) out.closeIds.push(u.id);
-    } else if (r.requested_by === me.id) out.outgoing.push(u);
+    if (r.status === "accepted") out.friends.push(u);
+    else if (r.requested_by === me.id) out.outgoing.push(u);
     else out.incoming.push(u);
   }
-  return c.json(out);
-});
-
-/**
- * PUT /api/friends/:userId/close { close } → metti o togli un amico dagli amici stretti (dalla 2.10.0).
- * La lista è tua e privata: chi ci sta dentro non lo sa. Toglierlo gli nasconde subito i tuoi post «solo amici stretti».
- */
-friendRoutes.put("/:userId/close", async (c) => {
-  const me = c.get("user");
-  const other = parse(userIdSchema, c.req.param("userId"));
-  const { close } = await readJson(c, closeFriendSchema);
-  if (close) {
-    if ((await friendStatus(c.env.DB, me.id, other)) !== "friends") throw new ApiError("FORBIDDEN", "Negli amici stretti puoi mettere solo i tuoi amici.");
-    await c.env.DB.prepare("INSERT OR IGNORE INTO close_friends (owner_id, friend_id, created_at) VALUES (?, ?, ?)").bind(me.id, other, Date.now()).run();
-  } else {
-    await c.env.DB.prepare("DELETE FROM close_friends WHERE owner_id = ? AND friend_id = ?").bind(me.id, other).run();
-  }
-  return c.json({ close });
+  // closeIds vuoto solo per le app ferme alla 2.10–2.11, che lo leggono senza controllare (amici stretti tolti nella 2.12.0).
+  return c.json({ ...out, closeIds: [] });
 });
 
 const SUGGESTIONS_LIMIT = 10;
@@ -203,8 +181,6 @@ friendRoutes.delete("/:userId", async (c) => {
   const [a, b] = pair(me.id, other);
   await c.env.DB.batch([
     c.env.DB.prepare("DELETE FROM friendships WHERE user_a = ? AND user_b = ?").bind(a, b),
-    // chi non è più amico esce dagli amici stretti, in tutte e due le liste (dalla 2.10.0)
-    c.env.DB.prepare("DELETE FROM close_friends WHERE (owner_id = ?1 AND friend_id = ?2) OR (owner_id = ?2 AND friend_id = ?1)").bind(me.id, other),
     // una richiesta annullata o rifiutata sparisce anche dalle notifiche
     c.env.DB.prepare(
       "DELETE FROM user_notifications WHERE type = 'friend_request' AND ((user_id = ?1 AND actor_id = ?2) OR (user_id = ?2 AND actor_id = ?1))",

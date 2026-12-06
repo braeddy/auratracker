@@ -4,7 +4,6 @@ import { AdminPage } from "./pages/AdminPage";
 import { LoginPage, RegisterPage } from "./pages/AuthPages";
 import { ErrorPage } from "./pages/ErrorPage";
 import { ChangeUsernamePage } from "./pages/ChangeUsernamePage";
-import { CloseFriendsPage } from "./pages/CloseFriendsPage";
 import { FriendsPage } from "./pages/FriendsPage";
 import { HomePage } from "./pages/HomePage";
 import { LeaderboardPage } from "./pages/LeaderboardPage";
@@ -60,7 +59,8 @@ export const router = createBrowserRouter([
               { path: "u/:userId", element: <UserProfilePage /> },
               { path: "notifiche", element: <NotificationsPage /> },
               { path: "amici", element: <FriendsPage /> },
-              { path: "amici/stretti", element: <CloseFriendsPage /> },
+              // amici stretti tolti nella 2.12.0: il vecchio indirizzo porta ad Amici
+              { path: "amici/stretti", element: <Navigate to="/amici" replace /> },
               { path: "profilo", element: <MyProfilePage /> },
               { path: "profilo/modifica", element: <ProfileSettingsPage /> },
               { path: "profilo/username", element: <ChangeUsernamePage /> },

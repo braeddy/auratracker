@@ -1,9 +1,9 @@
 import { useState } from "react";
-import { Link } from "react-router";
+import { openTutorial } from "../lib/tutorial";
 import { CloseIcon } from "./icons";
 
 /** Annuncio dell'ultima versione: compare nella Home finché non lo chiudi con la croce, poi mai più (su questo dispositivo). */
-const KEY = "aura:annuncio:2.10.0";
+const KEY = "aura:annuncio:2.0.0";
 
 function seen() {
   try {
@@ -31,7 +31,7 @@ export function Announcement() {
   };
   return (
     <section
-      aria-label="Novità della versione 2.10"
+      aria-label="Novità della versione 2.0"
       className="animate-rise-in relative mb-6 rounded-2xl bg-brand-soft p-4 pr-14"
     >
       <button
@@ -43,28 +43,34 @@ export function Announcement() {
         <CloseIcon className="size-5" />
       </button>
       <p className="text-sm font-semibold text-brand-ink">
-        Novità · versione 2.10 ✨
+        Novità · versione 2.0 ✨
       </p>
       <h2 className="mt-1 text-lg leading-snug font-bold">
-        Arrivano gli amici stretti
+        Una classifica con tutti i tuoi amici
       </h2>
       <ul className="mt-2 space-y-1 text-base leading-snug">
         <li>
-          ⭐ In Amici → «Amici stretti» scegli le persone di cui ti fidi di più.
-          La lista la vedi solo tu.
+          🏆 I gruppi non ci sono più: in «Classifica» ci sei tu con tutti i
+          tuoi amici, con il podio e l'andamento della settimana.
         </li>
         <li>
-          🤫 Nel nuovo post tocca «Amici stretti» accanto a «Pubblica»: tra gli
-          amici della persona, il post lo vedono solo loro.
+          🤝 In Amici trovi «Persone che potresti conoscere»: gli amici dei tuoi
+          amici.
+        </li>
+        <li>
+          🧭 Il tutorial resta in «Modifica profilo» → «Come funziona».
         </li>
       </ul>
-      <Link
-        to="/amici/stretti"
-        onClick={close}
+      <button
+        type="button"
+        onClick={() => {
+          close();
+          openTutorial();
+        }}
         className="mt-3 inline-flex min-h-11 items-center font-semibold text-brand-ink"
       >
-        Scegli i tuoi amici stretti →
-      </Link>
+        Guarda il tutorial →
+      </button>
     </section>
   );
 }
