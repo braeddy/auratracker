@@ -1,12 +1,11 @@
 import { Image } from "expo-image";
-import * as ImagePicker from "expo-image-picker";
-import { AssetField, MediaType, PermissionStatus, Query, requestPermissionsAsync, getPermissionsAsync, type Asset } from "expo-media-library";
 import { router } from "expo-router";
 import { useVideoPlayer, type VideoThumbnail } from "expo-video";
 import { useCallback, useEffect, useState } from "react";
-import { Alert, AppState, Linking, Platform, Pressable, View } from "react-native";
+import { Alert, AppState, Linking, Pressable, View } from "react-native";
 import type { PickedMedia } from "@/lib/capture";
 import { MAX_VIDEO_MB, type UploadedMedia } from "@/lib/compose";
+import { askGalleryAccess, fmtDuration, galleryAccess, galleryItemToMedia, loadGallery, type GalleryItem } from "@/lib/gallery";
 import { useColors } from "@/theme/colors";
 import { CameraIcon, CheckIcon, ImageIcon, VideoIcon } from "./icons";
 import { Spinner, Txt } from "./ui";
@@ -14,65 +13,38 @@ import { Spinner, Txt } from "./ui";
 /** Le foto recenti che servono: due da scegliere, una sotto «Galleria» e una di scorta se quella scelta è tra queste. */
 const RECENT = 4;
 
-interface Recent {
-  asset: Asset;
-  /** Miniatura: su iPhone l'id `ph://…` (la carica expo-image dalla libreria, veloce), su Android l'uri del file. */
-  thumb: string;
-  video: boolean;
-  duration: number | null;
-}
-
 type Access = "unknown" | "ask" | "denied" | "granted";
 
 /** Le ultime foto e i video della galleria, se hai dato il permesso (anche solo per alcune foto). */
 function useRecentMedia() {
   const [access, setAccess] = useState<Access>("unknown");
-  const [items, setItems] = useState<Recent[]>([]);
+  const [items, setItems] = useState<GalleryItem[]>([]);
 
   const load = useCallback(async () => {
-    const perm = await getPermissionsAsync();
-    if (perm.status !== PermissionStatus.GRANTED) {
-      setAccess(perm.canAskAgain ? "ask" : "denied");
+    const a = await galleryAccess();
+    if (a !== "granted" && a !== "limited") {
+      setAccess(a);
       return;
     }
     setAccess("granted");
-    const assets = await new Query()
-      .within(AssetField.MEDIA_TYPE, [MediaType.IMAGE, MediaType.VIDEO])
-      .orderBy({ key: AssetField.CREATION_TIME, ascending: false })
-      .limit(RECENT)
-      .exe();
-    const list = await Promise.all(
-      assets.map(async (asset): Promise<Recent> => {
-        const [type, duration] = await Promise.all([asset.getMediaType(), asset.getDuration()]);
-        // su iPhone l'id è già `ph://<localIdentifier>`
-        const thumb = Platform.OS === "ios" ? asset.id : await asset.getUri();
-        return { asset, thumb, video: type === MediaType.VIDEO, duration };
-      }),
-    );
-    setItems(list);
+    setItems(await loadGallery({ limit: RECENT }));
   }, []);
 
   useEffect(() => {
     void load().catch(() => setAccess("denied"));
-    // tornando dalle Impostazioni (permesso cambiato) la striscia si aggiorna
+    // tornando dalle Impostazioni (permesso cambiato) la fila si aggiorna
     const sub = AppState.addEventListener("change", (s) => s === "active" && void load().catch(() => {}));
     return () => sub.remove();
   }, [load]);
 
   const ask = useCallback(async () => {
-    const perm = await requestPermissionsAsync();
-    if (perm.status === PermissionStatus.GRANTED) await load();
-    else setAccess(perm.canAskAgain ? "ask" : "denied");
+    const a = await askGalleryAccess();
+    if (a === "granted" || a === "limited") await load();
+    else setAccess(a);
   }, [load]);
 
   return { access, items, ask };
 }
-
-/** `getDuration()` dà i millisecondi, sia su iPhone sia su Android (la documentazione dice secondi, il codice nativo no). */
-const fmtDuration = (ms: number) => {
-  const s = Math.round(ms / 1000);
-  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
-};
 
 /** Quello che stai allegando: in caricamento (`PickedMedia`) o già caricato (`UploadedMedia`). */
 type Attached = Pick<PickedMedia, "uri" | "type" | "thumb" | "assetId">;
@@ -80,7 +52,7 @@ type Attached = Pick<PickedMedia, "uri" | "type" | "thumb" | "assetId">;
 /**
  * Foto o video del post, dentro la scheda: una fila di quattro riquadri quadrati che riempie sempre la larghezza del
  * contenuto (niente scorrimento, niente riquadri tagliati sul bordo). Il primo apre la nostra fotocamera (`/fotocamera`),
- * poi le ultime foto o video della galleria (un tocco li sceglie), l'ultimo apre tutta la libreria del sistema, con sotto
+ * poi le ultime foto o video della galleria (un tocco li sceglie), l'ultimo apre la nostra galleria (`/galleria`), con sotto
  * la miniatura successiva velata. Quello che hai scelto prende il secondo posto, accanto a «Scatta», con l'anello viola e
  * la spunta come le persone scelte in alto (niente anteprima grande: la pagina resta tutta nello schermo); toccandolo di
  * nuovo lo togli. Senza permesso le foto recenti diventano un pulsante unico.
@@ -105,21 +77,11 @@ export function MediaStrip({
   const pct = Math.round(progress * 100);
   const attached: Attached | null = pending ?? (selected ? { uri: selected.localUri, type: selected.type, thumb: selected.thumb, assetId: selected.assetId } : null);
 
-  async function pickRecent(r: Recent) {
+  async function pickRecent(r: GalleryItem) {
     if (opening || pending) return;
     setOpening(r.asset.id);
     try {
-      const info = await r.asset.getInfo();
-      const uri = await r.asset.getUri();
-      onPick({
-        uri,
-        type: r.video ? "video" : "image",
-        width: info.width,
-        height: info.height,
-        mimeType: r.video ? (/\.mov$/i.test(info.filename) ? "video/quicktime" : "video/mp4") : undefined,
-        thumb: r.thumb,
-        assetId: r.asset.id,
-      });
+      onPick(await galleryItemToMedia(r));
     } catch (err) {
       Alert.alert("Non è stato possibile aprirla", (err as Error).message);
     } finally {
@@ -127,34 +89,8 @@ export function MediaStrip({
     }
   }
 
-  async function openLibrary() {
-    if (pending) return;
-    try {
-      const result = await ImagePicker.launchImageLibraryAsync({
-        mediaTypes: ["images", "videos"],
-        quality: 1,
-        videoMaxDuration: 180,
-        // niente HEVC, che la webapp non saprebbe sempre mostrare: l'iPhone esporta in H.264
-        videoExportPreset: ImagePicker.VideoExportPreset.H264_1920x1080,
-        preferredAssetRepresentationMode: ImagePicker.UIImagePickerPreferredAssetRepresentationMode.Compatible,
-      });
-      const a = result.canceled ? null : result.assets[0];
-      if (a) {
-        onPick({
-          uri: a.uri,
-          type: a.type === "video" ? "video" : "image",
-          width: a.width,
-          height: a.height,
-          mimeType: a.mimeType,
-          fileSize: a.fileSize,
-          // ph://… del rullino, se la libreria lo dà: così la miniatura è subito pronta
-          ...(Platform.OS === "ios" && a.assetId ? { thumb: `ph://${a.assetId}`, assetId: `ph://${a.assetId}` } : {}),
-        });
-      }
-    } catch (err) {
-      Alert.alert("Non è stato possibile aprire la libreria", (err as Error).message);
-    }
-  }
+  // la nostra galleria, con accesa quella già allegata
+  const openGallery = () => router.push({ pathname: "/galleria", params: attached?.assetId ? { scelta: attached.assetId } : {} });
 
   const tile = { flex: 1, aspectRatio: 1, borderRadius: 18, overflow: "hidden" as const };
   const press = ({ pressed }: { pressed: boolean }) => ({ transform: [{ scale: pressed ? 0.95 : 1 }] });
@@ -269,12 +205,12 @@ export function MediaStrip({
           </Pressable>
         )}
 
-        {/* tutta la libreria del sistema */}
+        {/* tutta la galleria, nella nostra schermata */}
         <Pressable
-          onPress={() => void openLibrary()}
+          onPress={openGallery}
           disabled={!!pending}
           accessibilityRole="button"
-          accessibilityLabel="Scegli dalla libreria"
+          accessibilityLabel="Apri la galleria"
           style={(s) => [tile, press(s), { backgroundColor: c.fill, opacity: pending ? 0.5 : 1 }]}
         >
           {access === "granted" && behindAll ? (

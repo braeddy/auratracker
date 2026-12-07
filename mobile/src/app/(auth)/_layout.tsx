@@ -1,6 +1,6 @@
 import { Stack } from "expo-router";
 
-/** Accesso e registrazione senza barra in alto, come nella webapp. */
+/** Landing, accesso e registrazione senza barra in alto, come nella webapp; il modulo scorre sopra la landing. */
 export default function AuthLayout() {
-  return <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: "transparent" }, animation: "fade" }} />;
+  return <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: "transparent" } }} />;
 }

@@ -49,6 +49,8 @@ function RootStack() {
           <Stack.Screen name="nuovo" />
           {/* la fotocamera dell'app, a tutto schermo sopra il nuovo post */}
           <Stack.Screen name="fotocamera" options={{ presentation: "fullScreenModal", animation: "fade_from_bottom", contentStyle: { backgroundColor: "#000" } }} />
+          {/* la galleria dell'app, sopra il nuovo post (lo sfondo se lo disegna lei) */}
+          <Stack.Screen name="galleria" options={{ presentation: "fullScreenModal", animation: "slide_from_bottom" }} />
         </Stack.Protected>
         <Stack.Protected guard={!signedIn}>
           <Stack.Screen name="(auth)" />

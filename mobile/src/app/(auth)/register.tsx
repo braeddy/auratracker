@@ -44,7 +44,7 @@ export default function RegisterScreen() {
         <AuthFooter
           text="Hai già un account?"
           link={
-            <Link href="/login" replace style={[font, { color: c.brandInk, fontSize: 16, fontWeight: "600" }]}>
+            <Link href="/accedi" replace style={[font, { color: c.brandInk, fontSize: 16, fontWeight: "600" }]}>
               Accedi
             </Link>
           }
