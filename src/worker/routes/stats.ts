@@ -95,7 +95,10 @@ statsRoutes.get("/:groupId/leaderboard", async (c) => {
   return c.json({ leaderboard: await leaderboard(c.env.DB, groupId) });
 });
 
-/** Profilo di un utente: lo vedono lui, i suoi amici e chi è in un gruppo con lui. */
+/**
+ * Profilo di un utente. Dalla 2.14.0 chi non è amico lo vede «privato» (prima 403): foto, nome, aura e numeri,
+ * ma niente post, storico né record (`isPrivate`).
+ */
 export const userProfileRoutes = new Hono<AppEnv>();
 
 userProfileRoutes.get("/:userId/profile", async (c) => {
@@ -106,11 +109,26 @@ userProfileRoutes.get("/:userId/profile", async (c) => {
   if (!user) throw new ApiError("NOT_FOUND", "Utente non trovato.");
   const friendship = userId === me.id ? "self" : await friendStatus(db, me.id, userId);
   if (friendship !== "self" && friendship !== "friends") {
-    const shared = await db
-      .prepare("SELECT 1 FROM group_members a JOIN group_members b ON a.group_id = b.group_id WHERE a.user_id = ? AND b.user_id = ? LIMIT 1")
-      .bind(me.id, userId)
-      .first();
-    if (!shared) throw new ApiError("FORBIDDEN", "Puoi vedere il profilo dei tuoi amici e di chi è in un gruppo con te.");
+    const counts = await db
+      .prepare(
+        `SELECT (SELECT COUNT(*) FROM (${friendIdsSql("?1")})) AS friends,
+                (SELECT COUNT(*) FROM feed_posts p WHERE ${personSql("?1")} AND p.archived_at IS NULL AND p.audience <> 'close') AS about`,
+      )
+      .bind(userId)
+      .first<{ friends: number; about: number }>();
+    const profile: UserProfile = {
+      user: toUserPublic(user),
+      aura: user.aura,
+      friendship,
+      isPrivate: true,
+      friendsCount: counts?.friends ?? 0,
+      postsAboutCount: counts?.about ?? 0,
+      postsWrittenCount: 0,
+      history: [],
+      bestGain: null,
+      worstLoss: null,
+    };
+    return c.json(profile);
   }
 
   const { results: hist } = await db
@@ -145,6 +163,7 @@ userProfileRoutes.get("/:userId/profile", async (c) => {
     user: toUserPublic(user),
     aura: user.aura,
     friendship,
+    isPrivate: false,
     friendsCount: counts?.friends ?? 0,
     postsAboutCount: counts?.about ?? 0,
     postsWrittenCount: counts?.written ?? 0,

@@ -3,6 +3,7 @@ import type { Post } from "@shared/types";
 import { useEffect, useRef, useState } from "react";
 import { Pressable, TextInput, View } from "react-native";
 import { useCurrentUser } from "@/lib/auth";
+import { useOpenProfile } from "@/lib/profile-link";
 import { useAddComment, useComments, useDeleteComment } from "@/lib/social";
 import { timeAgo } from "@/lib/time";
 import { font, useColors } from "@/theme/colors";
@@ -20,6 +21,7 @@ const UNDO_MS = 4000;
 export function Comments({ post, canModerate, onInputFocus, onInputBlur }: { post: Post; canModerate: boolean; onInputFocus?: () => void; onInputBlur?: () => void }) {
   const c = useColors();
   const me = useCurrentUser();
+  const openProfile = useOpenProfile();
   const comments = useComments(post.id);
   const add = useAddComment(post.id);
   const remove = useDeleteComment(post.id);
@@ -91,10 +93,14 @@ export function Comments({ post, canModerate, onInputFocus, onInputBlur }: { pos
                 </View>
               ) : (
                 <View key={x.id} style={{ flexDirection: "row", gap: 12 }}>
-                  <Avatar user={x.author} size={40} />
+                  <Pressable onPress={() => openProfile(x.author.id)} accessibilityRole="link" accessibilityLabel={`Profilo di ${x.author.displayName}`}>
+                    <Avatar user={x.author} size={40} />
+                  </Pressable>
                   <View style={{ flex: 1, minWidth: 0 }}>
                     <Txt style={{ fontSize: 14 }}>
-                      <Txt style={{ fontSize: 14, fontWeight: "600" }}>{x.author.displayName}</Txt>
+                      <Txt onPress={() => openProfile(x.author.id)} accessibilityRole="link" style={{ fontSize: 14, fontWeight: "600" }}>
+                        {x.author.displayName}
+                      </Txt>
                       <Txt style={{ fontSize: 14, color: c.muted }}> · {timeAgo(x.createdAt)}</Txt>
                     </Txt>
                     <Txt selectable style={{ lineHeight: 21 }}>

@@ -45,6 +45,8 @@ function RootStack() {
           <Stack.Screen name="(tabs)" />
           {/* la pagina del post si apre sopra le schede (si torna indietro anche scorrendo dal bordo) */}
           <Stack.Screen name="p/[id]" />
+          {/* il profilo di un'altra persona, anche lui sopra le schede */}
+          <Stack.Screen name="u/[id]" />
           {/* il nuovo post, senza la barra in basso (come nella webapp) */}
           <Stack.Screen name="nuovo" />
           {/* la fotocamera dell'app, a tutto schermo sopra il nuovo post */}

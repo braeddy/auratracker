@@ -1,22 +1,31 @@
 import type { UserPublic } from "@shared/types";
 import { isValidElement, type ReactNode } from "react";
-import { View } from "react-native";
+import { Pressable, View } from "react-native";
+import { useOpenProfile } from "@/lib/profile-link";
 import { useColors } from "@/theme/colors";
 import { Avatar, Txt } from "./ui";
 
 /**
  * Riga di una persona con la sua foto profilo (FriendRow della webapp): `detail` prende il posto dell'@username.
- * Nella webapp un tocco apre il profilo: nell'app i profili degli altri arrivano con la fase 5.
+ * Un tocco su foto e nome apre il profilo (dalla 0.6.0); i pulsanti a destra restano separati.
  */
 export function FriendRow({ user, action, detail }: { user: UserPublic; action?: ReactNode; detail?: ReactNode }) {
   const c = useColors();
+  const openProfile = useOpenProfile();
   return (
     <View style={{ minHeight: 64, flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: 16, paddingVertical: 12 }}>
-      <Avatar user={user} size={48} />
-      <View style={{ flex: 1, minWidth: 0 }}>
-        <Txt style={{ fontSize: 16, fontWeight: "600" }}>{user.displayName}</Txt>
-        <Txt style={{ fontSize: 14, color: c.muted }}>{detail ?? `@${user.username}`}</Txt>
-      </View>
+      <Pressable
+        onPress={() => openProfile(user.id)}
+        accessibilityRole="link"
+        accessibilityLabel={`Profilo di ${user.displayName}`}
+        style={({ pressed }) => ({ flex: 1, minWidth: 0, flexDirection: "row", alignItems: "center", gap: 12, opacity: pressed ? 0.6 : 1 })}
+      >
+        <Avatar user={user} size={48} />
+        <View style={{ flex: 1, minWidth: 0 }}>
+          <Txt style={{ fontSize: 16, fontWeight: "600" }}>{user.displayName}</Txt>
+          <Txt style={{ fontSize: 14, color: c.muted }}>{detail ?? `@${user.username}`}</Txt>
+        </View>
+      </Pressable>
       {action}
     </View>
   );

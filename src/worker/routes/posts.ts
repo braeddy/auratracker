@@ -26,7 +26,7 @@ const PENDING_WINDOW_MS = 7 * 24 * 60 * 60 * 1000;
 /**
  * GET /api/feed: post che riguardano un tuo amico o sono scritti da un tuo amico (più i tuoi), dal più recente.
  * ?user=<id> → solo i post su quella persona; ?author=<id> → solo quelli scritti da lei su altri (profilo).
- * Sempre e solo tra quelli che puoi vedere.
+ * Sempre e solo tra quelli che puoi vedere; ?user= di chi non è tuo amico è vuoto (profilo privato, dalla 2.14.0).
  */
 export const feedRoutes = new Hono<AppEnv>();
 
@@ -46,6 +46,8 @@ feedRoutes.get("/", async (c) => {
     binds.push(cursor.createdAt, cursor.id);
   }
   if (userFilter) {
+    // profilo privato (dalla 2.14.0): i post su una persona si elencano solo a lei e ai suoi amici
+    if (userFilter !== me.id && !(await areFriends(db, me.id, userFilter))) return c.json({ items: [], nextCursor: null } satisfies Page<Post>);
     // la persona è nel post, come prima o insieme ad altri
     where.push(personSql(`?${binds.length + 2}`));
     binds.push(userFilter);

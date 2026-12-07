@@ -1,6 +1,11 @@
 /** Novità dell'app, dalla più recente. Aggiornare insieme alla "version" in package.json. */
 export const CHANGELOG: Array<{ version: string; date: string; items: string[] }> = [
   {
+    version: "2.14.0",
+    date: "2026-12-07",
+    items: ["🔒 I profili ora sono privati per chi non è amico: vede foto, nome, aura e numeri, ma non i post né l'andamento dell'aura. Basta diventare amici per vedere tutto."],
+  },
+  {
     version: "2.13.0",
     date: "2026-12-07",
     items: ["📱 Lavori in corso per l'app di AuraTracker per iPhone e Android: il server ora accetta anche l'accesso dall'app. Sul sito non cambia niente."],

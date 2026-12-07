@@ -9,6 +9,7 @@ import { useState } from "react";
 import { Alert, Pressable, Text, View, useWindowDimensions, type TextStyle } from "react-native";
 import { useCurrentUser } from "@/lib/auth";
 import { useGiveAura } from "@/lib/feed";
+import { useOpenProfile } from "@/lib/profile-link";
 import { useToggleReaction } from "@/lib/social";
 import { formatCompact } from "@/lib/format";
 import { timeAgo } from "@/lib/time";
@@ -57,17 +58,39 @@ function PeopleAvatars({ post, onDark }: { post: Post; onDark: boolean }) {
   );
 }
 
-/** Persone del post, autore e quando. `onDark` nel riquadro scuro della pagina del post. */
-export function PostHeader({ post, onDark = false }: { post: Post; onDark?: boolean }) {
+/**
+ * Persone del post, autore e quando. `onDark` nel riquadro scuro della pagina del post.
+ * Con `linkNames` (pagina del post, come nella webapp) nomi e foto aprono i profili; nella scheda del feed no:
+ * toccarli apre il post.
+ */
+export function PostHeader({ post, onDark = false, linkNames = false }: { post: Post; onDark?: boolean; linkNames?: boolean }) {
   const c = useColors();
+  const openProfile = useOpenProfile();
   const sameUser = post.people.length === 1 && post.people[0]!.id === post.author.id;
+  const ink = onDark ? "#fff" : c.ink;
+  const name = (u: { id: string; displayName: string }, key?: string) =>
+    linkNames ? (
+      <Txt key={key} onPress={() => openProfile(u.id)} accessibilityRole="link" suppressHighlighting={false} style={{ fontWeight: "600", color: ink }}>
+        {u.displayName}
+      </Txt>
+    ) : (
+      u.displayName
+    );
+  const people = post.people.flatMap((u, i) => [i === 0 ? "" : i === post.people.length - 1 ? " e " : ", ", name(u, u.id)]);
+  const avatars = <PeopleAvatars post={post} onDark={onDark} />;
   return (
     <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
-      <PeopleAvatars post={post} onDark={onDark} />
+      {linkNames ? (
+        <Pressable onPress={() => openProfile(post.people[0]!.id)} accessibilityRole="link" accessibilityLabel={`Profilo di ${post.people[0]!.displayName}`}>
+          {avatars}
+        </Pressable>
+      ) : (
+        avatars
+      )}
       <View style={{ flex: 1, minWidth: 0 }}>
-        <Txt style={{ fontWeight: "600", color: onDark ? "#fff" : c.ink }}>{joinNames(post.people.map((u) => u.displayName))}</Txt>
+        <Txt style={{ fontWeight: "600", color: ink }}>{linkNames ? people : joinNames(post.people.map((u) => u.displayName))}</Txt>
         <Txt style={{ fontSize: 14, color: onDark ? hero.muted : c.muted }}>
-          {sameUser ? "su sé stesso" : `da ${post.author.displayName}`} · {timeAgo(post.createdAt)}
+          {sameUser ? "su sé stesso" : <>da {name(post.author)}</>} · {timeAgo(post.createdAt)}
         </Txt>
       </View>
     </View>

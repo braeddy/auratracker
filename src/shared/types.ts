@@ -136,6 +136,11 @@ export interface UserProfile {
   user: UserPublic;
   aura: AuraString;
   friendship: FriendStatus | "self";
+  /**
+   * Profilo privato (dalla 2.14.0): chi non è amico vede foto, nome, aura e numeri ma non i post, lo storico
+   * e i record (`history` vuota, record null). I post contano tutti quelli della stagione su di lui.
+   */
+  isPrivate: boolean;
   /** Amici confermati. */
   friendsCount: number;
   /** Post su questa persona che chi guarda può vedere. */

@@ -1,0 +1,263 @@
+import { randomAuraPhrase } from "@shared/auraPhrases";
+import type { UserProfile } from "@shared/types";
+import { router } from "expo-router";
+import { useMemo, useState } from "react";
+import { Pressable, View } from "react-native";
+import { AuraChart } from "./aura-chart";
+import { ChevronRightIcon } from "./icons";
+import { MediaViewer } from "./media-viewer";
+import { AuraNumber } from "./post-card";
+import { PostGrid } from "./post-grid";
+import { showToast } from "./toast";
+import { Avatar, Button, EmptyState, ErrorBox, heroSurface, Section, Spinner, Txt } from "./ui";
+import { useFeed } from "@/lib/feed";
+import { useFriendAction } from "@/lib/friends";
+import { font, hero, useColors } from "@/theme/colors";
+
+export type ProfileTab = "su" | "scritti" | "aura";
+
+/**
+ * Il contenuto del profilo, come ProfileView della webapp: il riquadro scuro, poi «Su …», «Scritti» (solo nel tuo)
+ * e «Aura» (grafico e record). Chi non è amico vede solo il riquadro e «Profilo privato» (dalla webapp 2.14.0).
+ */
+export function ProfileBody({ p }: { p: UserProfile }) {
+  const isMe = p.friendship === "self";
+  const first = p.user.displayName.split(" ")[0]!;
+  const [tab, setTab] = useState<ProfileTab>("su");
+  // «Scritti» c'è solo nel tuo profilo
+  const shown: ProfileTab = !isMe && tab === "scritti" ? "su" : tab;
+
+  return (
+    <>
+      <ProfileHero p={p} first={first} onTab={setTab} />
+      {p.isPrivate ? (
+        <PrivateNotice p={p} first={first} />
+      ) : (
+        <>
+          <Segmented
+            value={shown}
+            onChange={setTab}
+            options={[
+              { value: "su", label: isMe ? "Su di te" : `Su ${first}` },
+              ...(isMe ? [{ value: "scritti" as const, label: "Scritti" }] : []),
+              { value: "aura", label: "Aura" },
+            ]}
+          />
+          {shown === "aura" ? <AuraTab p={p} /> : <PostsTab key={shown} p={p} first={first} by={shown === "su" ? "about" : "author"} />}
+        </>
+      )}
+    </>
+  );
+}
+
+/** Il riquadro scuro (.hero-surface): foto, nome, aura con la frase, i numeri e, negli altri, l'azione principale. */
+function ProfileHero({ p, first, onTab }: { p: UserProfile; first: string; onTab: (t: ProfileTab) => void }) {
+  const phrase = useMemo(() => randomAuraPhrase(p.aura), [p.aura]);
+  const isMe = p.friendship === "self";
+  const friend = useFriendAction();
+  // toccando la foto profilo si apre grande, come nella webapp
+  const [photoOpen, setPhotoOpen] = useState(false);
+  const stat = (n: number, label: string, onPress?: () => void) => {
+    const inner = (
+      <>
+        <Txt style={{ color: "#fff", fontSize: 22, lineHeight: 24, fontWeight: "800", fontVariant: ["tabular-nums"] }}>{n.toLocaleString("it-IT")}</Txt>
+        <Txt style={{ color: hero.muted, fontSize: 14 }}>{label}</Txt>
+      </>
+    );
+    const box = { flex: 1, minHeight: 64, borderRadius: 24, backgroundColor: hero.tile, alignItems: "center", justifyContent: "center", gap: 4, paddingVertical: 8 } as const;
+    return onPress ? (
+      <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={`${n} ${label}`} style={({ pressed }) => [box, { transform: [{ scale: pressed ? 0.97 : 1 }] }]}>
+        {inner}
+      </Pressable>
+    ) : (
+      <View style={box} accessible accessibilityLabel={`${n} ${label}`}>
+        {inner}
+      </View>
+    );
+  };
+  function act() {
+    const accepting = p.friendship === "incoming";
+    friend.mutate(
+      { userId: p.user.id, action: "add" },
+      { onSuccess: () => showToast({ message: accepting ? `Tu e ${first} ora siete amici` : "Richiesta inviata" }), onError: (e) => showToast({ message: e.message }) },
+    );
+  }
+
+  const avatar = (
+    <View style={{ borderRadius: 46, borderWidth: 4, borderColor: "rgba(255, 255, 255, 0.15)" }}>
+      <Avatar user={p.user} size={84} />
+    </View>
+  );
+  return (
+    <View style={[heroSurface, { marginBottom: 16 }]}>
+      <View style={{ flexDirection: "row", alignItems: "center", gap: 16 }}>
+        {p.user.avatarUrl ? (
+          <Pressable onPress={() => setPhotoOpen(true)} accessibilityRole="imagebutton" accessibilityLabel={`Ingrandisci la foto di ${p.user.displayName}`} style={({ pressed }) => ({ transform: [{ scale: pressed ? 0.95 : 1 }] })}>
+            {avatar}
+          </Pressable>
+        ) : (
+          avatar
+        )}
+        <View style={{ flex: 1, minWidth: 0 }}>
+          <Txt accessibilityRole="header" style={{ color: "#fff", fontSize: 24, lineHeight: 30, fontWeight: "800", letterSpacing: -0.48 }}>
+            {p.user.displayName}
+          </Txt>
+          <Txt style={{ color: hero.muted }}>
+            @{p.user.username}
+            {p.friendship === "friends" ? " · amici" : ""}
+          </Txt>
+        </View>
+      </View>
+      {photoOpen && p.user.avatarUrl ? <MediaViewer url={p.user.avatarUrl} label={`Foto di ${p.user.displayName}`} onClose={() => setPhotoOpen(false)} /> : null}
+
+      <View style={{ marginTop: 20 }}>
+        <Txt style={{ color: hero.muted }}>{isMe ? "La tua aura" : `Aura di ${first}`}</Txt>
+        <AuraNumber value={p.aura} up={hero.upInk} down={hero.downInk} style={{ marginTop: 4, fontSize: 60, lineHeight: 64, letterSpacing: -2.1 }} />
+        <Txt style={{ marginTop: 6, color: "rgba(255, 255, 255, 0.8)", fontSize: 15, lineHeight: 20 }}>{phrase}</Txt>
+      </View>
+
+      <View style={{ marginTop: 20, flexDirection: "row", gap: 8 }}>
+        {stat(p.postsAboutCount, "post", p.isPrivate ? undefined : () => onTab("su"))}
+        {stat(p.friendsCount, p.friendsCount === 1 ? "amico" : "amici", isMe ? () => router.navigate("/amici") : undefined)}
+        {isMe ? stat(p.postsWrittenCount, p.postsWrittenCount === 1 ? "scritto" : "scritti", () => onTab("scritti")) : null}
+      </View>
+
+      {!isMe ? (
+        <View style={{ marginTop: 16 }}>
+          {p.friendship === "friends" ? <Button title={`Crea un post su ${first}`} onPress={() => router.push(`/nuovo?persona=${p.user.id}`)} style={{ minHeight: 44 }} /> : null}
+          {p.friendship === "none" || p.friendship === "incoming" ? (
+            <Button title={p.friendship === "incoming" ? `Accetta la richiesta di ${first}` : "Aggiungi agli amici"} loading={friend.isPending} onPress={act} style={{ minHeight: 44 }} />
+          ) : null}
+          {p.friendship === "outgoing" ? <Txt style={{ textAlign: "center", fontSize: 14, color: hero.muted }}>Richiesta di amicizia inviata</Txt> : null}
+        </View>
+      ) : null}
+    </View>
+  );
+}
+
+/** Profilo privato: il pulsante per l'amicizia sta già nel riquadro scuro. */
+function PrivateNotice({ p, first }: { p: UserProfile; first: string }) {
+  const why =
+    p.friendship === "outgoing"
+      ? `Hai chiesto l'amicizia a ${first}: quando accetta vedi i post su ${first} e l'andamento della sua aura.`
+      : p.friendship === "incoming"
+        ? `Accetta la richiesta di ${first} per vedere i post su ${first} e l'andamento della sua aura.`
+        : `Diventa amico di ${first} per vedere i post su ${first} e l'andamento della sua aura.`;
+  return (
+    <EmptyState emoji="🔒" title="Profilo privato">
+      {why}
+    </EmptyState>
+  );
+}
+
+/** Selettore a segmenti con la pillola bianca (Segmented della webapp). */
+function Segmented({ value, onChange, options }: { value: ProfileTab; onChange: (t: ProfileTab) => void; options: Array<{ value: ProfileTab; label: string }> }) {
+  const c = useColors();
+  return (
+    <View accessibilityRole="radiogroup" style={{ flexDirection: "row", borderRadius: 999, backgroundColor: c.inkSoft, padding: 4, marginBottom: 16 }}>
+      {options.map((o) => {
+        const on = o.value === value;
+        return (
+          <Pressable
+            key={o.value}
+            onPress={() => onChange(o.value)}
+            accessibilityRole="radio"
+            accessibilityState={{ checked: on }}
+            style={{
+              flex: 1,
+              minHeight: 40,
+              borderRadius: 999,
+              alignItems: "center",
+              justifyContent: "center",
+              paddingHorizontal: 8,
+              backgroundColor: on ? (c.scheme === "dark" ? "#403c4b" : "#ffffff") : "transparent",
+              boxShadow: on ? "0 1px 2px rgba(0, 0, 0, 0.1), 0 4px 12px -4px rgba(0, 0, 0, 0.16)" : undefined,
+            }}
+          >
+            <Txt numberOfLines={1} style={[font, { fontWeight: "600", color: on ? c.ink : c.muted }]}>
+              {o.label}
+            </Txt>
+          </Pressable>
+        );
+      })}
+    </View>
+  );
+}
+
+/** I post su di lui (o scritti da te), a griglia. */
+function PostsTab({ p, first, by }: { p: UserProfile; first: string; by: "about" | "author" }) {
+  const isMe = p.friendship === "self";
+  const feed = useFeed(by === "about" ? { user: p.user.id } : { author: p.user.id });
+  const posts = feed.data?.pages.flatMap((pg) => pg.items) ?? [];
+  if (feed.isPending)
+    return (
+      <View style={{ alignItems: "center", paddingVertical: 40 }}>
+        <Spinner />
+      </View>
+    );
+  if (feed.isError) return <ErrorBox message={feed.error.message} onRetry={() => void feed.refetch()} />;
+  if (posts.length === 0)
+    return by === "author" ? (
+      <EmptyState emoji="✍️" title="Non hai ancora scritto post">
+        Tocca + quando un amico fa qualcosa di epico (o di imbarazzante).
+      </EmptyState>
+    ) : isMe ? (
+      <EmptyState emoji="🫥" title="Ancora nessun post su di te">
+        Quando un amico scrive qualcosa su di te, lo trovi qui.
+      </EmptyState>
+    ) : (
+      <EmptyState emoji="🫙" title={`Ancora nessun post su ${first}`}>
+        {`Scrivine uno tu: tocca «Crea un post su ${first}».`}
+      </EmptyState>
+    );
+  return (
+    <>
+      <PostGrid posts={posts} by={by} />
+      {feed.hasNextPage ? (
+        <Button variant="secondary" title="Mostra altri" loading={feed.isFetchingNextPage} onPress={() => void feed.fetchNextPage()} style={{ marginTop: 16 }} />
+      ) : null}
+    </>
+  );
+}
+
+/** L'andamento dell'aura in questa stagione e i record (AuraTab della webapp). */
+function AuraTab({ p }: { p: UserProfile }) {
+  const c = useColors();
+  const records = [
+    { label: "Miglior guadagno", icon: "🚀", rec: p.bestGain },
+    { label: "Peggior perdita", icon: "💀", rec: p.worstLoss },
+  ];
+  return (
+    <>
+      <Section title="Aura nel tempo">
+        <View style={{ borderRadius: 16, backgroundColor: c.card, padding: 16 }}>
+          <AuraChart points={p.history} />
+        </View>
+      </Section>
+      <Section title="Record">
+        <View style={{ borderRadius: 16, backgroundColor: c.card, overflow: "hidden" }}>
+          {records.map(({ label, icon, rec }, i) => {
+            const row = (
+              <>
+                <Txt style={{ width: 32, textAlign: "center", fontSize: 22 }}>{icon}</Txt>
+                <Txt style={{ flex: 1, minWidth: 0, fontWeight: "600" }}>{label}</Txt>
+                {rec ? <AuraNumber value={rec.delta} style={{ fontSize: 18 }} /> : <Txt style={{ color: c.muted }}>ancora nessuno</Txt>}
+                {rec ? <ChevronRightIcon size={20} color={c.muted} /> : null}
+              </>
+            );
+            const style = { minHeight: 56, flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: 16, paddingVertical: 12, borderTopWidth: i > 0 ? 1 : 0, borderTopColor: c.line } as const;
+            return rec ? (
+              <Pressable key={label} onPress={() => router.push(`/p/${rec.postId}`)} accessibilityRole="link" style={({ pressed }) => [style, pressed && { backgroundColor: c.fill }]}>
+                {row}
+              </Pressable>
+            ) : (
+              <View key={label} style={style}>
+                {row}
+              </View>
+            );
+          })}
+        </View>
+      </Section>
+    </>
+  );
+}

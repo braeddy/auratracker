@@ -70,7 +70,7 @@ describe("classifica dei gruppi e profilo", () => {
     expect([ea.rank, ea.weekAgoRank, ea.weekAgoAura]).toEqual([2, 1, "100"]);
   });
 
-  it("profilo: totale, storico, miglior guadagno e peggior perdita; visibile ad amici e compagni di gruppo", async () => {
+  it("profilo: totale, storico, miglior guadagno e peggior perdita; privato per chi non è amico", async () => {
     const [a, b, c, d] = await circle(4);
     await closedPost(a!, [b!, c!], d!.id, "100");
     const best = await closedPost(a!, [b!, c!], d!.id, "1000");
@@ -87,12 +87,28 @@ describe("classifica dei gruppi e profilo", () => {
     expect(prof.worstLoss).toEqual({ postId: worst.id, delta: "-999" });
     expect((await d!.get<UserProfile>(`/users/${d!.id}/profile`)).body.friendship).toBe("self");
 
+    expect(prof.isPrivate).toBe(false);
+
+    // chi non è amico (dalla 2.14.0) vede il profilo privato: aura e numeri, niente storico né record
     const stranger = await newUser();
-    expect((await stranger.get(`/users/${d!.id}/profile`)).status).toBe(403);
-    // nello stesso gruppo (ma non amici): il profilo si vede
+    const priv = (await stranger.get<UserProfile>(`/users/${d!.id}/profile`)).body;
+    expect(priv.friendship).toBe("none");
+    expect(priv.isPrivate).toBe(true);
+    expect(priv.aura).toBe(prof.aura);
+    expect([priv.friendsCount, priv.postsAboutCount, priv.postsWrittenCount]).toEqual([3, 4, 0]);
+    expect([priv.history, priv.bestGain, priv.worstLoss]).toEqual([[], null, null]);
+    expect((await stranger.get<{ items: unknown[] }>(`/feed?user=${d!.id}`)).body.items).toEqual([]);
+    // anche con la richiesta inviata, o nello stesso gruppo, resta privato finché non si è amici
+    await stranger.post(`/friends/${d!.id}`);
+    expect((await stranger.get<UserProfile>(`/users/${d!.id}/profile`)).body).toMatchObject({ friendship: "outgoing", isPrivate: true });
     const g = (await d!.post<{ group: GroupDetail }>("/groups", { name: "Insieme" })).body.group;
     await stranger.post(`/invites/${g.inviteCode}/join`);
-    expect((await stranger.get<UserProfile>(`/users/${d!.id}/profile`)).body.friendship).toBe("none");
+    expect((await stranger.get<UserProfile>(`/users/${d!.id}/profile`)).body.isPrivate).toBe(true);
+    // accettata la richiesta il profilo si apre
+    await d!.post(`/friends/${stranger.id}`);
+    const open = (await stranger.get<UserProfile>(`/users/${d!.id}/profile`)).body;
+    expect([open.friendship, open.isPrivate, open.history.length]).toEqual(["friends", false, 5]);
+    expect((await stranger.get<{ items: unknown[] }>(`/feed?user=${d!.id}`)).body.items).toHaveLength(4);
   });
 
   it("profilo social: numero di amici, post su di lui contati tra quelli visibili; gli «scritti» solo nel proprio profilo", async () => {

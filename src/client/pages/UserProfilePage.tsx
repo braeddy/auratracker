@@ -38,6 +38,7 @@ export function MyProfilePage() {
 /**
  * Profilo come in un social: foto, nome, aura e i numeri (post, amici e, solo nel tuo, scritti) nel riquadro scuro,
  * poi i post che riguardano la persona, quelli che hai scritto tu (solo nel tuo profilo) e l'andamento dell'aura.
+ * Chi non è amico (dalla 2.14.0) vede solo il riquadro scuro e «Profilo privato».
  */
 function ProfileView({ userId }: { userId: string }) {
   const profile = useUserProfile(userId);
@@ -88,40 +89,64 @@ function ProfileView({ userId }: { userId: string }) {
       <Page>
         <ProfileHero p={p} first={first} onTab={setTab} />
 
-        <div className="mb-4">
-          <Segmented
-            label="Cosa vedere"
-            value={shown}
-            onChange={setTab}
-            options={[
-              { value: "su", label: isMe ? "Su di te" : `Su ${first}` },
-              ...(isMe ? [{ value: "scritti" as const, label: "Scritti" }] : []),
-              { value: "aura", label: "Aura" },
-            ]}
-          />
-        </div>
-
-        {shown === "aura" ? (
-          <AuraTab p={p} />
+        {p.isPrivate ? (
+          <PrivateNotice p={p} first={first} />
         ) : (
-          <PostsTab
-            userId={p.user.id}
-            by={shown === "scritti" ? "author" : "about"}
-            empty={
-              shown === "scritti"
-                ? { emoji: "✍️", title: "Non hai ancora scritto post", text: "Tocca + e racconta cosa ha combinato un tuo amico." }
-                : isMe
-                  ? { emoji: "🫙", title: "Ancora nessun post su di te", text: "Quando un amico scrive su di te, lo trovi qui." }
-                  : {
-                      emoji: "🫙",
-                      title: `Ancora nessun post su ${first}`,
-                      text: p.friendship === "friends" ? `Scrivine uno tu: tocca «Crea un post su ${first}».` : `Vedi i post su ${first} quando siete amici.`,
-                    }
-            }
-          />
+          <>
+            <div className="mb-4">
+              <Segmented
+                label="Cosa vedere"
+                value={shown}
+                onChange={setTab}
+                options={[
+                  { value: "su", label: isMe ? "Su di te" : `Su ${first}` },
+                  ...(isMe ? [{ value: "scritti" as const, label: "Scritti" }] : []),
+                  { value: "aura", label: "Aura" },
+                ]}
+              />
+            </div>
+
+            {shown === "aura" ? (
+              <AuraTab p={p} />
+            ) : (
+              <PostsTab
+                userId={p.user.id}
+                by={shown === "scritti" ? "author" : "about"}
+                empty={
+                  shown === "scritti"
+                    ? { emoji: "✍️", title: "Non hai ancora scritto post", text: "Tocca + e racconta cosa ha combinato un tuo amico." }
+                    : isMe
+                      ? { emoji: "🫙", title: "Ancora nessun post su di te", text: "Quando un amico scrive su di te, lo trovi qui." }
+                      : {
+                          emoji: "🫙",
+                          title: `Ancora nessun post su ${first}`,
+                          text: p.friendship === "friends" ? `Scrivine uno tu: tocca «Crea un post su ${first}».` : `Vedi i post su ${first} quando siete amici.`,
+                        }
+                }
+              />
+            )}
+          </>
         )}
       </Page>
     </>
+  );
+}
+
+/**
+ * Profilo privato (dalla 2.14.0): chi non è amico vede solo il riquadro scuro, senza post, grafico e record.
+ * Il pulsante per l'amicizia sta già nel riquadro.
+ */
+function PrivateNotice({ p, first }: { p: UserProfile; first: string }) {
+  const why =
+    p.friendship === "outgoing"
+      ? `Hai chiesto l'amicizia a ${first}: quando accetta vedi i post su ${first} e l'andamento della sua aura.`
+      : p.friendship === "incoming"
+        ? `Accetta la richiesta di ${first} per vedere i post su ${first} e l'andamento della sua aura.`
+        : `Diventa amico di ${first} per vedere i post su ${first} e l'andamento della sua aura.`;
+  return (
+    <EmptyState emoji="🔒" title="Profilo privato">
+      {why}
+    </EmptyState>
   );
 }
 
@@ -175,9 +200,13 @@ function ProfileHero({ p, first, onTab }: { p: UserProfile; first: string; onTab
       </div>
 
       <div className={cx("mt-5 grid gap-2", isMe ? "grid-cols-3" : "grid-cols-2")}>
-        <button type="button" className={tile} onClick={() => onTab("su")} aria-label={`${p.postsAboutCount} post su ${isMe ? "di te" : first}`}>
-          {stat(p.postsAboutCount, "post")}
-        </button>
+        {p.isPrivate ? (
+          <div className={cx(tile, "hover:bg-white/10 active:scale-100")}>{stat(p.postsAboutCount, "post")}</div>
+        ) : (
+          <button type="button" className={tile} onClick={() => onTab("su")} aria-label={`${p.postsAboutCount} post su ${isMe ? "di te" : first}`}>
+            {stat(p.postsAboutCount, "post")}
+          </button>
+        )}
         {isMe ? (
           <Link to="/amici" className={tile} aria-label={`${p.friendsCount} amici`}>
             {stat(p.friendsCount, p.friendsCount === 1 ? "amico" : "amici")}

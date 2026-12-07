@@ -2,13 +2,14 @@ import { joinNames } from "@shared/people";
 import { useQueryClient } from "@tanstack/react-query";
 import { router, useLocalSearchParams } from "expo-router";
 import { useEffect, useRef, useState } from "react";
-import { Alert, Keyboard, ScrollView, View, useWindowDimensions, type ScrollViewInstance } from "react-native";
+import { Alert, Keyboard, Pressable, ScrollView, View, useWindowDimensions, type ScrollViewInstance } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Comments } from "@/components/comments";
 import { AuraNumber, GiveArea, PostHeader, PostMedia, ReactionBar } from "@/components/post-card";
 import { Avatar, Button, ErrorBox, heroSurface, Section, Spinner, TOP_BAR_HEIGHT, TopBar, Txt } from "@/components/ui";
 import { useCurrentUser } from "@/lib/auth";
 import { markPostSeen, useDeletePost, useGivers, usePost } from "@/lib/feed";
+import { useOpenProfile } from "@/lib/profile-link";
 import { hero, useColors, useWall } from "@/theme/colors";
 
 /**
@@ -21,6 +22,7 @@ export default function PostScreen() {
   const c = useColors();
   const wall = useWall();
   const me = useCurrentUser();
+  const openProfile = useOpenProfile();
   const qc = useQueryClient();
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
@@ -88,7 +90,7 @@ export default function PostScreen() {
         ) : p ? (
           <>
             <View style={[heroSurface, { marginBottom: 24 }]}>
-              <PostHeader post={p} onDark />
+              <PostHeader post={p} onDark linkNames />
               <View style={{ marginTop: 20 }}>
                 <Txt style={{ color: hero.muted }}>{total >= 0n ? "Aura guadagnata" : "Aura persa"}</Txt>
                 <AuraNumber
@@ -138,14 +140,26 @@ export default function PostScreen() {
               {givers.data && givers.data.length > 0 ? (
                 <View style={{ borderRadius: 16, backgroundColor: c.card, overflow: "hidden" }}>
                   {givers.data.map((v, i) => (
-                    <View
+                    <Pressable
                       key={v.user.id}
-                      style={{ minHeight: 56, paddingHorizontal: 16, paddingVertical: 12, flexDirection: "row", alignItems: "center", gap: 12, borderTopWidth: i ? 1 : 0, borderTopColor: c.line }}
+                      onPress={() => openProfile(v.user.id)}
+                      accessibilityRole="link"
+                      style={({ pressed }) => ({
+                        minHeight: 56,
+                        paddingHorizontal: 16,
+                        paddingVertical: 12,
+                        flexDirection: "row",
+                        alignItems: "center",
+                        gap: 12,
+                        borderTopWidth: i ? 1 : 0,
+                        borderTopColor: c.line,
+                        backgroundColor: pressed ? c.fill : undefined,
+                      })}
                     >
                       <Avatar user={v.user} size={36} />
                       <Txt style={{ flex: 1, minWidth: 0, fontWeight: "600" }}>{v.user.displayName}</Txt>
                       <AuraNumber value={v.value} style={{ maxWidth: "55%", textAlign: "right", fontSize: 18 }} />
-                    </View>
+                    </Pressable>
                   ))}
                 </View>
               ) : null}
