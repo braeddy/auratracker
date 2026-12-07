@@ -6,7 +6,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { SettingsIcon } from "@/components/icons";
 import { AuraNumber } from "@/components/post-card";
 import { PostGrid } from "@/components/post-grid";
-import { Avatar, EmptyState, ErrorBox, RoundButton, Spinner, TOP_BAR_HEIGHT, TopBar, Txt, useTabBarSpace } from "@/components/ui";
+import { Avatar, EmptyState, ErrorBox, heroSurface, RoundButton, Spinner, TOP_BAR_HEIGHT, TopBar, Txt, useTabBarSpace } from "@/components/ui";
 import { useAuth, useCurrentUser } from "@/lib/auth";
 import { useFeed, useProfile } from "@/lib/feed";
 import { font, hero, useColors } from "@/theme/colors";
@@ -28,20 +28,7 @@ function ProfileHero({ p, onTab }: { p: UserProfile; onTab: (t: Tab) => void }) 
     </Pressable>
   );
   return (
-    <View
-      style={{
-        borderRadius: 32,
-        padding: 20,
-        paddingTop: 24,
-        marginBottom: 16,
-        experimental_backgroundImage: [
-          `radial-gradient(110% 85% at 100% 0%, ${hero.glowA}, transparent 58%)`,
-          `radial-gradient(90% 75% at 0% 100%, ${hero.glowB}, transparent 62%)`,
-          `linear-gradient(160deg, ${hero.from}, ${hero.to})`,
-        ].join(", "),
-        boxShadow: "inset 0 1px 0 rgba(255, 255, 255, 0.16), inset 0 0 0 1px rgba(255, 255, 255, 0.06), 0 3px 8px -4px rgba(20, 10, 50, 0.35)",
-      }}
-    >
+    <View style={[heroSurface, { marginBottom: 16 }]}>
       <View style={{ flexDirection: "row", alignItems: "center", gap: 16 }}>
         <View style={{ borderRadius: 46, borderWidth: 4, borderColor: "rgba(255, 255, 255, 0.15)" }}>
           <Avatar user={p.user} size={84} />

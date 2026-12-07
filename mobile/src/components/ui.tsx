@@ -20,8 +20,9 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { get } from "@/lib/api";
 import { fileUrl } from "@/lib/config";
 import { getToken } from "@/lib/token";
-import { font, useColors } from "@/theme/colors";
-import { BellIcon, LoaderIcon } from "./icons";
+import { font, hero, useColors } from "@/theme/colors";
+import { router } from "expo-router";
+import { BackIcon, BellIcon, LoaderIcon } from "./icons";
 
 /**
  * Componenti di base, copiati dalla webapp (src/client/components/ui.tsx e STILE-AURA.md):
@@ -131,9 +132,9 @@ export function Spinner({ size = 24, color }: { size?: number; color?: string })
   );
 }
 
-type Variant = "primary" | "secondary" | "dark";
+type Variant = "primary" | "secondary" | "dark" | "danger";
 
-/** Pulsante a pillola (Button della webapp): primary = vetro viola, secondary = grigio, dark = scuro. */
+/** Pulsante a pillola (Button della webapp): primary = vetro viola, secondary = grigio, dark = scuro, danger = rosso tenue. */
 export function Button({
   title,
   onPress,
@@ -153,8 +154,8 @@ export function Button({
 }) {
   const c = useColors();
   const inactive = loading || disabled;
-  const look: ViewStyle = variant === "primary" ? glassTint : { backgroundColor: variant === "dark" ? c.ink : c.inkSoft };
-  const color = variant === "primary" ? "#fff" : variant === "dark" ? c.canvas : c.ink;
+  const look: ViewStyle = variant === "primary" ? glassTint : { backgroundColor: variant === "dark" ? c.ink : variant === "danger" ? c.badSoft : c.inkSoft };
+  const color = variant === "primary" ? "#fff" : variant === "dark" ? c.canvas : variant === "danger" ? c.badInk : c.ink;
   return (
     <Pressable
       onPress={onPress}
@@ -287,7 +288,26 @@ export function NotificationBell() {
  * sfondo quando si scorre (`scrolled`). A sinistra `left` o il titolo grande nella barra (Amici, Classifica),
  * al centro il titolo piccolo, a destra `right` e la campanella.
  */
-export function TopBar({ title, left, right, titleInBar = false, smallTitle = false, scrolled }: { title: string; left?: ReactNode; right?: ReactNode; titleInBar?: boolean; smallTitle?: boolean; scrolled: boolean }) {
+export function TopBar({
+  title,
+  left,
+  right,
+  titleInBar = false,
+  smallTitle = false,
+  back = false,
+  bell = true,
+  scrolled,
+}: {
+  title: string;
+  left?: ReactNode;
+  right?: ReactNode;
+  titleInBar?: boolean;
+  smallTitle?: boolean;
+  /** Freccia «Indietro» a sinistra (pagine aperte da un'altra, come il post). */
+  back?: boolean;
+  bell?: boolean;
+  scrolled: boolean;
+}) {
   const c = useColors();
   const insets = useSafeAreaInsets();
   return (
@@ -313,6 +333,10 @@ export function TopBar({ title, left, right, titleInBar = false, smallTitle = fa
             <Txt accessibilityRole="header" numberOfLines={1} style={{ fontSize: 32, lineHeight: 40, fontWeight: "800", letterSpacing: -0.8 }}>
               {title}
             </Txt>
+          ) : back ? (
+            <RoundButton label="Indietro" onPress={() => (router.canGoBack() ? router.back() : router.replace("/"))}>
+              <BackIcon size={24} color={c.ink} />
+            </RoundButton>
           ) : (
             left
           )}
@@ -324,9 +348,36 @@ export function TopBar({ title, left, right, titleInBar = false, smallTitle = fa
         ) : null}
         <View style={{ flexDirection: "row", gap: 8 }}>
           {right}
-          <NotificationBell />
+          {bell ? <NotificationBell /> : null}
         </View>
       </View>
+    </View>
+  );
+}
+
+/** Il riquadro scuro con la luce dentro (.hero-surface): uno solo per pagina, in cima. */
+export const heroSurface: ViewStyle = {
+  borderRadius: 32,
+  padding: 20,
+  paddingTop: 24,
+  experimental_backgroundImage: [
+    `radial-gradient(110% 85% at 100% 0%, ${hero.glowA}, transparent 58%)`,
+    `radial-gradient(90% 75% at 0% 100%, ${hero.glowB}, transparent 62%)`,
+    `linear-gradient(160deg, ${hero.from}, ${hero.to})`,
+  ].join(", "),
+  boxShadow: "inset 0 1px 0 rgba(255, 255, 255, 0.16), inset 0 0 0 1px rgba(255, 255, 255, 0.06), 0 3px 8px -4px rgba(20, 10, 50, 0.35)",
+};
+
+/** Sezione con il titolo piccolo in grassetto sopra (Section della webapp). */
+export function Section({ title, children, style }: { title?: string; children: ReactNode; style?: StyleProp<ViewStyle> }) {
+  return (
+    <View style={[{ marginBottom: 24 }, style]}>
+      {title ? (
+        <Txt accessibilityRole="header" style={{ marginBottom: 8, paddingHorizontal: 4, fontSize: 18, lineHeight: 22, fontWeight: "700" }}>
+          {title}
+        </Txt>
+      ) : null}
+      {children}
     </View>
   );
 }

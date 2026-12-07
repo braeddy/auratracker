@@ -2,7 +2,8 @@ import { formatFull } from "@shared/aura";
 import { joinNames } from "@shared/people";
 import type { Post } from "@shared/types";
 import { Image } from "expo-image";
-import { Text, View } from "react-native";
+import { router } from "expo-router";
+import { Pressable, Text, View } from "react-native";
 import { formatCompact } from "@/lib/format";
 import { font, useColors } from "@/theme/colors";
 import { VideoIcon } from "./icons";
@@ -17,9 +18,14 @@ export function PostGrid({ posts, by }: { posts: Post[]; by: "about" | "author" 
   return (
     <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
       {posts.map((post) => (
-        <View key={post.id} style={{ width: "32.2%", aspectRatio: 1 }}>
+        // un tocco apre il post (/p/:id), come il Link della webapp
+        <Pressable
+          key={post.id}
+          onPress={() => router.push(`/p/${post.id}`)}
+          style={({ pressed }) => ({ width: "32.2%", aspectRatio: 1, opacity: pressed ? 0.85 : 1 })}
+        >
           <PostTile post={post} by={by} />
-        </View>
+        </Pressable>
       ))}
     </View>
   );
@@ -35,7 +41,7 @@ function PostTile({ post, by }: { post: Post; by: "about" | "author" }) {
   const kind = post.mediaType === "video" ? "Video" : post.imageUrl ? "Foto" : "Post";
   const pill = total > 0n ? { bg: c.upSoft, fg: c.upInk } : total < 0n ? { bg: c.downSoft, fg: c.downInk } : { bg: c.fillStrong, fg: c.muted };
   return (
-    <View accessible accessibilityLabel={`${kind} ${otherLabel}. ${formatFull(total, true)} aura`} style={{ flex: 1, borderRadius: 16, overflow: "hidden", backgroundColor: c.fill }}>
+    <View accessible accessibilityRole="link" accessibilityLabel={`${kind} ${otherLabel}. ${formatFull(total, true)} aura`} style={{ flex: 1, borderRadius: 16, overflow: "hidden", backgroundColor: c.fill }}>
       {post.imageUrl && post.mediaType !== "video" ? (
         <Image source={authSource(post.imageUrl)} style={{ flex: 1 }} contentFit="cover" transition={150} />
       ) : post.imageUrl ? (

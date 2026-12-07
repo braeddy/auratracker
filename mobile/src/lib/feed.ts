@@ -1,6 +1,9 @@
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient, type InfiniteData, type QueryClient } from "@tanstack/react-query";
-import type { Page, Post, UserProfile } from "@shared/types";
-import { del, get, put } from "./api";
+import type { Page, Post, UserProfile, VoteEntry } from "@shared/types";
+import { del, get, post as postJson, put } from "./api";
+
+/** Aggiornamento leggero di post e commenti aperti (FEED_POLL_MS della webapp). */
+export const POLL_MS = 25_000;
 
 /** Il feed: tutto (Home), i post su una persona (`user`) o scritti da lei (`author`). Stesse chiavi della PWA. */
 export function useFeed(filter: { user?: string; author?: string } = {}) {
@@ -29,12 +32,68 @@ export function useProfile(userId: string) {
   });
 }
 
-/** Sostituisce un post aggiornato in tutti i feed e nel dettaglio (come upsertPostInCache della webapp). */
-export function upsertPostInCache(qc: QueryClient, updated: Post) {
-  qc.setQueryData<Post>(["post", updated.id], (x) => (x ? updated : x));
+/** Applica una modifica a un post ovunque sia in cache: feed, profili e dettaglio (updatePostInCache della webapp). */
+export function updatePostInCache(qc: QueryClient, postId: string, fn: (p: Post) => Post) {
+  qc.setQueryData<Post>(["post", postId], (x) => (x ? fn(x) : x));
   qc.setQueriesData<InfiniteData<Page<Post>>>({ queryKey: ["feed"] }, (data) =>
-    data ? { ...data, pages: data.pages.map((p) => ({ ...p, items: p.items.map((x) => (x.id === updated.id ? updated : x)) })) } : data,
+    data ? { ...data, pages: data.pages.map((p) => ({ ...p, items: p.items.map((x) => (x.id === postId ? fn(x) : x)) })) } : data,
   );
+}
+
+/** Sostituisce un post aggiornato in tutti i feed e nel dettaglio. */
+export function upsertPostInCache(qc: QueryClient, updated: Post) {
+  updatePostInCache(qc, updated.id, () => updated);
+}
+
+/** Il post (GET /api/posts/:id). Parte da quello già nel feed, se c'è, così la pagina si apre subito. */
+export function usePost(postId: string) {
+  const qc = useQueryClient();
+  return useQuery<Post>({
+    queryKey: ["post", postId],
+    queryFn: ({ signal }) => get<{ post: Post }>(`/posts/${postId}`, signal).then((r) => r.post),
+    placeholderData: (): Post | undefined => {
+      for (const [, data] of qc.getQueriesData<InfiniteData<Page<Post>>>({ queryKey: ["feed"] })) {
+        const found = data?.pages.flatMap((p) => p.items).find((x) => x.id === postId);
+        if (found) return found;
+      }
+      return undefined;
+    },
+    refetchInterval: POLL_MS,
+  });
+}
+
+/** Chi ha dato quanta aura (GET /api/posts/:id/aura). */
+export function useGivers(postId: string) {
+  return useQuery({
+    queryKey: ["post", postId, "votes"],
+    queryFn: ({ signal }) => get<{ votes: VoteEntry[] }>(`/posts/${postId}/aura`, signal).then((r) => r.votes),
+  });
+}
+
+/** Elimina il tuo post: l'aura che ha portato viene tolta, insieme a commenti e reazioni. */
+export function useDeletePost() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (postId: string) => del(`/posts/${postId}`).then(() => postId),
+    onSuccess: (postId) => {
+      qc.removeQueries({ queryKey: ["post", postId] });
+      void qc.invalidateQueries({ queryKey: ["feed"] });
+      void qc.invalidateQueries({ queryKey: ["notifications"] });
+      void qc.invalidateQueries({ queryKey: ["profile"] });
+      void qc.invalidateQueries({ queryKey: ["leaderboard"] });
+    },
+  });
+}
+
+const seenPosts = new Set<string>();
+
+/** Aperto il post, le sue notifiche sono lette (POST /api/notifications/read, una volta per apertura dell'app). */
+export function markPostSeen(qc: QueryClient, postId: string) {
+  if (seenPosts.has(postId)) return;
+  seenPosts.add(postId);
+  postJson("/notifications/read", { postIds: [postId] })
+    .then(() => qc.invalidateQueries({ queryKey: ["notifications"] }))
+    .catch(() => seenPosts.delete(postId)); // riproverà la prossima volta
 }
 
 /** Dai, cambia (value) o togli (null) la tua aura su un post: PUT o DELETE /api/posts/:id/aura, come useGiveAura della webapp. */

@@ -3,22 +3,25 @@ import { joinNames } from "@shared/people";
 import { REACTIONS } from "@shared/schemas";
 import type { Post } from "@shared/types";
 import { Image } from "expo-image";
+import { router } from "expo-router";
 import { useVideoPlayer, VideoView } from "expo-video";
 import { useState } from "react";
 import { Alert, Pressable, Text, View, useWindowDimensions, type TextStyle } from "react-native";
 import { useCurrentUser } from "@/lib/auth";
 import { useGiveAura } from "@/lib/feed";
+import { useToggleReaction } from "@/lib/social";
 import { formatCompact } from "@/lib/format";
 import { timeAgo } from "@/lib/time";
-import { font, useColors } from "@/theme/colors";
+import { font, hero, useColors } from "@/theme/colors";
 import { CommentIcon, SparkIcon } from "./icons";
 import { AuraPicker, type VoteParse } from "./aura-picker";
+import { MediaViewer } from "./media-viewer";
 import { authSource, Avatar, Button, ErrorBox, Txt } from "./ui";
 
 /**
  * Scheda del post del feed, copiata da PostCard.tsx della webapp: persone e autore, testo, foto o video,
  * aura guadagnata o persa, la tua aura (da dare, cambiare o togliere, dalla 0.2.0), reazioni e commenti.
- * Reagire e commentare arrivano con le prossime fasi.
+ * Un tocco sulla scheda apre il post (/p/:id), tranne che su pulsanti, foto, video e modulo dell'aura.
  */
 const firstName = (name: string) => name.split(" ")[0]!;
 
@@ -35,12 +38,12 @@ export function AuraNumber({ value, style, up, down }: { value: string; style?: 
 }
 
 /** Foto profilo delle persone: una sola grande, o le prime due sovrapposte (con «+N» se sono di più). */
-function PeopleAvatars({ post }: { post: Post }) {
+function PeopleAvatars({ post, onDark }: { post: Post; onDark: boolean }) {
   const c = useColors();
   const [first, second] = post.people;
   if (!second) return <Avatar user={first!} size={52} />;
   const more = post.people.length - 2;
-  const ring = { borderWidth: 2, borderColor: c.card };
+  const ring = { borderWidth: 2, borderColor: onDark ? "#211a3a" : c.card };
   return (
     <View style={{ width: 52, height: 52 }}>
       <Avatar user={first!} size={36} style={[{ position: "absolute", top: 0, left: 0 }, ring]} />
@@ -54,15 +57,16 @@ function PeopleAvatars({ post }: { post: Post }) {
   );
 }
 
-function PostHeader({ post }: { post: Post }) {
+/** Persone del post, autore e quando. `onDark` nel riquadro scuro della pagina del post. */
+export function PostHeader({ post, onDark = false }: { post: Post; onDark?: boolean }) {
   const c = useColors();
   const sameUser = post.people.length === 1 && post.people[0]!.id === post.author.id;
   return (
     <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
-      <PeopleAvatars post={post} />
+      <PeopleAvatars post={post} onDark={onDark} />
       <View style={{ flex: 1, minWidth: 0 }}>
-        <Txt style={{ fontWeight: "600" }}>{joinNames(post.people.map((u) => u.displayName))}</Txt>
-        <Txt style={{ fontSize: 14, color: c.muted }}>
+        <Txt style={{ fontWeight: "600", color: onDark ? "#fff" : c.ink }}>{joinNames(post.people.map((u) => u.displayName))}</Txt>
+        <Txt style={{ fontSize: 14, color: onDark ? hero.muted : c.muted }}>
           {sameUser ? "su sé stesso" : `da ${post.author.displayName}`} · {timeAgo(post.createdAt)}
         </Txt>
       </View>
@@ -114,20 +118,31 @@ function PostVideo({ url }: { url: string }) {
 function PostPhoto({ url }: { url: string }) {
   const c = useColors();
   const { size, remember } = useMediaSize(url);
+  const [open, setOpen] = useState(false);
   return (
-    <Image
-      source={authSource(url)}
-      onLoad={(e) => remember(e.source.width, e.source.height)}
-      style={[size, { alignSelf: "center", marginTop: 12, borderRadius: 16, backgroundColor: c.fill }]}
-      contentFit="cover"
-      transition={150}
-      accessibilityLabel="Foto del post"
-    />
+    <>
+      <Pressable onPress={() => setOpen(true)} accessibilityRole="imagebutton" accessibilityLabel="Foto del post, apri a tutto schermo" style={{ alignSelf: "center", marginTop: 12 }}>
+        <Image
+          source={authSource(url)}
+          onLoad={(e) => remember(e.source.width, e.source.height)}
+          style={[size, { borderRadius: 16, backgroundColor: c.fill }]}
+          contentFit="cover"
+          transition={150}
+        />
+      </Pressable>
+      {open ? <MediaViewer url={url} label="Foto del post" onClose={() => setOpen(false)} /> : null}
+    </>
   );
 }
 
+/** Foto (si apre a tutto schermo) o video (con i controlli del sistema), come PostMedia della webapp. */
+export function PostMedia({ post }: { post: Post }) {
+  if (!post.imageUrl) return null;
+  return post.mediaType === "video" ? <PostVideo url={post.imageUrl} /> : <PostPhoto url={post.imageUrl} />;
+}
+
 /** L'aura che il post ha portato finora. */
-function AuraSummary({ post }: { post: Post }) {
+export function AuraSummary({ post }: { post: Post }) {
   const c = useColors();
   const total = BigInt(post.auraTotal);
   return (
@@ -210,7 +225,8 @@ function GiveForm({ post, primary, onDone, onCancel }: { post: Post; primary: bo
     if (parsed.ok) give.mutate(parsed.value, { onSuccess: onDone });
   };
   return (
-    <View style={{ gap: 12 }}>
+    // i tocchi sul modulo (anche tra un pulsante e l'altro) non aprono il post
+    <View style={{ gap: 12 }} onStartShouldSetResponder={() => true}>
       <AuraPicker initial={post.myAura} onChange={setParsed} />
       {post.people.length > 1 ? (
         <Txt style={{ fontSize: 14, color: c.muted }}>
@@ -229,19 +245,23 @@ function GiveForm({ post, primary, onDone, onCancel }: { post: Post; primary: bo
   );
 }
 
-/** Reazioni (con i numeri) e commenti: per ora solo da vedere. */
-function ReactionsRow({ post }: { post: Post }) {
+/** Le cinque reazioni con i numeri: un tocco accende o spegne la tua (ReactionBar della webapp). */
+export function ReactionBar({ post }: { post: Post }) {
   const c = useColors();
+  const toggle = useToggleReaction(post);
   const counts = new Map(post.reactions.map((r) => [r.emoji, r]));
   return (
-    <View style={{ marginTop: 12, paddingTop: 12, borderTopWidth: 1, borderTopColor: c.line, flexDirection: "row", alignItems: "center", gap: 2 }}>
+    <View accessibilityRole="toolbar" accessibilityLabel="Reazioni" style={{ flexDirection: "row", alignItems: "center", gap: 2 }}>
       {REACTIONS.map((emoji) => {
         const r = counts.get(emoji);
         return (
-          <View
+          <Pressable
             key={emoji}
+            onPress={() => toggle.mutate(emoji)}
+            accessibilityRole="button"
+            accessibilityState={{ selected: !!r?.mine }}
             accessibilityLabel={`Reazione ${emoji}${r ? `, ${r.count}` : ""}`}
-            style={{
+            style={({ pressed }) => ({
               height: 44,
               minWidth: 44,
               borderRadius: 22,
@@ -251,22 +271,35 @@ function ReactionsRow({ post }: { post: Post }) {
               justifyContent: "center",
               gap: 4,
               backgroundColor: r?.mine ? c.brandSoft : r ? c.inkSoft : "transparent",
-              borderWidth: r?.mine ? 2 : 0,
-              borderColor: c.brand,
-            }}
+              // ring-2 ring-brand: fuori dal riquadro, come nella scelta dell'aura
+              boxShadow: r?.mine ? `0 0 0 2px ${c.brand}` : undefined,
+              transform: [{ scale: pressed ? 0.9 : 1 }],
+            })}
           >
             <Text style={{ fontSize: 18 }}>{emoji}</Text>
-            {r ? <Txt style={{ fontSize: 14, fontWeight: "600", color: r.mine ? c.brandInk : c.ink }}>{r.count}</Txt> : null}
-          </View>
+            {r ? <Txt style={{ fontSize: 14, fontWeight: "600", fontVariant: ["tabular-nums"], color: r.mine ? c.brandInk : c.ink }}>{r.count}</Txt> : null}
+          </Pressable>
         );
       })}
-      <View
+    </View>
+  );
+}
+
+/** Reazioni e, a destra, i commenti (un tocco apre il post). */
+function ReactionsRow({ post }: { post: Post }) {
+  const c = useColors();
+  return (
+    <View style={{ marginTop: 12, paddingTop: 12, borderTopWidth: 1, borderTopColor: c.line, flexDirection: "row", alignItems: "center" }}>
+      <ReactionBar post={post} />
+      <Pressable
+        onPress={() => router.push(`/p/${post.id}`)}
+        accessibilityRole="button"
         accessibilityLabel={post.commentCount > 0 ? `${post.commentCount} commenti` : "Commenti"}
-        style={{ marginLeft: "auto", minHeight: 44, minWidth: 44, paddingHorizontal: 8, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 4 }}
+        style={({ pressed }) => ({ marginLeft: "auto", minHeight: 44, minWidth: 44, borderRadius: 22, paddingHorizontal: 8, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 4, transform: [{ scale: pressed ? 0.9 : 1 }] })}
       >
         <CommentIcon size={20} color={c.brandInk} />
         {post.commentCount > 0 ? <Txt style={{ fontSize: 15, fontWeight: "600", color: c.brandInk }}>{post.commentCount}</Txt> : null}
-      </View>
+      </Pressable>
     </View>
   );
 }
@@ -275,7 +308,11 @@ export function PostCard({ post }: { post: Post }) {
   const c = useColors();
   const canStillGive = post.canGive && post.myAura === null;
   return (
-    <View style={{ borderRadius: 24, backgroundColor: c.card, padding: 16 }}>
+    <Pressable
+      onPress={() => router.push(`/p/${post.id}`)}
+      accessibilityHint="Apre il post"
+      style={({ pressed }) => ({ borderRadius: 24, backgroundColor: c.card, padding: 16, opacity: pressed ? 0.96 : 1 })}
+    >
       <View style={{ flexDirection: "row", alignItems: "flex-start", gap: 8 }}>
         <View style={{ flex: 1, minWidth: 0 }}>
           <PostHeader post={post} />
@@ -290,11 +327,11 @@ export function PostCard({ post }: { post: Post }) {
 
       {/* Dalla 2.9.0 un post può avere solo la foto o il video. */}
       {post.body ? (
-        <Txt selectable numberOfLines={6} style={{ marginTop: 12, lineHeight: 26 }}>
+        <Txt numberOfLines={6} style={{ marginTop: 12, lineHeight: 26 }}>
           {post.body}
         </Txt>
       ) : null}
-      {post.imageUrl ? post.mediaType === "video" ? <PostVideo url={post.imageUrl} /> : <PostPhoto url={post.imageUrl} /> : null}
+      <PostMedia post={post} />
 
       <View style={{ marginTop: 16, gap: 12 }}>
         <AuraSummary post={post} />
@@ -302,7 +339,7 @@ export function PostCard({ post }: { post: Post }) {
       </View>
 
       <ReactionsRow post={post} />
-    </View>
+    </Pressable>
   );
 }
 
