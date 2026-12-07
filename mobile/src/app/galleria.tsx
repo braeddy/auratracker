@@ -7,6 +7,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { CheckIcon, CloseIcon, ImageIcon } from "@/components/icons";
 import { EmptyState, glassTint, RoundButton, Spinner, TopBar, Txt } from "@/components/ui";
 import { deliverCapture } from "@/lib/capture";
+import { usePullRefresh } from "@/lib/use-pull-refresh";
 import { askGalleryAccess, fmtDuration, galleryAccess, galleryItemToMedia, loadGallery, type GalleryAccess, type GalleryFilter, type GalleryItem } from "@/lib/gallery";
 import { useColors, useWall } from "@/theme/colors";
 
@@ -126,6 +127,8 @@ export default function GalleryScreen() {
   }
 
   const top = insets.top + 60;
+  // tirando giù si rilegge la galleria (foto appena scattate o condivise)
+  const { refreshControl } = usePullRefresh(() => reload(filter), top);
   const bottom = Math.max(12, insets.bottom - 8);
   const ok = access === "granted" || access === "limited";
 
@@ -185,6 +188,7 @@ export default function GalleryScreen() {
             )
           }
           ListFooterComponent={loading ? <View style={{ paddingVertical: 24, alignItems: "center" }}><Spinner /></View> : undefined}
+          refreshControl={refreshControl}
           onEndReached={() => void more()}
           onEndReachedThreshold={1.5}
           onScroll={(e) => setScrolled(e.nativeEvent.contentOffset.y > 4)}

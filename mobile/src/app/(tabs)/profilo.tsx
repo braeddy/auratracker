@@ -1,13 +1,14 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
-import { ActionSheetIOS, Alert, Platform, RefreshControl, ScrollView, View } from "react-native";
+import { ActionSheetIOS, Alert, Platform, ScrollView, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { SettingsIcon } from "@/components/icons";
 import { ProfileBody } from "@/components/profile-view";
 import { ErrorBox, RoundButton, Spinner, TOP_BAR_HEIGHT, TopBar, useTabBarSpace } from "@/components/ui";
 import { useAuth, useCurrentUser } from "@/lib/auth";
 import { useProfile } from "@/lib/feed";
-import { brand, useColors } from "@/theme/colors";
+import { usePullRefresh } from "@/lib/use-pull-refresh";
+import { useColors } from "@/theme/colors";
 
 /**
  * Il tuo profilo, come /profilo della webapp (il contenuto è `ProfileBody`, condiviso con i profili degli altri).
@@ -22,13 +23,8 @@ export default function ProfileScreen() {
   const tabBarSpace = useTabBarSpace();
   const profile = useProfile(me.id);
   const [scrolled, setScrolled] = useState(false);
-  const [refreshing, setRefreshing] = useState(false);
   const top = insets.top + TOP_BAR_HEIGHT;
-
-  async function refresh() {
-    setRefreshing(true);
-    await Promise.all([qc.refetchQueries({ queryKey: ["profile", me.id] }), qc.refetchQueries({ queryKey: ["feed"], type: "active" })]).finally(() => setRefreshing(false));
-  }
+  const { refreshControl } = usePullRefresh(() => Promise.all([qc.refetchQueries({ queryKey: ["profile", me.id] }), qc.refetchQueries({ queryKey: ["feed"], type: "active" })]), top);
 
   function settings() {
     const out = () => void logout();
@@ -44,7 +40,7 @@ export default function ProfileScreen() {
       <ScrollView
         contentContainerStyle={{ paddingTop: top + 8, paddingHorizontal: 16, paddingBottom: tabBarSpace + 16 }}
         scrollIndicatorInsets={{ top: TOP_BAR_HEIGHT, bottom: tabBarSpace }}
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={c.brandInk} colors={[brand.hex]} progressViewOffset={top} />}
+        refreshControl={refreshControl}
         onScroll={(e) => setScrolled(e.nativeEvent.contentOffset.y > 2)}
         scrollEventThrottle={32}
       >

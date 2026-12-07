@@ -12,6 +12,7 @@ import { Avatar, EmptyState, ErrorBox, glassTint, Spinner, TOP_BAR_HEIGHT, TopBa
 import { useCurrentUser } from "@/lib/auth";
 import { useCaptureListener, type PickedMedia } from "@/lib/capture";
 import { useCreatePost, useFriends, useUploadPostMedia, type UploadedMedia } from "@/lib/compose";
+import { usePullRefresh } from "@/lib/use-pull-refresh";
 import { font, useColors, useWall, type Palette } from "@/theme/colors";
 
 const norm = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
@@ -30,6 +31,8 @@ export default function NewPostScreen() {
   const insets = useSafeAreaInsets();
   const me = useCurrentUser();
   const friends = useFriends();
+  // tirando giù si ricaricano gli amici (qualcuno ha appena accettato la richiesta)
+  const { refreshControl } = usePullRefresh(() => friends.refetch(), insets.top + TOP_BAR_HEIGHT);
   const create = useCreatePost();
   const { persona } = useLocalSearchParams<{ persona?: string }>();
   // Le persone del post, nell'ordine in cui le hai toccate (la prima è quella principale).
@@ -110,6 +113,7 @@ export default function NewPostScreen() {
           ref={scroll}
           contentContainerStyle={{ flexGrow: 1, paddingTop: insets.top + TOP_BAR_HEIGHT, paddingHorizontal: 16, paddingBottom: 8 }}
           scrollIndicatorInsets={{ top: TOP_BAR_HEIGHT }}
+          refreshControl={refreshControl}
           keyboardShouldPersistTaps="handled"
           keyboardDismissMode="interactive"
           onScroll={(e) => setScrolled(e.nativeEvent.contentOffset.y > 2)}

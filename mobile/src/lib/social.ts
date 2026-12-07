@@ -5,7 +5,7 @@ import { del, get, post, put } from "./api";
 import { POLL_MS, updatePostInCache } from "./feed";
 
 /** Commenti e reazioni, come src/client/api/social.ts della webapp (stesse chiavi e stesse API). */
-const commentsKey = (postId: string) => ["post", postId, "comments"] as const;
+export const commentsKey = (postId: string) => ["post", postId, "comments"] as const;
 
 export function useComments(postId: string) {
   return useQuery({

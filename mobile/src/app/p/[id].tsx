@@ -10,6 +10,8 @@ import { Avatar, Button, ErrorBox, heroSurface, Section, Spinner, TOP_BAR_HEIGHT
 import { useCurrentUser } from "@/lib/auth";
 import { markPostSeen, useDeletePost, useGivers, usePost } from "@/lib/feed";
 import { useOpenProfile } from "@/lib/profile-link";
+import { commentsKey } from "@/lib/social";
+import { usePullRefresh } from "@/lib/use-pull-refresh";
 import { hero, useColors, useWall } from "@/theme/colors";
 
 /**
@@ -48,6 +50,8 @@ export default function PostScreen() {
   }, [loaded, id, qc]);
 
   const top = insets.top + TOP_BAR_HEIGHT;
+  // tirando giù: il post, chi ha dato aura e i commenti
+  const { refreshControl } = usePullRefresh(() => Promise.all([post.refetch(), givers.refetch(), qc.refetchQueries({ queryKey: commentsKey(id) })]), top);
   const p = post.data;
 
   function confirmDelete() {
@@ -75,6 +79,7 @@ export default function PostScreen() {
         ref={scroll}
         contentContainerStyle={{ paddingTop: top, paddingHorizontal: 16, paddingBottom: insets.bottom + 24 }}
         scrollIndicatorInsets={{ top: TOP_BAR_HEIGHT }}
+        refreshControl={refreshControl}
         automaticallyAdjustKeyboardInsets
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="interactive"

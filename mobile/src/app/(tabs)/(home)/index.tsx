@@ -1,12 +1,13 @@
 import { useScrollToTop } from "expo-router";
 import { useEffect, useRef, useState } from "react";
-import { FlatList, RefreshControl, View } from "react-native";
+import { FlatList, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { PostCard } from "@/components/post-card";
 import { EmptyState, ErrorBox, Spinner, TOP_BAR_HEIGHT, TopBar, Txt, Wordmark, useTabBarSpace } from "@/components/ui";
 import { useCurrentUser } from "@/lib/auth";
 import { useFeed } from "@/lib/feed";
 import { onHomeRefresh } from "@/lib/home-refresh";
+import { usePullRefresh } from "@/lib/use-pull-refresh";
 import { useColors } from "@/theme/colors";
 
 /**
@@ -19,21 +20,16 @@ export default function HomeScreen() {
   const insets = useSafeAreaInsets();
   const tabBarSpace = useTabBarSpace();
   const feed = useFeed();
-  const [refreshing, setRefreshing] = useState(false);
   const [scrolled, setScrolled] = useState(false);
   const list = useRef<FlatList>(null);
   const posts = feed.data?.pages.flatMap((p) => p.items) ?? [];
   useScrollToTop(list);
 
-  async function refresh() {
-    setRefreshing(true);
-    await feed.refetch().finally(() => setRefreshing(false));
-  }
-
   // Tocco su «Home» quando sei già qui: torna in cima (useScrollToTop) e aggiorna.
-  useEffect(() => onHomeRefresh(() => void refresh()));
-
   const top = insets.top + TOP_BAR_HEIGHT;
+  const { refresh, refreshControl } = usePullRefresh(() => feed.refetch(), top);
+  useEffect(() => onHomeRefresh(() => void refresh()), [refresh]);
+
   return (
     <View style={{ flex: 1 }}>
       <FlatList
@@ -49,7 +45,7 @@ export default function HomeScreen() {
         scrollIndicatorInsets={{ top: TOP_BAR_HEIGHT, bottom: tabBarSpace }}
         onScroll={(e) => setScrolled(e.nativeEvent.contentOffset.y > 2)}
         scrollEventThrottle={32}
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={c.brandInk} colors={[c.brand]} progressViewOffset={top} />}
+        refreshControl={refreshControl}
         onEndReachedThreshold={0.6}
         onEndReached={() => {
           if (feed.hasNextPage && !feed.isFetchingNextPage) void feed.fetchNextPage();

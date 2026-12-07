@@ -2,7 +2,7 @@ import { joinNames } from "@shared/people";
 import type { FriendStatus, FriendSuggestion, UserPublic } from "@shared/types";
 import { useEffect, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { Alert, Platform, Pressable, RefreshControl, ScrollView, Share, TextInput, View } from "react-native";
+import { Alert, Platform, Pressable, ScrollView, Share, TextInput, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { FriendRow, RowList } from "@/components/friend-row";
 import { CloseIcon } from "@/components/icons";
@@ -10,6 +10,7 @@ import { showToast } from "@/components/toast";
 import { EmptyState, ErrorBox, Section, Spinner, TOP_BAR_HEIGHT, TopBar, Txt, useTabBarSpace } from "@/components/ui";
 import { useCurrentUser } from "@/lib/auth";
 import { friendKeys, readHiddenSuggestions, saveHiddenSuggestions, useFriendAction, useFriends, useFriendSuggestions, useUserSearch } from "@/lib/friends";
+import { usePullRefresh } from "@/lib/use-pull-refresh";
 import { font, useColors } from "@/theme/colors";
 
 /** L'indirizzo principale: si condivide sempre questo (APP_URL della webapp). */
@@ -36,21 +37,16 @@ export default function FriendsScreen() {
   const friends = useFriends();
   const searching = term.trim().replace(/^@/, "").length >= 2;
   const qc = useQueryClient();
-  const [refreshing, setRefreshing] = useState(false);
-
-  async function refresh() {
-    setRefreshing(true);
-    // friendKeys.all comprende amici, richieste, suggeriti e ricerche
-    await qc.refetchQueries({ queryKey: friendKeys.all, type: "active" }).finally(() => setRefreshing(false));
-  }
 
   const top = insets.top + TOP_BAR_HEIGHT;
+  // tirando giù: amici, richieste, suggeriti e ricerche (friendKeys.all), con la rotellina per almeno REFRESH_MIN_MS
+  const { refreshControl } = usePullRefresh(() => qc.refetchQueries({ queryKey: friendKeys.all, type: "active" }), top);
   return (
     <View style={{ flex: 1 }}>
       <ScrollView
         contentContainerStyle={{ paddingTop: top + 8, paddingHorizontal: 16, paddingBottom: tabBarSpace }}
         scrollIndicatorInsets={{ top: TOP_BAR_HEIGHT, bottom: tabBarSpace }}
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={c.brandInk} colors={[c.brand]} progressViewOffset={top} />}
+        refreshControl={refreshControl}
         onScroll={(e) => setScrolled(e.nativeEvent.contentOffset.y > 2)}
         scrollEventThrottle={32}
         keyboardShouldPersistTaps="handled"
