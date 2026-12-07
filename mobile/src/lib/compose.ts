@@ -1,6 +1,6 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import type { CreatePostInput } from "@shared/schemas";
-import type { FriendsOverview, Post } from "@shared/types";
+import type { Post } from "@shared/types";
 import { File } from "expo-file-system";
 import * as LegacyFS from "expo-file-system/legacy";
 import { ImageManipulator, SaveFormat } from "expo-image-manipulator";
@@ -12,14 +12,7 @@ import { getToken } from "./token";
 /** Come la webapp (src/client/api/uploads.ts): i video passano così come sono, fino a 50 MB. */
 export const MAX_VIDEO_MB = 50;
 
-/** Amici, richieste ricevute e inviate (GET /api/friends): stessa chiave della webapp. */
-export function useFriends() {
-  return useQuery({
-    queryKey: ["friends", "overview"],
-    queryFn: ({ signal }) => get<FriendsOverview>("/friends", signal),
-    refetchInterval: 60_000,
-  });
-}
+export { useFriends } from "./friends";
 
 /** Pubblica il post (POST /api/posts), poi il feed si ricarica. */
 export function useCreatePost() {
