@@ -453,9 +453,22 @@ scripts/             generazione delle icone PNG da SVG
 src/shared/          codice comune a client e server: aura (BigInt), schemi Zod, tipi
 src/worker/          Worker Hono: rotte /api (feed, post, amici, gruppi, notifiche…), servizi (voti, post, upload, push), cron
 src/client/          app React: pagine, componenti, hook delle API
+mobile/              app per iPhone e Android (Expo, dalla 2.13.0): dipendenze e configurazione sue
 test/                test Vitest eseguiti in workerd
 wrangler.jsonc       configurazione del Worker: D1, R2, cron, asset
 ```
+
+## App mobile (Expo, dalla 2.13.0)
+
+L'app per iPhone e Android sta in `mobile/` (React Native + Expo SDK 58, Expo Router). Usa le stesse API e il codice di `src/shared/` (non copiato) e ha lo stesso aspetto della webapp: stessi colori, stesso carattere, stessa barra in basso. Oggi c'è la fase 1: accesso, registrazione, il feed della Home in sola lettura e il tuo profilo; le altre schermate arrivano dopo. La PWA resta com'è.
+
+Per provarla nel simulatore di Xcode o nell'emulatore di Android Studio (le build si fanno sempre sul Mac, mai con i servizi cloud di Expo; Expo Go non basta, perché l'app usa moduli nativi suoi):
+
+1. Sul Mac: `cd mobile && npm install` (la prima volta).
+2. `LANG=en_US.UTF-8 npx expo run:ios` compila l'app con Xcode e la installa nel simulatore; `npx expo run:android` fa lo stesso con l'emulatore. Con un iPhone o un telefono Android collegato con il cavo si sceglie quello (`--device`).
+3. Dopo la prima volta, se cambia solo il codice JavaScript basta `npx expo start` e riaprire l'app: si ricompila solo quando cambiano i moduli nativi.
+
+L'app parla con `https://auratracker.it`. Per usare il worker locale: `EXPO_PUBLIC_API_URL=http://localhost:5173 npx expo run:ios` (con `npm run dev` nella radice; per un telefono vero l'indirizzo del Mac in rete al posto di `localhost` e `npm run dev -- --host`).
 
 ## Aspetto
 
@@ -469,8 +482,8 @@ L'interfaccia segue lo stile «Aura»: vetro come in iOS 26 solo su ciò che gal
 
 - **Password**: PBKDF2-SHA256, 100.000 iterazioni, con salt casuale.
 - **Limiti contro gli abusi** (reggono anche richieste in parallelo): login 5 tentativi per utente o 20 per IP ogni 15 minuti; registrazioni 10 all'ora per IP; codici invito 20 tentativi ogni 15 minuti; caricamenti di foto limitati per utente.
-- **Sessioni**: cookie `HttpOnly`, `Secure` e `SameSite=Lax`. Nel database c'è solo l'hash del token.
-- **Richieste da altri siti**: le scritture provenienti da altre origini vengono bloccate (CSRF).
+- **Sessioni**: cookie `HttpOnly`, `Secure` e `SameSite=Lax`. Nel database c'è solo l'hash del token. L'app mobile (dalla 2.13.0) riceve lo stesso token nella risposta (header `X-Aura-Client: app`), lo tiene nel portachiavi del telefono e lo manda in `Authorization: Bearer`.
+- **Richieste da altri siti**: le scritture provenienti da altre origini vengono bloccate (CSRF). Non quelle con `Authorization: Bearer` (l'app), che un altro sito non può aggiungere; con quell'header il cookie non conta.
 - **Header di sicurezza** su tutte le risposte. Le risposte delle API non vanno mai in cache, né nel browser né nel service worker.
 - **Contenuti degli utenti**: lunghezze massime su ogni testo, e i testi vengono mostrati sempre come testo semplice (mai HTML).
 - **Errori**: messaggi uniformi, in italiano.

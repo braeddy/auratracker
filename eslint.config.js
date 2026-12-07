@@ -4,7 +4,8 @@ import reactHooks from "eslint-plugin-react-hooks";
 import tseslint from "typescript-eslint";
 
 export default tseslint.config(
-  { ignores: ["dist", ".wrangler", "node_modules", "dev-dist", "src/worker/worker-configuration.d.ts"] },
+  // mobile/ (app Expo) ha la sua configurazione e le sue dipendenze: qui non si controlla.
+  { ignores: ["dist", ".wrangler", "node_modules", "dev-dist", "src/worker/worker-configuration.d.ts", "mobile"] },
   {
     extends: [js.configs.recommended, ...tseslint.configs.recommended],
     files: ["**/*.{ts,tsx,js,mjs}"],

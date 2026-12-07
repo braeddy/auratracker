@@ -1,6 +1,11 @@
 /** Novità dell'app, dalla più recente. Aggiornare insieme alla "version" in package.json. */
 export const CHANGELOG: Array<{ version: string; date: string; items: string[] }> = [
   {
+    version: "2.13.0",
+    date: "2026-12-07",
+    items: ["📱 Lavori in corso per l'app di AuraTracker per iPhone e Android: il server ora accetta anche l'accesso dall'app. Sul sito non cambia niente."],
+  },
+  {
     version: "2.12.1",
     date: "2026-12-06",
     items: ["🔔 Notifiche più affidabili, soprattutto su Android: a ogni apertura l'app ricontrolla che il telefono sia ancora iscritto e, se il server l'aveva perso, lo riscrive da sola."],

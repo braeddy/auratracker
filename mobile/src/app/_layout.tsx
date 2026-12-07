@@ -1,0 +1,65 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from "expo-router";
+import * as SplashScreen from "expo-splash-screen";
+import { useEffect, useState } from "react";
+import { StatusBar } from "expo-status-bar";
+import { View, useColorScheme } from "react-native";
+import { ApiError } from "@/lib/api";
+import { AuthProvider, useAuth } from "@/lib/auth";
+import { brand, useColors, useWall } from "@/theme/colors";
+
+SplashScreen.preventAutoHideAsync();
+
+function makeQueryClient() {
+  return new QueryClient({
+    defaultOptions: {
+      queries: {
+        staleTime: 15_000,
+        // Gli errori dell'API (404, 403…) non si ritentano; quelli di rete sì, due volte.
+        retry: (count, err) => (err instanceof ApiError && err.status > 0 ? false : count < 2),
+      },
+    },
+  });
+}
+
+function RootStack() {
+  const { status } = useAuth();
+  const scheme = useColorScheme();
+  const c = useColors();
+  const wall = useWall();
+
+  useEffect(() => {
+    if (status !== "loading") SplashScreen.hideAsync();
+  }, [status]);
+
+  if (status === "loading") return null;
+  const signedIn = status === "signedIn";
+  const theme = scheme === "dark" ? DarkTheme : DefaultTheme;
+  // Lo sfondo con le macchie di colore della webapp sta dietro a tutto: le schermate sono trasparenti.
+  return (
+    <View style={[{ flex: 1 }, wall]}>
+    <StatusBar style={scheme === "dark" ? "light" : "dark"} />
+    <ThemeProvider value={{ ...theme, colors: { ...theme.colors, primary: brand.hex, background: "transparent", card: c.card, text: c.ink } }}>
+      <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: "transparent" } }}>
+        <Stack.Protected guard={signedIn}>
+          <Stack.Screen name="(tabs)" />
+        </Stack.Protected>
+        <Stack.Protected guard={!signedIn}>
+          <Stack.Screen name="(auth)" />
+        </Stack.Protected>
+      </Stack>
+    </ThemeProvider>
+    </View>
+  );
+}
+
+export default function RootLayout() {
+  const [queryClient] = useState(makeQueryClient);
+  return (
+    <QueryClientProvider client={queryClient}>
+      <AuthProvider>
+        <RootStack />
+      </AuthProvider>
+    </QueryClientProvider>
+  );
+}

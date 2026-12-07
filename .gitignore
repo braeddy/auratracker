@@ -18,3 +18,12 @@ dev-dist
 
 # Documenti di lavoro personali: non vanno su GitHub
 prompt-auratracker.md
+prompt-app-mobile.md
+
+# App mobile (Expo): cartelle generate
+mobile/node_modules
+mobile/.expo
+mobile/dist
+mobile/ios
+mobile/android
+mobile/expo-env.d.ts

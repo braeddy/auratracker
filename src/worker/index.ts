@@ -2,6 +2,7 @@ import { Hono } from "hono";
 import { csrf } from "hono/csrf";
 import { secureHeaders } from "hono/secure-headers";
 import { errorBody, handleError } from "./lib/errors";
+import { bearerToken } from "./lib/session";
 import { requireAuth } from "./middleware/auth";
 import { adminRoutes } from "./routes/admin";
 import { authRoutes } from "./routes/auth";
@@ -39,7 +40,11 @@ const app = new Hono<AppEnv>().basePath("/api");
 
 app.use(secureHeaders());
 // Blocca le richieste di scrittura provenienti da altri siti (controllo dell'header Origin).
-app.use(csrf());
+// Non per l'app mobile (dalla 2.13.0): non manda Origin e si autentica con Authorization: Bearer,
+// un header che un altro sito non può aggiungere senza un preflight CORS (che qui non passa).
+// loadSession, con l'header Authorization, ignora il cookie: niente scorciatoie per chi ha solo il cookie.
+const csrfCheck = csrf();
+app.use((c, next) => (bearerToken(c) !== null ? next() : csrfCheck(c, next)));
 app.use(async (c, next) => {
   await next();
   // Le notifiche create da questa richiesta partono come push in background (non rallenta la risposta).

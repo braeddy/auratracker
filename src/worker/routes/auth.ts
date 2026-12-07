@@ -3,7 +3,7 @@ import { loginSchema, registerSchema } from "../../shared/schemas";
 import { DUMMY_CREDENTIALS, hashPassword, verifyPassword } from "../lib/crypto";
 import { ApiError } from "../lib/errors";
 import { clearLoginFailures, countLoginAttempt, hitLimit } from "../lib/ratelimit";
-import { createSession, destroySession, loadSession } from "../lib/session";
+import { createSession, destroySession, loadSession, wantsToken } from "../lib/session";
 import { readJson } from "../lib/validate";
 import { notifyNewUser } from "../services/telegram";
 import { toUserPublic, type UserRow } from "../types";
@@ -35,12 +35,14 @@ authRoutes.post("/register", async (c) => {
     }
     throw err;
   }
-  await createSession(c, id);
+  const asToken = wantsToken(c);
+  const token = await createSession(c, id, asToken);
   // Avviso al bot Telegram di monitoraggio (se configurato), senza rallentare la risposta.
   c.executionCtx.waitUntil(
     notifyNewUser(c.env, { username: input.username, displayName: input.displayName }).catch((err) => console.error("Telegram: avviso fallito", err)),
   );
-  return c.json({ user: toUserPublic({ id, username: input.username, display_name: input.displayName, avatar_key: null }) }, 201);
+  const user = toUserPublic({ id, username: input.username, display_name: input.displayName, avatar_key: null });
+  return c.json(asToken ? { user, token } : { user }, 201);
 });
 
 authRoutes.post("/login", async (c) => {
@@ -64,6 +66,8 @@ authRoutes.post("/login", async (c) => {
     throw new ApiError("UNAUTHORIZED", "Username o password non corretti.");
   }
   await clearLoginFailures(c.env.DB, ip, input.username);
+  // App mobile: il token nella risposta (va salvato nel portachiavi), niente cookie.
+  if (wantsToken(c)) return c.json({ user: toUserPublic(row), token: await createSession(c, row.id, true) });
   await createSession(c, row.id);
   return c.json({ user: toUserPublic(row) });
 });

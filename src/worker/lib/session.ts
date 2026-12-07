@@ -14,18 +14,41 @@ function cookieOptions(c: Context) {
   return { httpOnly: true, secure, sameSite: "Lax" as const, path: "/" };
 }
 
-export async function createSession<E extends { Bindings: Env }>(c: Context<E>, userId: string) {
+/**
+ * App mobile (dalla 2.13.0): con l'header `X-Aura-Client: app` login e registrazione restituiscono
+ * il token nella risposta invece del cookie, e l'app lo manda in `Authorization: Bearer <token>`.
+ * Il cookie della PWA resta identico.
+ */
+export const APP_CLIENT_HEADER = "x-aura-client";
+
+export function wantsToken(c: Context): boolean {
+  return c.req.header(APP_CLIENT_HEADER) === "app";
+}
+
+/** Il token dell'header `Authorization: Bearer …`; null se la richiesta non lo usa. */
+export function bearerToken(c: Context): string | null {
+  const auth = c.req.header("authorization");
+  if (!auth) return null;
+  const m = /^Bearer\s+(\S+)\s*$/i.exec(auth);
+  return m ? m[1]! : null;
+}
+
+/** Crea la sessione. Con `asToken` non scrive il cookie: restituisce il token (per l'app). */
+export async function createSession<E extends { Bindings: Env }>(c: Context<E>, userId: string, asToken = false): Promise<string> {
   const token = randomHex(32);
   const now = Date.now();
   const expiresAt = now + SESSION_TTL_MS;
   await c.env.DB.prepare("INSERT INTO sessions (id, user_id, created_at, expires_at) VALUES (?, ?, ?, ?)")
     .bind(await sha256Hex(token), userId, now, expiresAt)
     .run();
-  setCookie(c, SESSION_COOKIE, token, { ...cookieOptions(c), expires: new Date(expiresAt) });
+  if (!asToken) setCookie(c, SESSION_COOKIE, token, { ...cookieOptions(c), expires: new Date(expiresAt) });
+  return token;
 }
 
 export async function loadSession<E extends { Bindings: Env }>(c: Context<E>): Promise<SessionUser | null> {
-  const token = getCookie(c, SESSION_COOKIE);
+  // Con l'header Authorization conta solo quello (app mobile), mai il cookie.
+  const viaBearer = c.req.header("authorization") !== undefined;
+  const token = viaBearer ? bearerToken(c) : getCookie(c, SESSION_COOKIE);
   if (!token || !/^[0-9a-f]{64}$/.test(token)) return null;
   const id = await sha256Hex(token);
   const now = Date.now();
@@ -44,12 +67,12 @@ export async function loadSession<E extends { Bindings: Env }>(c: Context<E>): P
   if (row.expires_at - now < RENEW_THRESHOLD_MS) {
     const expiresAt = now + SESSION_TTL_MS;
     await c.env.DB.prepare("UPDATE sessions SET expires_at = ? WHERE id = ?").bind(expiresAt, id).run();
-    setCookie(c, SESSION_COOKIE, token, { ...cookieOptions(c), expires: new Date(expiresAt) });
+    if (!viaBearer) setCookie(c, SESSION_COOKIE, token, { ...cookieOptions(c), expires: new Date(expiresAt) });
   }
   return { ...toUserPublic(row), sessionId: id };
 }
 
 export async function destroySession<E extends { Bindings: Env }>(c: Context<E>, sessionId: string | null) {
   if (sessionId) await c.env.DB.prepare("DELETE FROM sessions WHERE id = ?").bind(sessionId).run();
-  deleteCookie(c, SESSION_COOKIE, cookieOptions(c));
+  if (c.req.header("authorization") === undefined) deleteCookie(c, SESSION_COOKIE, cookieOptions(c));
 }

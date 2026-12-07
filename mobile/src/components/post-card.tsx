@@ -1,0 +1,261 @@
+import { formatFull } from "@shared/aura";
+import { joinNames } from "@shared/people";
+import { REACTIONS } from "@shared/schemas";
+import type { Post } from "@shared/types";
+import { Image } from "expo-image";
+import { useVideoPlayer, VideoView } from "expo-video";
+import { useState } from "react";
+import { Alert, Pressable, Text, View, useWindowDimensions, type TextStyle } from "react-native";
+import { useCurrentUser } from "@/lib/auth";
+import { formatCompact } from "@/lib/format";
+import { timeAgo } from "@/lib/time";
+import { font, useColors } from "@/theme/colors";
+import { CommentIcon, SparkIcon } from "./icons";
+import { authSource, Avatar, Button, Txt } from "./ui";
+
+/**
+ * Scheda del post del feed, copiata da PostCard.tsx della webapp: persone e autore, testo, foto o video,
+ * aura guadagnata o persa, la tua aura, reazioni e commenti. Per ora in sola lettura (fase 1):
+ * dare aura, reagire e commentare arrivano con le prossime fasi.
+ */
+const firstName = (name: string) => name.split(" ")[0]!;
+
+/** Aura con il segno, verde se positiva e rossa se negativa (AuraNumber colored della webapp, formato compatto). */
+export function AuraNumber({ value, style, up, down }: { value: string; style?: TextStyle; up?: string; down?: string }) {
+  const c = useColors();
+  const v = BigInt(value);
+  const color = v > 0n ? (up ?? c.upInk) : v < 0n ? (down ?? c.downInk) : c.muted;
+  return (
+    <Text accessibilityLabel={`${formatFull(v, true)} aura`} style={[font, { color, fontWeight: "800", fontVariant: ["tabular-nums"] }, style]}>
+      {formatCompact(v, true)}
+    </Text>
+  );
+}
+
+/** Foto profilo delle persone: una sola grande, o le prime due sovrapposte (con «+N» se sono di più). */
+function PeopleAvatars({ post }: { post: Post }) {
+  const c = useColors();
+  const [first, second] = post.people;
+  if (!second) return <Avatar user={first!} size={52} />;
+  const more = post.people.length - 2;
+  const ring = { borderWidth: 2, borderColor: c.card };
+  return (
+    <View style={{ width: 52, height: 52 }}>
+      <Avatar user={first!} size={36} style={[{ position: "absolute", top: 0, left: 0 }, ring]} />
+      <Avatar user={second} size={36} style={[{ position: "absolute", right: 0, bottom: 0 }, ring]} />
+      {more > 0 ? (
+        <View style={[{ position: "absolute", right: -6, bottom: -6, minWidth: 24, height: 24, borderRadius: 12, paddingHorizontal: 4, backgroundColor: c.brand, alignItems: "center", justifyContent: "center" }, ring]}>
+          <Text style={[font, { color: "#fff", fontSize: 12, fontWeight: "700" }]}>+{more}</Text>
+        </View>
+      ) : null}
+    </View>
+  );
+}
+
+function PostHeader({ post }: { post: Post }) {
+  const c = useColors();
+  const sameUser = post.people.length === 1 && post.people[0]!.id === post.author.id;
+  return (
+    <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
+      <PeopleAvatars post={post} />
+      <View style={{ flex: 1, minWidth: 0 }}>
+        <Txt style={{ fontWeight: "600" }}>{joinNames(post.people.map((u) => u.displayName))}</Txt>
+        <Txt style={{ fontSize: 14, color: c.muted }}>
+          {sameUser ? "su sé stesso" : `da ${post.author.displayName}`} · {timeAgo(post.createdAt)}
+        </Txt>
+      </View>
+    </View>
+  );
+}
+
+/** Misure delle foto già viste: ridisegnate occupano subito il loro spazio. */
+const knownRatios = new Map<string, number>();
+
+/** Foto e video tengono le loro proporzioni: larghi al massimo quanto la scheda, alti al massimo min(75% dello schermo, 640). */
+function useMediaSize(url: string) {
+  const { width, height } = useWindowDimensions();
+  const [ratio, setRatio] = useState<number>(() => knownRatios.get(url) ?? 4 / 3);
+  const maxW = width - 64;
+  const maxH = Math.min(height * 0.75, 640);
+  const h = Math.min(maxW / ratio, maxH);
+  return {
+    size: { width: h * ratio, height: h },
+    remember: (w: number, hh: number) => {
+      if (!w || !hh) return;
+      knownRatios.set(url, w / hh);
+      setRatio(w / hh);
+    },
+  };
+}
+
+function PostVideo({ url }: { url: string }) {
+  const { size, remember } = useMediaSize(url);
+  const player = useVideoPlayer(authSource(url), (p) => {
+    p.loop = false;
+  });
+  return (
+    <VideoView
+      player={player}
+      style={[size, { alignSelf: "center", marginTop: 12, borderRadius: 16, overflow: "hidden", backgroundColor: "#000" }]}
+      contentFit="contain"
+      nativeControls
+      fullscreenOptions={{ enable: true }}
+      onFirstFrameRender={() => {
+        const track = player.videoTrack;
+        if (track) remember(track.size.width, track.size.height);
+      }}
+      accessibilityLabel="Video del post"
+    />
+  );
+}
+
+function PostPhoto({ url }: { url: string }) {
+  const c = useColors();
+  const { size, remember } = useMediaSize(url);
+  return (
+    <Image
+      source={authSource(url)}
+      onLoad={(e) => remember(e.source.width, e.source.height)}
+      style={[size, { alignSelf: "center", marginTop: 12, borderRadius: 16, backgroundColor: c.fill }]}
+      contentFit="cover"
+      transition={150}
+      accessibilityLabel="Foto del post"
+    />
+  );
+}
+
+/** L'aura che il post ha portato finora. */
+function AuraSummary({ post }: { post: Post }) {
+  const c = useColors();
+  const total = BigInt(post.auraTotal);
+  return (
+    <View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "flex-end", justifyContent: "space-between", columnGap: 16, rowGap: 4 }}>
+      <View>
+        <Txt style={{ fontSize: 14, color: c.muted }}>{total >= 0n ? "Aura guadagnata" : "Aura persa"}</Txt>
+        <AuraNumber value={post.auraTotal} style={{ fontSize: 28, lineHeight: 35, letterSpacing: -0.7 }} />
+      </View>
+      <Txt style={{ fontSize: 14, color: c.muted, fontVariant: ["tabular-nums"] }}>
+        {post.giversCount === 0 ? "ancora da nessuno" : `da ${post.giversCount} ${post.giversCount === 1 ? "amico" : "amici"}`}
+      </Txt>
+    </View>
+  );
+}
+
+/** La tua aura sul post, o chi può darla, come GiveArea della webapp. */
+function GiveArea({ post }: { post: Post }) {
+  const c = useColors();
+  const me = useCurrentUser();
+  if (post.status !== "open") return null;
+  if (!post.canGive) {
+    const text = post.people.some((u) => u.id === me.id)
+      ? post.people.length > 1
+        ? "Ci sei anche tu: l'aura la danno gli amici di chi è nel post."
+        : "È su di te: l'aura te la danno i tuoi amici."
+      : `Possono dare aura gli amici di ${joinNames(post.people.map((u) => firstName(u.displayName)))}.`;
+    return <Txt style={{ color: c.muted }}>{text}</Txt>;
+  }
+  if (post.myAura !== null) {
+    const soon = () => Alert.alert("La tua aura", "Cambiarla o toglierla nell'app arriva con la prossima versione. Intanto puoi farlo da auratracker.it.");
+    return (
+      <View style={{ minHeight: 48, borderRadius: 16, backgroundColor: c.fill, paddingLeft: 16, paddingRight: 8, flexDirection: "row", alignItems: "center" }}>
+        <Txt style={{ flex: 1, color: c.muted }}>
+          La tua aura: <AuraNumber value={post.myAura} style={{ fontSize: 16 }} />
+        </Txt>
+        <Pressable onPress={soon} accessibilityRole="button" hitSlop={4} style={{ minHeight: 40, paddingHorizontal: 12, justifyContent: "center" }}>
+          <Txt style={{ fontWeight: "600", color: c.brandInk }}>Cambia</Txt>
+        </Pressable>
+        <Pressable onPress={soon} accessibilityRole="button" hitSlop={4} style={{ minHeight: 40, paddingHorizontal: 12, justifyContent: "center" }}>
+          <Txt style={{ fontWeight: "600", color: c.badInk }}>Togli</Txt>
+        </Pressable>
+      </View>
+    );
+  }
+  const recipients = post.people.filter((u) => post.recipientIds.includes(u.id));
+  const who = recipients.length > 2 && recipients.length === post.people.length ? `tutti e ${recipients.length}` : joinNames(recipients.map((u) => firstName(u.displayName)));
+  return (
+    <Button
+      variant="dark"
+      title={`Dai aura a ${who}`}
+      icon={<SparkIcon size={20} color={c.canvas} />}
+      onPress={() => Alert.alert("Dai aura", "Nell'app arriva con la prossima versione. Intanto puoi darla da auratracker.it.")}
+    />
+  );
+}
+
+/** Reazioni (con i numeri) e commenti: per ora solo da vedere. */
+function ReactionsRow({ post }: { post: Post }) {
+  const c = useColors();
+  const counts = new Map(post.reactions.map((r) => [r.emoji, r]));
+  return (
+    <View style={{ marginTop: 12, paddingTop: 12, borderTopWidth: 1, borderTopColor: c.line, flexDirection: "row", alignItems: "center", gap: 2 }}>
+      {REACTIONS.map((emoji) => {
+        const r = counts.get(emoji);
+        return (
+          <View
+            key={emoji}
+            accessibilityLabel={`Reazione ${emoji}${r ? `, ${r.count}` : ""}`}
+            style={{
+              height: 44,
+              minWidth: 44,
+              borderRadius: 22,
+              paddingHorizontal: 8,
+              flexDirection: "row",
+              alignItems: "center",
+              justifyContent: "center",
+              gap: 4,
+              backgroundColor: r?.mine ? c.brandSoft : r ? c.inkSoft : "transparent",
+              borderWidth: r?.mine ? 2 : 0,
+              borderColor: c.brand,
+            }}
+          >
+            <Text style={{ fontSize: 18 }}>{emoji}</Text>
+            {r ? <Txt style={{ fontSize: 14, fontWeight: "600", color: r.mine ? c.brandInk : c.ink }}>{r.count}</Txt> : null}
+          </View>
+        );
+      })}
+      <View
+        accessibilityLabel={post.commentCount > 0 ? `${post.commentCount} commenti` : "Commenti"}
+        style={{ marginLeft: "auto", minHeight: 44, minWidth: 44, paddingHorizontal: 8, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 4 }}
+      >
+        <CommentIcon size={20} color={c.brandInk} />
+        {post.commentCount > 0 ? <Txt style={{ fontSize: 15, fontWeight: "600", color: c.brandInk }}>{post.commentCount}</Txt> : null}
+      </View>
+    </View>
+  );
+}
+
+export function PostCard({ post }: { post: Post }) {
+  const c = useColors();
+  const canStillGive = post.canGive && post.myAura === null;
+  return (
+    <View style={{ borderRadius: 24, backgroundColor: c.card, padding: 16 }}>
+      <View style={{ flexDirection: "row", alignItems: "flex-start", gap: 8 }}>
+        <View style={{ flex: 1, minWidth: 0 }}>
+          <PostHeader post={post} />
+        </View>
+        {canStillGive ? (
+          <View style={{ flexDirection: "row", alignItems: "center", gap: 4, borderRadius: 999, backgroundColor: c.warnSoft, paddingHorizontal: 10, paddingVertical: 4 }}>
+            <SparkIcon size={16} color={c.warnInk} />
+            <Txt style={{ fontSize: 14, fontWeight: "600", color: c.warnInk }}>Dai aura</Txt>
+          </View>
+        ) : null}
+      </View>
+
+      {/* Dalla 2.9.0 un post può avere solo la foto o il video. */}
+      {post.body ? (
+        <Txt selectable numberOfLines={6} style={{ marginTop: 12, lineHeight: 26 }}>
+          {post.body}
+        </Txt>
+      ) : null}
+      {post.imageUrl ? post.mediaType === "video" ? <PostVideo url={post.imageUrl} /> : <PostPhoto url={post.imageUrl} /> : null}
+
+      <View style={{ marginTop: 16, gap: 12 }}>
+        <AuraSummary post={post} />
+        <GiveArea post={post} />
+      </View>
+
+      <ReactionsRow post={post} />
+    </View>
+  );
+}
+
