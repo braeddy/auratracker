@@ -65,3 +65,5 @@ export const VideoIcon = icon(
     <Path d="M3 6h11a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H3a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1z" />
   </>,
 );
+export const ArrowUpIcon = icon(<Path d="M12 19V5M5 12l7-7 7 7" />);
+export const ArrowDownIcon = icon(<Path d="M12 5v14M19 12l-7 7-7-7" />);

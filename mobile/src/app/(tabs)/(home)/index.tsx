@@ -40,6 +40,10 @@ export default function HomeScreen() {
         ref={list}
         data={posts}
         keyExtractor={(p) => p.id}
+        // con la tastiera aperta (aura scritta a mano) la lista si accorcia e i tocchi sulle cifre arrivano
+        automaticallyAdjustKeyboardInsets
+        keyboardShouldPersistTaps="handled"
+        keyboardDismissMode="on-drag"
         renderItem={({ item }) => <PostCard post={item} />}
         contentContainerStyle={{ paddingTop: top, paddingHorizontal: 16, paddingBottom: tabBarSpace + 16, gap: 12 }}
         scrollIndicatorInsets={{ top: TOP_BAR_HEIGHT, bottom: tabBarSpace }}

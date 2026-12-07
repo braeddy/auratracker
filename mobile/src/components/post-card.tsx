@@ -7,16 +7,18 @@ import { useVideoPlayer, VideoView } from "expo-video";
 import { useState } from "react";
 import { Alert, Pressable, Text, View, useWindowDimensions, type TextStyle } from "react-native";
 import { useCurrentUser } from "@/lib/auth";
+import { useGiveAura } from "@/lib/feed";
 import { formatCompact } from "@/lib/format";
 import { timeAgo } from "@/lib/time";
 import { font, useColors } from "@/theme/colors";
 import { CommentIcon, SparkIcon } from "./icons";
-import { authSource, Avatar, Button, Txt } from "./ui";
+import { AuraPicker, type VoteParse } from "./aura-picker";
+import { authSource, Avatar, Button, ErrorBox, Txt } from "./ui";
 
 /**
  * Scheda del post del feed, copiata da PostCard.tsx della webapp: persone e autore, testo, foto o video,
- * aura guadagnata o persa, la tua aura, reazioni e commenti. Per ora in sola lettura (fase 1):
- * dare aura, reagire e commentare arrivano con le prossime fasi.
+ * aura guadagnata o persa, la tua aura (da dare, cambiare o togliere, dalla 0.2.0), reazioni e commenti.
+ * Reagire e commentare arrivano con le prossime fasi.
  */
 const firstName = (name: string) => name.split(" ")[0]!;
 
@@ -141,10 +143,18 @@ function AuraSummary({ post }: { post: Post }) {
   );
 }
 
-/** La tua aura sul post, o chi può darla, come GiveArea della webapp. */
-function GiveArea({ post }: { post: Post }) {
+/** Chi riceve la tua aura: «Marco», «Marco e Anna» o «tutti e 3». */
+function recipientsLabel(post: Post) {
+  const recipients = post.people.filter((u) => post.recipientIds.includes(u.id));
+  return recipients.length > 2 && recipients.length === post.people.length ? `tutti e ${recipients.length}` : joinNames(recipients.map((u) => firstName(u.displayName)));
+}
+
+/** La tua aura sul post (con Cambia / Togli) oppure il modulo per darla, come GiveArea della webapp. */
+export function GiveArea({ post, primary = false }: { post: Post; primary?: boolean }) {
   const c = useColors();
   const me = useCurrentUser();
+  const [editing, setEditing] = useState(false);
+  const give = useGiveAura(post.id);
   if (post.status !== "open") return null;
   if (!post.canGive) {
     const text = post.people.some((u) => u.id === me.id)
@@ -154,31 +164,68 @@ function GiveArea({ post }: { post: Post }) {
       : `Possono dare aura gli amici di ${joinNames(post.people.map((u) => firstName(u.displayName)))}.`;
     return <Txt style={{ color: c.muted }}>{text}</Txt>;
   }
-  if (post.myAura !== null) {
-    const soon = () => Alert.alert("La tua aura", "Cambiarla o toglierla nell'app arriva con la prossima versione. Intanto puoi farlo da auratracker.it.");
+  if (post.myAura !== null && !editing) {
+    const remove = () =>
+      give.mutate(null, { onError: (e) => Alert.alert("Non è stato possibile togliere l'aura", e.message) });
     return (
       <View style={{ minHeight: 48, borderRadius: 16, backgroundColor: c.fill, paddingLeft: 16, paddingRight: 8, flexDirection: "row", alignItems: "center" }}>
         <Txt style={{ flex: 1, color: c.muted }}>
           La tua aura: <AuraNumber value={post.myAura} style={{ fontSize: 16 }} />
         </Txt>
-        <Pressable onPress={soon} accessibilityRole="button" hitSlop={4} style={{ minHeight: 40, paddingHorizontal: 12, justifyContent: "center" }}>
-          <Txt style={{ fontWeight: "600", color: c.brandInk }}>Cambia</Txt>
+        <Pressable onPress={() => setEditing(true)} accessibilityRole="button" hitSlop={4} style={{ minHeight: 44, paddingHorizontal: 8, justifyContent: "center" }}>
+          <Txt style={{ fontSize: 15, fontWeight: "600", color: c.brandInk }}>Cambia</Txt>
         </Pressable>
-        <Pressable onPress={soon} accessibilityRole="button" hitSlop={4} style={{ minHeight: 40, paddingHorizontal: 12, justifyContent: "center" }}>
-          <Txt style={{ fontWeight: "600", color: c.badInk }}>Togli</Txt>
+        <Pressable
+          onPress={remove}
+          disabled={give.isPending}
+          accessibilityRole="button"
+          accessibilityState={{ disabled: give.isPending }}
+          hitSlop={4}
+          style={{ minHeight: 44, paddingHorizontal: 8, justifyContent: "center", opacity: give.isPending ? 0.5 : 1 }}
+        >
+          <Txt style={{ fontSize: 15, fontWeight: "600", color: c.badInk }}>Togli</Txt>
         </Pressable>
       </View>
     );
   }
-  const recipients = post.people.filter((u) => post.recipientIds.includes(u.id));
-  const who = recipients.length > 2 && recipients.length === post.people.length ? `tutti e ${recipients.length}` : joinNames(recipients.map((u) => firstName(u.displayName)));
+  // Nel feed il modulo si apre solo a richiesta (nella pagina del post sarà già aperto).
+  if (!primary && !editing) {
+    return <Button variant="dark" title={`Dai aura a ${recipientsLabel(post)}`} icon={<SparkIcon size={20} color={c.canvas} />} onPress={() => setEditing(true)} />;
+  }
   return (
-    <Button
-      variant="dark"
-      title={`Dai aura a ${who}`}
-      icon={<SparkIcon size={20} color={c.canvas} />}
-      onPress={() => Alert.alert("Dai aura", "Nell'app arriva con la prossima versione. Intanto puoi darla da auratracker.it.")}
+    <GiveForm
+      post={post}
+      primary={primary}
+      onDone={() => setEditing(false)}
+      onCancel={post.myAura !== null || !primary ? () => setEditing(false) : undefined}
     />
+  );
+}
+
+function GiveForm({ post, primary, onDone, onCancel }: { post: Post; primary: boolean; onDone: () => void; onCancel?: () => void }) {
+  const c = useColors();
+  const give = useGiveAura(post.id);
+  const [parsed, setParsed] = useState<VoteParse>(() => (post.myAura ? { ok: true, value: post.myAura } : { ok: false, error: null }));
+  const submit = () => {
+    if (parsed.ok) give.mutate(parsed.value, { onSuccess: onDone });
+  };
+  return (
+    <View style={{ gap: 12 }}>
+      <AuraPicker initial={post.myAura} onChange={setParsed} />
+      {post.people.length > 1 ? (
+        <Txt style={{ fontSize: 14, color: c.muted }}>
+          {post.recipientIds.length === post.people.length
+            ? "La tua aura va a ciascuna persona del post."
+            : `La tua aura va solo a chi è tuo amico: ${recipientsLabel(post)}.`}
+        </Txt>
+      ) : null}
+      {give.error ? <ErrorBox message={give.error.message} /> : null}
+      <View style={{ flexDirection: "row", gap: 8 }}>
+        {onCancel ? <Button variant="secondary" title="Annulla" onPress={onCancel} style={{ flex: 1 }} /> : null}
+        {/* «Conferma» sia per dare sia per togliere: «Dai aura» o «Togli aura» è già scritto sopra */}
+        <Button variant={primary ? "primary" : "dark"} title="Conferma" onPress={submit} disabled={!parsed.ok} loading={give.isPending} style={{ flex: 1 }} />
+      </View>
+    </View>
   );
 }
 

@@ -62,3 +62,5 @@ export async function api<T>(path: string, init: { method?: string; body?: unkno
 
 export const get = <T>(path: string, signal?: AbortSignal) => api<T>(path, { signal });
 export const post = <T>(path: string, body: unknown = {}) => api<T>(path, { method: "POST", body });
+export const put = <T>(path: string, body: unknown = {}) => api<T>(path, { method: "PUT", body });
+export const del = <T>(path: string) => api<T>(path, { method: "DELETE" });
