@@ -15,7 +15,6 @@ export default function TabsLayout() {
       <Tabs.Screen name="amici" />
       <Tabs.Screen name="classifica" />
       <Tabs.Screen name="profilo" />
-      <Tabs.Screen name="nuovo" />
     </Tabs>
   );
 }

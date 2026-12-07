@@ -69,4 +69,38 @@ export const ArrowUpIcon = icon(<Path d="M12 19V5M5 12l7-7 7 7" />);
 export const ArrowDownIcon = icon(<Path d="M12 5v14M19 12l-7 7-7-7" />);
 export const BackIcon = icon(<Path d="m15 18-6-6 6-6" />);
 export const CloseIcon = icon(<Path d="M18 6 6 18M6 6l12 12" />);
+export const CameraIcon = icon(
+  <>
+    <Path d="M3 8a2 2 0 0 1 2-2h2l2-2h6l2 2h2a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />
+    <Circle cx="12" cy="13" r="4" />
+  </>,
+);
+export const ImageIcon = icon(
+  <>
+    <Path d="M5.5 3h13A2.5 2.5 0 0 1 21 5.5v13a2.5 2.5 0 0 1-2.5 2.5h-13A2.5 2.5 0 0 1 3 18.5v-13A2.5 2.5 0 0 1 5.5 3z" />
+    <Circle cx="9" cy="9" r="2" />
+    <Path d="m21 15-5-5L5 21" />
+  </>,
+);
+export const CheckIcon = icon(<Path d="M20 6 9 17l-5-5" />);
+export const SearchIcon = icon(
+  <>
+    <Circle cx="11" cy="11" r="7" />
+    <Path d="m20 20-3.5-3.5" />
+  </>,
+);
+export const FlashIcon = icon(<Path d="M13 2 3 14h9l-1 8 10-12h-9l1-8z" />);
+export const FlashOffIcon = icon(
+  <>
+    <Path d="M10.5 6.2 13 2l-1 7h9l-3.2 3.9M14.3 16.7 11 22l1-8H3l4.6-5.6" />
+    <Path d="m2 2 20 20" />
+  </>,
+);
+export const SwitchCameraIcon = icon(
+  <>
+    <Path d="M11 19H4a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h5M13 5h7a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2h-5" />
+    <Circle cx="12" cy="12" r="3" />
+    <Path d="m18 22-3-3 3-3M6 2l3 3-3 3" />
+  </>,
+);
 export const TrashIcon = icon(<Path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14" />);

@@ -1,4 +1,5 @@
 import type { BottomTabBarProps } from "expo-router/js-tabs";
+import { router } from "expo-router";
 import { useEffect, useRef, useState } from "react";
 import { Animated, Pressable, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -101,7 +102,7 @@ export function TabBar({ state, emitter, navigateToTab }: BottomTabBarProps) {
           </View>
         </Glass>
         <Pressable
-          onPress={() => go("nuovo")}
+          onPress={() => router.push("/nuovo")}
           accessibilityRole="button"
           accessibilityLabel="Nuovo post"
           style={({ pressed }) => [{ width: 64, height: 64, borderRadius: 32, alignItems: "center", justifyContent: "center", transform: [{ scale: pressed ? 0.9 : 1 }] }, glassTint]}

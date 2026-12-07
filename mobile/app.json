@@ -2,7 +2,7 @@
   "expo": {
     "name": "AuraTracker",
     "slug": "auratracker",
-    "version": "0.3.0",
+    "version": "0.4.0",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
     "scheme": "auratracker",
@@ -34,6 +34,30 @@
       "expo-router",
       "expo-secure-store",
       "expo-video",
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "AuraTracker mostra le tue foto e i tuoi video recenti quando scrivi un post, e usa solo quelli che scegli.",
+          "cameraPermission": "AuraTracker usa la fotocamera per scattare foto e registrare video da aggiungere a un post.",
+          "microphonePermission": "AuraTracker usa il microfono per l'audio dei video che registri per un post."
+        }
+      ],
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "AuraTracker usa la fotocamera per scattare foto e registrare video da aggiungere a un post.",
+          "microphonePermission": "AuraTracker usa il microfono per l'audio dei video che registri per un post.",
+          "recordAudioAndroid": true
+        }
+      ],
+      [
+        "expo-media-library",
+        {
+          "photosPermission": "AuraTracker mostra le tue foto e i tuoi video recenti quando scrivi un post, e usa solo quelli che scegli.",
+          "savePhotosPermission": false,
+          "granularPermissions": ["photo", "video"]
+        }
+      ],
       [
         "expo-splash-screen",
         {
