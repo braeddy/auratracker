@@ -9,6 +9,14 @@ export const APP_VERSION: string = appJson.expo.version;
  */
 export const APP_CHANGELOG: Array<{ version: string; date: string; items: string[] }> = [
   {
+    version: "0.10.0",
+    date: "2026-12-08",
+    items: [
+      "Elimina account: in Modifica profilo → Account, con la password per conferma.",
+      "Informativa privacy in Modifica profilo e nella registrazione.",
+    ],
+  },
+  {
     version: "0.9.0",
     date: "2026-12-08",
     items: [

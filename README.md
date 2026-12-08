@@ -28,6 +28,7 @@ Il gioco dell'aura tra amici. È un piccolo social: racconti cosa ha fatto un tu
 - **Limite.** Ogni aggiunta va da −1.000 a +1.000 (dalla 1.4.0; prima ±10.000). Le aggiunte fatte prima restano com'erano finché qualcuno non le cambia.
 - **Stagioni.** Con la `0010` l'aura di tutti è ripartita da 0: i post di prima (`archived_at`) non contano più. Fino alla 2.1.x restavano visibili come ricordo in sola lettura; dalla 2.2.0 l'app non li mostra più a nessuno (feed, profili, pagina del post, foto, notifiche), ma restano nel database per il rollback. Grafici, record e andamento delle classifiche considerano solo i movimenti dall'ultimo azzeramento (tabella `aura_seasons`).
 - **Numeri esatti.** Tutti i calcoli usano interi esatti (BigInt: nessuna perdita di precisione oltre 2⁵³).
+- **Eliminare l'account** (dalla 2.15.0). Da Modifica profilo → Account → Elimina account (sito e app), con la password per conferma: spariscono subito il profilo, i post scritti e quelli sulla persona, l'aura che aveva dato (quella degli altri si ricalcola), amicizie, notifiche, commenti, reazioni e file. L'informativa privacy è su `/privacy`, pubblica.
 - **Inserimento dell'aura.** Numero intero con il segno + o −, con pulsanti rapidi (10, 25, 50… 1K). Si accetta anche `1k` o `0,5k`. L'app mostra sempre l'anteprima del numero per esteso.
 
 ---

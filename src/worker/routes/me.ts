@@ -1,5 +1,5 @@
 import { Hono } from "hono";
-import { changeUsernameSchema, updateMeSchema, usernameSchema } from "../../shared/schemas";
+import { changeUsernameSchema, deleteAccountSchema, updateMeSchema, usernameSchema } from "../../shared/schemas";
 import type { MeSummary } from "../../shared/types";
 import { readJson } from "../lib/validate";
 import { pendingVotesCount } from "./posts";
@@ -7,6 +7,8 @@ import { ApiError } from "../lib/errors";
 import { hitLimit } from "../lib/ratelimit";
 import { verifyPassword } from "../lib/crypto";
 import { putImage, readImage } from "../services/uploads";
+import { deleteAccount } from "../services/accountDelete";
+import { destroySession } from "../lib/session";
 import { toUserPublic, type AppEnv, type UserRow } from "../types";
 
 export const meRoutes = new Hono<AppEnv>();
@@ -108,3 +110,23 @@ meRoutes.post("/avatar", async (c) => {
 });
 
 meRoutes.delete("/avatar", async (c) => c.json({ user: await replaceAvatar(c.env, c.get("user").id, null) }));
+
+/**
+ * POST /api/me/delete { password } — elimina l'account e tutto quello che è suo (dalla 2.15.0, `deleteAccount`).
+ * Password sbagliata → 403 con `fields.password`, come il cambio username; al massimo 10 tentativi all'ora.
+ * Poi la sessione è chiusa (cookie tolto; il token dell'app non vale più perché la sessione non c'è).
+ */
+meRoutes.post("/delete", async (c) => {
+  const me = c.get("user");
+  if (await hitLimit(c.env.DB, `account-delete:${me.id}`, 10, 60 * 60 * 1000)) throw new ApiError("RATE_LIMITED");
+  const input = await readJson(c, deleteAccountSchema);
+  const row = await c.env.DB.prepare("SELECT password_hash, password_salt, password_iterations FROM users WHERE id = ?")
+    .bind(me.id)
+    .first<{ password_hash: string; password_salt: string; password_iterations: number }>();
+  if (!row) throw new ApiError("UNAUTHORIZED");
+  const ok = await verifyPassword(input.password, { hash: row.password_hash, salt: row.password_salt, iterations: row.password_iterations });
+  if (!ok) throw new ApiError("FORBIDDEN", "La password non è corretta.", { password: "Password non corretta." });
+  await deleteAccount(c.env, me.id, (p) => c.executionCtx.waitUntil(p));
+  await destroySession(c, null);
+  return c.json({ ok: true });
+});

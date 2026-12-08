@@ -63,6 +63,7 @@ function RootStack() {
           <Stack.Screen name="modifica" />
           <Stack.Screen name="impostazioni" />
           <Stack.Screen name="username" />
+          <Stack.Screen name="elimina-account" />
           <Stack.Screen name="admin" />
         </Stack.Protected>
         <Stack.Protected guard={!signedIn}>

@@ -101,6 +101,13 @@ export function RegisterPage() {
         <Button type="submit" className="w-full" loading={register.isPending}>
           Crea account
         </Button>
+        <p className="text-center text-sm text-muted">
+          Creando l'account accetti l'
+          <Link to="/privacy" className="font-semibold text-brand-ink">
+            informativa privacy
+          </Link>
+          .
+        </p>
       </form>
       <p className="mt-6 text-center text-base text-muted">
         Hai già un account?{" "}

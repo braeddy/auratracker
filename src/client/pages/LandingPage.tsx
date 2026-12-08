@@ -262,6 +262,9 @@ export function LandingPage() {
         <footer className="pb-safe mt-8 flex flex-col items-center gap-1 text-center">
           <Wordmark className="text-xl" />
           <p className="text-sm text-muted">Il gioco dell'aura tra amici.</p>
+          <Link to="/privacy" className="min-h-11 px-3 py-2 text-sm font-semibold text-muted underline-offset-2 hover:underline">
+            Privacy
+          </Link>
         </footer>
       </main>
     </>

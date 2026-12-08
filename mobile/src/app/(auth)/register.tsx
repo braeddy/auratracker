@@ -3,10 +3,11 @@ import { Link } from "expo-router";
 import { useRef, useState } from "react";
 import { type TextInputInstance } from "react-native";
 import { AuthFooter, AuthForm } from "@/components/auth-form";
-import { Button, ErrorBox, Field } from "@/components/ui";
+import { Button, ErrorBox, Field, Txt } from "@/components/ui";
 import { ApiError } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { zodFields } from "@/lib/form";
+import { openPrivacy } from "@/lib/privacy";
 import { font, useColors } from "@/theme/colors";
 
 export default function RegisterScreen() {
@@ -92,6 +93,13 @@ export default function RegisterScreen() {
       />
       {failure ? <ErrorBox message={failure} /> : null}
       <Button title="Crea account" onPress={submit} loading={busy} />
+      <Txt style={{ textAlign: "center", fontSize: 14, color: c.muted }}>
+        Creando l'account accetti l'
+        <Txt onPress={openPrivacy} accessibilityRole="link" style={{ fontSize: 14, fontWeight: "600", color: c.brandInk }}>
+          informativa privacy
+        </Txt>
+        .
+      </Txt>
     </AuthForm>
   );
 }

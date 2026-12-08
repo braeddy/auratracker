@@ -61,6 +61,11 @@ export const changeUsernameSchema = z.object({
   password: z.string().min(1, { error: "Inserisci la password." }).max(LIMITS.passwordMax),
 });
 
+/** Eliminazione dell'account (dalla 2.15.0): basta la password, per conferma. */
+export const deleteAccountSchema = z.object({
+  password: z.string().min(1, { error: "Inserisci la password." }).max(LIMITS.passwordMax),
+});
+
 /** Aura data: SOLO stringa intera (niente numeri JSON, decimali o notazione scientifica), entro ±1.000. */
 export const voteValueSchema = z
   .string({ error: "L'aura deve essere un numero intero scritto come testo." })

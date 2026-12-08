@@ -4,6 +4,8 @@ import { AdminPage } from "./pages/AdminPage";
 import { LoginPage, RegisterPage } from "./pages/AuthPages";
 import { ErrorPage } from "./pages/ErrorPage";
 import { ChangeUsernamePage } from "./pages/ChangeUsernamePage";
+import { DeleteAccountPage } from "./pages/DeleteAccountPage";
+import { PrivacyPage } from "./pages/PrivacyPage";
 import { FriendsPage } from "./pages/FriendsPage";
 import { HomePage } from "./pages/HomePage";
 import { LeaderboardPage } from "./pages/LeaderboardPage";
@@ -47,6 +49,8 @@ export const router = createBrowserRouter([
     children: [
       { path: "/login", element: <GuestOnly><LoginPage /></GuestOnly> },
       { path: "/registrati", element: <GuestOnly><RegisterPage /></GuestOnly> },
+      // pubblica, con o senza sessione (dalla 2.15.0)
+      { path: "/privacy", element: <PrivacyPage /> },
       {
         element: <RequireAuth />,
         children: [
@@ -64,6 +68,7 @@ export const router = createBrowserRouter([
               { path: "profilo", element: <MyProfilePage /> },
               { path: "profilo/modifica", element: <ProfileSettingsPage /> },
               { path: "profilo/username", element: <ChangeUsernamePage /> },
+              { path: "profilo/elimina", element: <DeleteAccountPage /> },
               { path: "impostazioni", element: <SettingsPage /> },
               { path: "classifica", element: <LeaderboardPage /> },
               // Dashboard admin (dalla 2.8.0): per chi non è admin è «Pagina non trovata».

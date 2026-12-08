@@ -1,0 +1,168 @@
+import type { ReactNode } from "react";
+import { Link, useLocation, useNavigate } from "react-router";
+import { BackIcon } from "../components/icons";
+import { Wordmark } from "../components/Wordmark";
+import { DELETED_ITEMS } from "./DeleteAccountPage";
+
+/** Titolare e contatto (scelti dall'utente, 2.15.0). Se cambiano, aggiorna anche l'app (link a /privacy). */
+export const PRIVACY_OWNER = "Francesco Frediani";
+export const PRIVACY_EMAIL = "francesco.frediani@icloud.com";
+const UPDATED = "8 dicembre 2026";
+
+function Block({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <section className="space-y-2 rounded-2xl bg-card p-4">
+      <h2 className="text-lg font-bold">{title}</h2>
+      <div className="space-y-2 text-base text-ink/85">{children}</div>
+    </section>
+  );
+}
+
+/**
+ * /privacy — informativa sulla privacy (dalla 2.15.0), pubblica: la leggono anche gli ospiti e la chiedono
+ * gli store. L'app la apre dall'indirizzo https://auratracker.it/privacy. Se cambia cosa si raccoglie, aggiornala.
+ */
+export function PrivacyPage() {
+  const navigate = useNavigate();
+  // aperta da un link esterno non c'è una pagina «prima» nell'app: si va alla Home (o alla landing)
+  const canGoBack = useLocation().key !== "default";
+  return (
+    <main className="pt-safe pb-safe mx-auto w-full max-w-2xl px-4 py-6">
+      <div className="mb-6 flex items-center gap-2">
+        <button
+          type="button"
+          onClick={() => (canGoBack ? navigate(-1) : navigate("/"))}
+          aria-label="Indietro"
+          className="-ml-2 grid size-11 place-items-center rounded-full hover:bg-ink/[.05]"
+        >
+          <BackIcon className="size-6" strokeWidth={2.4} />
+        </button>
+        <Link to="/" aria-label="AuraTracker">
+          <Wordmark className="text-2xl" />
+        </Link>
+      </div>
+      <h1 className="text-[2rem] leading-tight font-extrabold">Informativa sulla privacy</h1>
+      <p className="mt-1 mb-6 text-sm text-muted">Ultimo aggiornamento: {UPDATED}</p>
+
+      <div className="space-y-3">
+        <Block title="Chi tratta i tuoi dati">
+          <p>
+            AuraTracker (sito auratracker.it e app per iPhone e Android) è gestito da <strong>{PRIVACY_OWNER}</strong>, titolare del
+            trattamento. Per qualsiasi domanda o richiesta scrivi a{" "}
+            <a href={`mailto:${PRIVACY_EMAIL}`} className="font-semibold text-brand-ink">
+              {PRIVACY_EMAIL}
+            </a>
+            .
+          </p>
+        </Block>
+
+        <Block title="Quali dati raccogliamo">
+          <ul className="list-disc space-y-1 pl-5">
+            <li>
+              <strong>Account:</strong> username, nome visualizzato, foto profilo (se la metti) e la password, salvata solo in forma
+              cifrata (non leggibile nemmeno da noi).
+            </li>
+            <li>
+              <strong>Quello che pubblichi:</strong> post, foto e video, l'aura che dai, commenti e reazioni.
+            </li>
+            <li>
+              <strong>Amicizie:</strong> richieste inviate e ricevute, amici.
+            </li>
+            <li>
+              <strong>Notifiche:</strong> le notifiche dell'app e, se le attivi, l'indirizzo tecnico che il browser o il telefono ci
+              dà per inviarti le notifiche push.
+            </li>
+            <li>
+              <strong>Dati tecnici:</strong> la sessione di accesso (un cookie tecnico nel browser, un codice nel portachiavi del
+              telefono), l'indirizzo IP usato solo per limitare i tentativi di accesso e di registrazione, e i registri degli errori.
+            </li>
+            <li>
+              <strong>Sul tuo dispositivo:</strong> le preferenze (tema, grandezza del testo…) restano lì e non ci vengono inviate.
+            </li>
+          </ul>
+          <p>Le foto e i video della galleria del telefono li vede solo l'app: ci arrivano soltanto quelli che scegli di pubblicare.</p>
+        </Block>
+
+        <Block title="Perché li usiamo">
+          <p>
+            Solo per far funzionare AuraTracker: mostrarti il feed, i profili, la classifica tra amici e le notifiche (esecuzione del
+            servizio che chiedi iscrivendoti), e per tenerlo sicuro e senza abusi (legittimo interesse).
+          </p>
+          <p>
+            <strong>Niente pubblicità, niente profilazione, niente cookie di tracciamento.</strong> I tuoi dati non vengono venduti né
+            ceduti a nessuno.
+          </p>
+        </Block>
+
+        <Block title="Chi li vede">
+          <p>
+            Il tuo profilo (nome, username, foto, aura) lo vede chi usa AuraTracker; i post li vedono l'autore, le persone del post e
+            i loro amici. Chi non è tuo amico vede il tuo profilo come privato, senza i post.
+          </p>
+          <p>
+            Il piccolo team che gestisce l'app vede statistiche d'uso e, per assistenza e sicurezza, gli elenchi degli iscritti; riceve
+            un avviso con nome e username quando qualcuno si iscrive.
+          </p>
+        </Block>
+
+        <Block title="A chi ci appoggiamo">
+          <ul className="list-disc space-y-1 pl-5">
+            <li>
+              <strong>Cloudflare</strong>: ospita il sito, il database e i file (responsabile del trattamento).
+            </li>
+            <li>
+              <strong>Apple e Google</strong> (e i servizi push dei browser): consegnano le notifiche push, se le attivi.
+            </li>
+            <li>
+              <strong>Telegram</strong>: lo usa il team per gli avvisi interni (iscrizioni, errori, statistiche).
+            </li>
+          </ul>
+          <p>Alcuni di questi servizi possono trattare i dati anche fuori dall'Unione europea, con le garanzie previste dal GDPR.</p>
+        </Block>
+
+        <Block title="Per quanto tempo">
+          <p>
+            Finché hai l'account. La sessione scade dopo 30 giorni senza uso, i registri degli errori si cancellano dopo 30 giorni e
+            le foto caricate ma mai pubblicate vengono tolte da sole.
+          </p>
+        </Block>
+
+        <Block title="Eliminare l'account">
+          <p>
+            Puoi eliminare l'account quando vuoi, dal sito o dall'app: <strong>Modifica profilo → Account → Elimina account</strong>,
+            confermando con la password. Spariscono subito e per sempre:
+          </p>
+          <ul className="list-disc space-y-1 pl-5">
+            {DELETED_ITEMS.map((item) => (
+              <li key={item}>{item}</li>
+            ))}
+          </ul>
+          <p>
+            Se non riesci ad accedere, scrivi a{" "}
+            <a href={`mailto:${PRIVACY_EMAIL}`} className="font-semibold text-brand-ink">
+              {PRIVACY_EMAIL}
+            </a>{" "}
+            dall'indirizzo che preferisci indicando il tuo username.
+          </p>
+        </Block>
+
+        <Block title="I tuoi diritti">
+          <p>
+            Puoi chiedere di accedere ai tuoi dati, correggerli, cancellarli, averne una copia, limitarne l'uso o opporti, scrivendo a{" "}
+            <a href={`mailto:${PRIVACY_EMAIL}`} className="font-semibold text-brand-ink">
+              {PRIVACY_EMAIL}
+            </a>
+            . Nome, username e foto li cambi da solo in «Modifica profilo». Puoi anche presentare reclamo al Garante per la
+            protezione dei dati personali (garanteprivacy.it).
+          </p>
+          <p>Per iscriversi bisogna avere almeno 14 anni; sotto i 14 serve il consenso di un genitore.</p>
+        </Block>
+      </div>
+
+      <footer className="mt-8 flex flex-col items-center gap-1 text-center">
+        <Wordmark className="text-xl" />
+        <p className="text-sm text-muted">Il gioco dell'aura tra amici.</p>
+      </footer>
+    </main>
+  );
+}

@@ -66,6 +66,18 @@ export function useChangeUsername() {
   });
 }
 
+/**
+ * Elimina l'account (dalla 0.10.0, POST /api/me/delete con la password, come la webapp 2.15.0).
+ * Dopo, la sessione sul server non c'è più: si esce come con «Esci» (token dimenticato, cache svuotata).
+ */
+export function useDeleteAccount() {
+  const { logout } = useAuth();
+  return useMutation({
+    mutationFn: (password: string) => post<{ ok: true }>("/me/delete", { password }),
+    onSuccess: () => logout(),
+  });
+}
+
 const settingsKey = ["me", "settings"] as const;
 
 /** Quali notifiche ricevere (GET/PUT /api/me/settings): valgono su tutti i dispositivi. */

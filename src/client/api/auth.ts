@@ -94,3 +94,13 @@ export function useChangeUsername() {
     },
   });
 }
+
+/**
+ * Elimina l'account (dalla 2.15.0). Dopo, la sessione non c'è più: chi chiama ricarica la pagina su «/»
+ * (la landing), così non resta niente in memoria (cache, feed, notifiche).
+ */
+export function useDeleteAccount() {
+  return useMutation({
+    mutationFn: (password: string) => post<{ ok: true }>("/me/delete", { password }),
+  });
+}

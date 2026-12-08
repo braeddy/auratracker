@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from "react";
+import { useNavigate } from "react-router";
 import { displayNameSchema } from "../../shared/schemas";
 import { useIsAdmin } from "../api/admin";
 import { useLogout, useUpdateMe } from "../api/auth";
@@ -15,6 +16,7 @@ export function ProfileSettingsPage() {
   const me = useCurrentUser();
   const update = useUpdateMe();
   const logout = useLogout();
+  const navigate = useNavigate();
   const toast = useToast();
   const [error, setError] = useState<string>();
   const uploadAvatar = useUploadAvatar();
@@ -87,6 +89,7 @@ export function ProfileSettingsPage() {
             {isAdmin && <RowLink to="/admin" icon="🛠️" title="Dashboard admin" detail="Statistiche, salute e bacheca del team" />}
             {/* in fondo, subito prima di «Esci» (dalla 2.10.5); «Condividi il link dell'app» sta solo in Amici */}
             <RowLink to="/impostazioni?tab=info" icon="ℹ️" title="Versione e novità" value={__APP_VERSION__} />
+            <RowLink to="/privacy" icon="🔒" title="Privacy" detail="Quali dati usiamo e perché" />
           </RowList>
         </Section>
 
@@ -94,6 +97,7 @@ export function ProfileSettingsPage() {
           <RowList>
             <RowLink to="/profilo/username" icon="🪪" title="Username" value={`@${me.username}`} />
             <RowButton onClick={() => logout.mutate()} disabled={logout.isPending} danger icon="🚪" title={logout.isPending ? "Uscita…" : "Esci"} />
+            <RowButton onClick={() => navigate("/profilo/elimina")} danger icon="🗑️" title="Elimina account" />
           </RowList>
         </Section>
       </Page>

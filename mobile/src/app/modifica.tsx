@@ -6,6 +6,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { RowList } from "@/components/friend-row";
 import { CameraIcon } from "@/components/icons";
 import { Row } from "@/components/settings-ui";
+import { openPrivacy } from "@/lib/privacy";
 import { showToast } from "@/components/toast";
 import { Avatar, Button, ErrorBox, Field, Section, Spinner, TOP_BAR_HEIGHT, TopBar, Txt, glassTint } from "@/components/ui";
 import { useIsAdmin, useRemoveAvatar, useUpdateName, useUploadAvatar } from "@/lib/account";
@@ -134,6 +135,7 @@ export default function EditProfileScreen() {
             <Row icon="🧭" title="Come funziona" detail="Rivedi il tutorial" onPress={openTutorial} />
             {isAdmin ? <Row icon="🛠️" title="Dashboard admin" detail="Statistiche, bacheca e utenti" onPress={() => router.push("/admin")} /> : null}
             <Row icon="ℹ️" title="Versione e novità" value={APP_VERSION} onPress={() => router.push("/impostazioni?tab=info")} />
+            <Row icon="🔒" title="Privacy" detail="Quali dati usiamo e perché" onPress={openPrivacy} />
           </RowList>
         </Section>
 
@@ -141,6 +143,7 @@ export default function EditProfileScreen() {
           <RowList>
             <Row icon="🪪" title="Username" value={`@${me.username}`} onPress={() => router.push("/username")} />
             <Row icon="🚪" title={leaving ? "Uscita…" : "Esci"} danger disabled={leaving} onPress={out} />
+            <Row icon="🗑️" title="Elimina account" danger disabled={leaving} onPress={() => router.push("/elimina-account")} />
           </RowList>
         </Section>
       </ScrollView>

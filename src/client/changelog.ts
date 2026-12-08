@@ -1,6 +1,14 @@
 /** Novità dell'app, dalla più recente. Aggiornare insieme alla "version" in package.json. */
 export const CHANGELOG: Array<{ version: string; date: string; items: string[] }> = [
   {
+    version: "2.15.0",
+    date: "2026-12-08",
+    items: [
+      "🗑️ Ora puoi eliminare il tuo account: Modifica profilo → Account → Elimina account, con la password per conferma. Spariscono subito il profilo, i tuoi post e quelli su di te, l'aura che hai dato e le amicizie.",
+      "🔒 Nuova pagina «Privacy» con quali dati usiamo e perché: la trovi in Modifica profilo, in fondo alla pagina iniziale e nella registrazione.",
+    ],
+  },
+  {
     version: "2.14.0",
     date: "2026-12-07",
     items: ["🔒 I profili ora sono privati per chi non è amico: vede foto, nome, aura e numeri, ma non i post né l'andamento dell'aura. Basta diventare amici per vedere tutto."],
