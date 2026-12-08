@@ -34,9 +34,11 @@ export default function GalleryScreen() {
   const dark = useColorScheme() === "dark";
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
-  const { scelta } = useLocalSearchParams<{ scelta?: string }>();
+  // `?solo=foto`: la foto profilo (niente video, niente filtro)
+  const { scelta, solo } = useLocalSearchParams<{ scelta?: string; solo?: string }>();
+  const onlyPhotos = solo === "foto";
   const [access, setAccess] = useState<GalleryAccess>("unknown");
-  const [filter, setFilter] = useState<GalleryFilter>("all");
+  const [filter, setFilter] = useState<GalleryFilter>(onlyPhotos ? "image" : "all");
   const [items, setItems] = useState<GalleryItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [done, setDone] = useState(false);
@@ -135,7 +137,7 @@ export default function GalleryScreen() {
   const header = (
     <View style={{ gap: 12, marginBottom: 12 }}>
       {/* Tutto / Foto / Video */}
-      <View accessibilityRole="radiogroup" style={{ flexDirection: "row", gap: 4, alignSelf: "flex-start", borderRadius: 20, backgroundColor: c.fill, padding: 3 }}>
+      <View accessibilityRole="radiogroup" style={{ display: onlyPhotos ? "none" : "flex", flexDirection: "row", gap: 4, alignSelf: "flex-start", borderRadius: 20, backgroundColor: c.fill, padding: 3 }}>
         {FILTERS.map(([f, label]) => {
           const on = f === filter;
           return (
@@ -206,9 +208,15 @@ export default function GalleryScreen() {
               <View style={{ width: 72, height: 72, borderRadius: 24, backgroundColor: c.fill, alignItems: "center", justifyContent: "center" }}>
                 <ImageIcon size={34} color={c.brandInk} />
               </View>
-              <Txt style={{ fontSize: 20, fontWeight: "700", textAlign: "center" }}>{access === "denied" ? "Le foto non sono permesse" : "Le tue foto e i tuoi video"}</Txt>
+              <Txt style={{ fontSize: 20, fontWeight: "700", textAlign: "center" }}>{access === "denied" ? "Le foto non sono permesse" : onlyPhotos ? "Le tue foto" : "Le tue foto e i tuoi video"}</Txt>
               <Txt style={{ color: c.muted, textAlign: "center" }}>
-                {access === "denied" ? "Per allegare una foto o un video, permetti l'accesso alle foto nelle Impostazioni." : "Per sceglierne uno da allegare al post, AuraTracker deve poter vedere la galleria."}
+                {onlyPhotos
+                  ? access === "denied"
+                    ? "Per scegliere la foto profilo, permetti l'accesso alle foto nelle Impostazioni."
+                    : "Per scegliere la foto profilo, AuraTracker deve poter vedere la galleria."
+                  : access === "denied"
+                    ? "Per allegare una foto o un video, permetti l'accesso alle foto nelle Impostazioni."
+                    : "Per sceglierne uno da allegare al post, AuraTracker deve poter vedere la galleria."}
               </Txt>
               <Pressable
                 onPress={() => void (access === "denied" ? Linking.openSettings() : ask())}
@@ -237,7 +245,7 @@ export default function GalleryScreen() {
             ]}
           >
             {opening ? <Spinner size={20} color="#fff" /> : null}
-            <Txt style={{ color: "#fff", fontSize: 18, fontWeight: "600" }}>{!chosen ? "Scegli una foto o un video" : chosen.video ? "Usa il video" : "Usa la foto"}</Txt>
+            <Txt style={{ color: "#fff", fontSize: 18, fontWeight: "600" }}>{!chosen ? (onlyPhotos ? "Scegli una foto" : "Scegli una foto o un video") : chosen.video ? "Usa il video" : "Usa la foto"}</Txt>
           </Pressable>
         </View>
       ) : null}

@@ -4,6 +4,8 @@ import * as SplashScreen from "expo-splash-screen";
 import { useEffect, useState } from "react";
 import { StatusBar } from "expo-status-bar";
 import { View, useColorScheme } from "react-native";
+import { ToastHost } from "@/components/toast";
+import { TutorialHost } from "@/components/tutorial";
 import { ApiError } from "@/lib/api";
 import { AuthProvider, useAuth } from "@/lib/auth";
 import { brand, useColors, useWall } from "@/theme/colors";
@@ -40,7 +42,9 @@ function RootStack() {
     <View style={[{ flex: 1 }, wall]}>
     <StatusBar style={scheme === "dark" ? "light" : "dark"} />
     <ThemeProvider value={{ ...theme, colors: { ...theme.colors, primary: brand.hex, background: "transparent", card: c.card, text: c.ink } }}>
-      <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: "transparent" } }}>
+      {/* la barra di stato la decidono le schermate native: con il tema scelto nell'app (non quello del telefono)
+          il componente StatusBar da solo non bastava e l'ora restava scura sullo sfondo scuro */}
+      <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: "transparent" }, statusBarStyle: scheme === "dark" ? "light" : "dark" }}>
         <Stack.Protected guard={signedIn}>
           <Stack.Screen name="(tabs)" />
           {/* la pagina del post si apre sopra le schede (si torna indietro anche scorrendo dal bordo) */}
@@ -52,14 +56,22 @@ function RootStack() {
           {/* il nuovo post, senza la barra in basso (come nella webapp) */}
           <Stack.Screen name="nuovo" />
           {/* la fotocamera dell'app, a tutto schermo sopra il nuovo post */}
-          <Stack.Screen name="fotocamera" options={{ presentation: "fullScreenModal", animation: "fade_from_bottom", contentStyle: { backgroundColor: "#000" } }} />
+          <Stack.Screen name="fotocamera" options={{ presentation: "fullScreenModal", animation: "fade_from_bottom", contentStyle: { backgroundColor: "#000" }, statusBarStyle: "light" }} />
           {/* la galleria dell'app, sopra il nuovo post (lo sfondo se lo disegna lei) */}
           <Stack.Screen name="galleria" options={{ presentation: "fullScreenModal", animation: "slide_from_bottom" }} />
+          {/* dall'ingranaggio del profilo: Modifica profilo, poi impostazioni e username */}
+          <Stack.Screen name="modifica" />
+          <Stack.Screen name="impostazioni" />
+          <Stack.Screen name="username" />
+          <Stack.Screen name="admin" />
         </Stack.Protected>
         <Stack.Protected guard={!signedIn}>
           <Stack.Screen name="(auth)" />
         </Stack.Protected>
       </Stack>
+      {/* gli avvisi in basso (showToast), sopra tutte le schermate */}
+      <ToastHost />
+      {signedIn ? <TutorialHost /> : null}
     </ThemeProvider>
     </View>
   );

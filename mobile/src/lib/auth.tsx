@@ -4,6 +4,7 @@ import type { UserPublic } from "@shared/types";
 import { createContext, use, useEffect, useState, type ReactNode } from "react";
 import { ApiError, get, onUnauthorized, post } from "./api";
 import { clearToken, loadToken, saveToken } from "./token";
+import { markTutorialPending } from "./tutorial";
 
 type Status = "loading" | "signedOut" | "signedIn";
 
@@ -13,6 +14,8 @@ interface AuthValue {
   login: (input: LoginInput) => Promise<void>;
   register: (input: RegisterInput) => Promise<void>;
   logout: () => Promise<void>;
+  /** Il tuo utente è cambiato (nome, foto, username): aggiorna ovunque. */
+  updateUser: (user: UserPublic) => void;
 }
 
 const AuthContext = createContext<AuthValue | null>(null);
@@ -89,8 +92,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const value: AuthValue = {
     status,
     user,
+    updateUser: (u) => {
+      setUser(u);
+      // nome e foto compaiono in feed, amici, profili e classifica: si ricarica il resto
+      void qc.invalidateQueries();
+    },
     login: async (input) => enter(await post<{ user: UserPublic; token: string }>("/auth/login", input)),
-    register: async (input) => enter(await post<{ user: UserPublic; token: string }>("/auth/register", input)),
+    register: async (input) => {
+      const res = await post<{ user: UserPublic; token: string }>("/auth/register", input);
+      // il tutorial si apre da solo la prima volta (solo su questo telefono), come nella webapp
+      markTutorialPending(res.user.id);
+      await enter(res);
+    },
     logout: async () => {
       // Cancella la sessione anche sul server; se non c'è rete il token si dimentica lo stesso.
       await post("/auth/logout").catch(() => undefined);

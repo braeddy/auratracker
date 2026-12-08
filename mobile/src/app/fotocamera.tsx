@@ -1,6 +1,6 @@
 import { CameraView, useCameraPermissions, useMicrophonePermissions, type CameraType } from "expo-camera";
 import { Image } from "expo-image";
-import { router } from "expo-router";
+import { router, useLocalSearchParams } from "expo-router";
 import { useVideoPlayer, VideoView } from "expo-video";
 import { useEffect, useRef, useState } from "react";
 import { Linking, Pressable, StatusBar, View } from "react-native";
@@ -49,7 +49,9 @@ export default function CameraScreen() {
   const camera = useRef<CameraView>(null);
   const [camPerm, requestCam] = useCameraPermissions();
   const [micPerm, requestMic] = useMicrophonePermissions();
-  const [facing, setFacing] = useState<CameraType>("back");
+  // `?solo=foto`: la foto profilo (niente video, si parte dalla fotocamera davanti)
+  const onlyPhotos = useLocalSearchParams<{ solo?: string }>().solo === "foto";
+  const [facing, setFacing] = useState<CameraType>(onlyPhotos ? "front" : "back");
   const [flash, setFlash] = useState(false);
   const [mode, setMode] = useState<Mode>("picture");
   const [ready, setReady] = useState(false);
@@ -185,7 +187,7 @@ export default function CameraScreen() {
 
       {/* in basso: Foto / Video, scatto, cambio fotocamera */}
       <View style={{ position: "absolute", left: 0, right: 0, bottom: insets.bottom + 8, alignItems: "center", gap: 14 }}>
-        <View accessibilityRole="radiogroup" style={{ flexDirection: "row", gap: 4, borderRadius: 18, backgroundColor: "rgba(255, 255, 255, 0.12)", padding: 3, opacity: recording ? 0 : 1 }}>
+        <View accessibilityRole="radiogroup" style={{ flexDirection: "row", gap: 4, borderRadius: 18, backgroundColor: "rgba(255, 255, 255, 0.12)", padding: 3, opacity: recording || onlyPhotos ? 0 : 1 }} pointerEvents={onlyPhotos ? "none" : "auto"}>
           {(["picture", "video"] as const).map((m) => {
             const on = mode === m;
             return (

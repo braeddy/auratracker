@@ -12,12 +12,13 @@ import { useGiveAura } from "@/lib/feed";
 import { useOpenProfile } from "@/lib/profile-link";
 import { useToggleReaction } from "@/lib/social";
 import { formatCompact } from "@/lib/format";
+import { usePrefs } from "@/lib/prefs";
 import { timeAgo } from "@/lib/time";
 import { font, hero, useColors } from "@/theme/colors";
 import { CommentIcon, SparkIcon } from "./icons";
 import { AuraPicker, type VoteParse } from "./aura-picker";
 import { MediaViewer } from "./media-viewer";
-import { authSource, Avatar, Button, ErrorBox, Txt } from "./ui";
+import { authSource, Avatar, Button, ErrorBox, scaleText, Txt } from "./ui";
 
 /**
  * Scheda del post del feed, copiata da PostCard.tsx della webapp: persone e autore, testo, foto o video,
@@ -29,11 +30,12 @@ const firstName = (name: string) => name.split(" ")[0]!;
 /** Aura con il segno, verde se positiva e rossa se negativa (AuraNumber colored della webapp, formato compatto). */
 export function AuraNumber({ value, style, up, down }: { value: string; style?: TextStyle; up?: string; down?: string }) {
   const c = useColors();
+  const prefs = usePrefs();
   const v = BigInt(value);
   const color = v > 0n ? (up ?? c.upInk) : v < 0n ? (down ?? c.downInk) : c.muted;
   return (
-    <Text accessibilityLabel={`${formatFull(v, true)} aura`} style={[font, { color, fontWeight: "800", fontVariant: ["tabular-nums"] }, style]}>
-      {formatCompact(v, true)}
+    <Text accessibilityLabel={`${formatFull(v, true)} aura`} style={scaleText([font, { color, fontWeight: "800", fontVariant: ["tabular-nums"] }, style], prefs.textSize / 100)}>
+      {prefs.fullNumbers ? formatFull(v, true) : formatCompact(v, true)}
     </Text>
   );
 }

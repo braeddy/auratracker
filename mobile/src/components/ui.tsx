@@ -6,10 +6,12 @@ import {
   Animated,
   Easing,
   Pressable,
+  StyleSheet,
   Text,
   TextInput,
   View,
   type StyleProp,
+  type TextStyle,
   type TextInputInstance,
   type TextInputProps,
   type TextProps,
@@ -22,6 +24,7 @@ import { font, hero, useColors } from "@/theme/colors";
 import { router } from "expo-router";
 import { BackIcon, BellIcon, LoaderIcon } from "./icons";
 import { useUnreadCount } from "@/lib/notifications";
+import { usePrefs } from "@/lib/prefs";
 
 /**
  * Componenti di base, copiati dalla webapp (src/client/components/ui.tsx e STILE-AURA.md):
@@ -37,7 +40,15 @@ export function authSource(path: string) {
 /** Testo con il carattere e il colore dell'app (text-ink). */
 export function Txt({ style, ...props }: TextProps) {
   const c = useColors();
-  return <Text {...props} style={[font, { color: c.ink, fontSize: 16 }, style]} />;
+  const scale = usePrefs().textSize / 100;
+  return <Text {...props} style={scaleText([font, { color: c.ink, fontSize: 16 }, style], scale)} />;
+}
+
+/** «Grandezza del testo» delle impostazioni: ingrandisce carattere e interlinea (come la `font-size` di `<html>` nella webapp). */
+export function scaleText(style: StyleProp<TextStyle>, scale: number): StyleProp<TextStyle> {
+  if (scale === 1) return style;
+  const s = StyleSheet.flatten(style) ?? {};
+  return { ...s, fontSize: (s.fontSize ?? 16) * scale, lineHeight: s.lineHeight ? s.lineHeight * scale : undefined };
 }
 
 /** Il nome scritto: tutto minuscolo, peso massimo, stretto, con il punto del colore primario. */
@@ -86,6 +97,10 @@ export function Avatar({ user, size = 40, style }: { user: Pick<UserPublic, "id"
 /** Vetro (.glass / .glass-strong): sfocatura dietro, velo chiaro, filo di luce in alto e ombra morbida. */
 export function Glass({ strong = false, radius, style, children }: { strong?: boolean; radius: number; style?: StyleProp<ViewStyle>; children?: ReactNode }) {
   const c = useColors();
+  // «Effetto vetro» spento nelle impostazioni: fondo pieno, niente sfocatura
+  if (!usePrefs().glass) {
+    return <View style={[{ borderRadius: radius, boxShadow: `${c.glassShadow}, 0 0 0 0.5px ${c.glassLine}`, backgroundColor: c.card }, style]}>{children}</View>;
+  }
   return (
     <View style={[{ borderRadius: radius, boxShadow: c.glassShadow }, style]}>
       <BlurView intensity={40} tint={c.scheme} style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0, borderRadius: radius, overflow: "hidden" }} />

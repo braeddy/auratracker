@@ -1,0 +1,41 @@
+import appJson from "../../app.json";
+
+/** La versione dell'app (`version` di app.json, letta dal bundle: quella del binario nel simulatore può essere vecchia). */
+export const APP_VERSION: string = appJson.expo.version;
+
+/**
+ * Le novità dell'app (Impostazioni → Info), come `src/client/changelog.ts` della webapp ma con i numeri dell'app,
+ * che ha versioni sue (0.x in beta). La prima voce è la versione attuale: va aggiunta a ogni rilascio.
+ */
+export const APP_CHANGELOG: Array<{ version: string; date: string; items: string[] }> = [
+  {
+    version: "0.9.0",
+    date: "2026-12-08",
+    items: [
+      "Dall'ingranaggio del profilo si apre «Modifica profilo»: foto (scattata o dalla galleria), nome, username e «Esci».",
+      "Impostazioni: tema chiaro o scuro, grandezza del testo, effetto vetro, numeri per esteso e animazioni ridotte.",
+      "Scegli quali notifiche ricevere: valgono su tutti i tuoi dispositivi.",
+      "Cambia username: controlla subito se è libero e chiede la password per confermare.",
+      "Rivedi il tutorial da «Come funziona»; dopo la registrazione si apre da solo.",
+      "Per chi amministra: la dashboard admin anche nell'app, più ordinata (una cosa alla volta, i dettagli si aprono a parte).",
+    ],
+  },
+  {
+    version: "0.8.0",
+    date: "2026-12-08",
+    items: ["Pagina Notifiche dalla campanella: un tocco porta al post nella Home o alla persona.", "Per aggiornare basta tirare giù un po' meno."],
+  },
+  {
+    version: "0.7.0",
+    date: "2026-12-08",
+    items: ["Classifica tra amici col podio e l'andamento rispetto a 7 giorni fa.", "Tira giù per aggiornare in tutte le schermate."],
+  },
+  { version: "0.6.0", date: "2026-12-07", items: ["Profili degli altri, privati per chi non è amico.", "Grafico «Aura nel tempo» e record."] },
+  { version: "0.5.0", date: "2026-12-07", items: ["Amici: ricerca, richieste, persone che potresti conoscere e condivisione dell'app."] },
+  { version: "0.4.2", date: "2026-12-07", items: ["Nuova pagina di benvenuto, con i pulsanti per Apple e Google (in arrivo)."] },
+  { version: "0.4.1", date: "2026-12-07", items: ["Galleria dell'app per scegliere foto e video.", "L'ultima cifra pronta dell'aura si legge «1k»."] },
+  { version: "0.4.0", date: "2026-12-07", items: ["Nuovo post con persone, aura, testo, foto e video, e la fotocamera dell'app."] },
+  { version: "0.3.0", date: "2026-12-07", items: ["Pagina del post con foto a tutto schermo, video, reazioni, commenti ed eliminazione."] },
+  { version: "0.2.0", date: "2026-12-07", items: ["Dai, cambia o togli la tua aura direttamente dal feed."] },
+  { version: "0.1.0", date: "2026-12-07", items: ["Prima versione dell'app, con la grafica della webapp."] },
+];

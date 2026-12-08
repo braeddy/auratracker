@@ -1,0 +1,282 @@
+import type { AdminUserRow } from "@shared/types";
+import { useState, type ReactNode } from "react";
+import { Pressable, TextInput, View } from "react-native";
+import { useAdminCommunity, useAdminUser, useAdminUserSearch, useAdminUsers } from "@/lib/admin";
+import { useOpenProfile } from "@/lib/profile-link";
+import { timeAgo } from "@/lib/time";
+import { font, useColors } from "@/theme/colors";
+import { Fact, Loading, Note, Sheet, formatDateTime } from "./admin-ui";
+import { RowList } from "./friend-row";
+import { SearchIcon } from "./icons";
+import { AuraNumber } from "./post-card";
+import { Segmented } from "./settings-ui";
+import { Button, EmptyState, ErrorBox, Section, Txt } from "./ui";
+
+/**
+ * «Utenti» e «Post» della dashboard admin. Nella webapp tre elenchi di persone (e classifica più post) stanno uno
+ * sotto l'altro, con la scheda della persona che si apre dentro l'elenco; qui un elenco alla volta e la scheda in un
+ * foglio, con «Apri profilo».
+ */
+
+type UsersView = "nuovi" | "attivi" | "soli";
+
+export function UsersTab() {
+  const c = useColors();
+  const q = useAdminUsers();
+  const [search, setSearch] = useState("");
+  const [view, setView] = useState<UsersView>("nuovi");
+  const [picked, setPicked] = useState<string | null>(null);
+  const results = useAdminUserSearch(search);
+  const searching = search.trim().replace(/^@/, "").length >= 2;
+
+  return (
+    <>
+      <View style={{ marginBottom: 16, height: 48, flexDirection: "row", alignItems: "center", gap: 10, borderRadius: 16, borderWidth: 1, borderColor: c.line, backgroundColor: c.field, paddingHorizontal: 14 }}>
+        <SearchIcon size={20} color={c.muted} />
+        <TextInput
+          value={search}
+          onChangeText={setSearch}
+          placeholder="Cerca per nome o @username"
+          placeholderTextColor={c.muted}
+          selectionColor={c.brand}
+          autoCapitalize="none"
+          autoCorrect={false}
+          autoComplete="off"
+          textContentType="none"
+          clearButtonMode="while-editing"
+          returnKeyType="search"
+          accessibilityLabel="Cerca utenti"
+          style={[font, { flex: 1, height: "100%", fontSize: 16, color: c.ink }]}
+        />
+      </View>
+
+      {searching ? (
+        <Section title="Risultati">
+          {results.isPending ? <Loading /> : null}
+          {results.isError ? <ErrorBox message={results.error.message} /> : null}
+          {results.data?.length === 0 ? <Txt style={{ paddingHorizontal: 4, color: c.muted }}>Nessun utente trovato.</Txt> : null}
+          {results.data?.length ? <UserList users={results.data} onPick={setPicked} right={(u) => <AuraNumber value={(u as AdminUserRow & { aura: string }).aura} style={{ fontSize: 15 }} />} /> : null}
+        </Section>
+      ) : (
+        <>
+          <Segmented<UsersView>
+            label="Quali utenti mostrare"
+            value={view}
+            onChange={setView}
+            options={[
+              { value: "nuovi", label: "Nuovi" },
+              { value: "attivi", label: "Più attivi" },
+              { value: "soli", label: q.data ? `Senza amici ${q.data.lonely.total}` : "Senza amici" },
+            ]}
+            style={{ marginBottom: 12 }}
+          />
+          {q.isPending ? <Loading /> : null}
+          {q.isError ? <ErrorBox message={q.error.message} onRetry={() => void q.refetch()} /> : null}
+          {q.data && view === "nuovi" ? <UserList users={q.data.recent} onPick={setPicked} right={(u) => <Muted>{timeAgo(u.createdAt)}</Muted>} /> : null}
+          {q.data && view === "attivi" ? (
+            q.data.active.length ? (
+              <>
+                <UserList
+                  users={q.data.active}
+                  onPick={setPicked}
+                  right={(u) => <Muted>{q.data.active.find((a) => a.id === u.id)!.actions} azioni</Muted>}
+                  sub={(u) => {
+                    const a = q.data.active.find((x) => x.id === u.id)!;
+                    return `${a.posts} post · ${a.votes} aura · ${a.comments} commenti`;
+                  }}
+                />
+                <Note>Negli ultimi 7 giorni.</Note>
+              </>
+            ) : (
+              <Card>Nessuna attività negli ultimi 7 giorni.</Card>
+            )
+          ) : null}
+          {q.data && view === "soli" ? (
+            q.data.lonely.total ? (
+              <>
+                <UserList users={q.data.lonely.users} onPick={setPicked} right={(u) => <Muted>{timeAgo(u.createdAt)}</Muted>} />
+                <Note>
+                  {q.data.lonely.pending} con una richiesta di amicizia in sospeso
+                  {q.data.lonely.total > q.data.lonely.users.length ? `; qui i ${q.data.lonely.users.length} più recenti` : ""}.
+                </Note>
+              </>
+            ) : (
+              <Card>Tutti gli iscritti hanno almeno un amico.</Card>
+            )
+          ) : null}
+        </>
+      )}
+
+      <UserSheet username={picked} onClose={() => setPicked(null)} />
+    </>
+  );
+}
+
+type CommunityView = "classifica" | "post";
+
+export function CommunityTab() {
+  const c = useColors();
+  const q = useAdminCommunity();
+  const [view, setView] = useState<CommunityView>("classifica");
+  const [picked, setPicked] = useState<string | null>(null);
+  if (q.isPending) return <Loading />;
+  if (q.isError) return <ErrorBox message={q.error.message} onRetry={() => void q.refetch()} />;
+  const { top, bottom, posts } = q.data;
+  if (!top.length) return <EmptyState emoji="🌱" title="Ancora nessun utente" />;
+
+  const row = (u: (typeof top)[number]) => (
+    <Pressable
+      key={u.id}
+      onPress={() => setPicked(u.username)}
+      accessibilityRole="button"
+      style={({ pressed }) => ({ minHeight: 56, flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: 16, paddingVertical: 10, backgroundColor: pressed ? c.fill : undefined })}
+    >
+      <Txt style={{ width: 28, textAlign: "center", fontWeight: "800", color: c.muted, fontVariant: ["tabular-nums"] }}>{u.rank}</Txt>
+      <View style={{ flex: 1, minWidth: 0 }}>
+        <Txt numberOfLines={1} style={{ fontWeight: "600" }}>
+          {u.displayName}
+        </Txt>
+        <Txt numberOfLines={1} style={{ fontSize: 14, color: c.muted }}>
+          @{u.username}
+        </Txt>
+      </View>
+      <AuraNumber value={u.aura} style={{ fontSize: 16 }} />
+    </Pressable>
+  );
+
+  return (
+    <>
+      <Segmented<CommunityView>
+        label="Cosa mostrare"
+        value={view}
+        onChange={setView}
+        options={[
+          { value: "classifica", label: "Classifica" },
+          { value: "post", label: "Ultimi post" },
+        ]}
+        style={{ marginBottom: 12 }}
+      />
+      {view === "classifica" ? (
+        <>
+          <RowList>
+            {top.map(row)}
+            {bottom.length ? (
+              <Txt key="gap" style={{ paddingVertical: 4, textAlign: "center", color: c.muted }}>
+                …
+              </Txt>
+            ) : null}
+            {bottom.map(row)}
+          </RowList>
+          <Note>Tutti gli iscritti, non solo gli amici: i primi 10{bottom.length ? " e gli ultimi 3" : ""}.</Note>
+        </>
+      ) : posts.length ? (
+        <RowList>
+          {posts.map((p) => (
+            <View key={p.id} style={{ paddingHorizontal: 16, paddingVertical: 12 }}>
+              <Txt style={{ fontSize: 14, color: c.muted }}>
+                {timeAgo(p.createdAt)} · @{p.author}
+                {p.author === p.target && !p.others ? " su di sé" : ` su @${p.target}${p.others ? ` e altri ${p.others}` : ""}`}
+                {p.hasMedia ? " · 📷" : ""} · {p.votes} aura
+              </Txt>
+              {p.body ? (
+                <Txt numberOfLines={4} style={{ marginTop: 2 }}>
+                  {p.body}
+                </Txt>
+              ) : null}
+            </View>
+          ))}
+        </RowList>
+      ) : (
+        <Card>Ancora nessun post in questa stagione.</Card>
+      )}
+      <UserSheet username={picked} onClose={() => setPicked(null)} />
+    </>
+  );
+}
+
+function Muted({ children }: { children: ReactNode }) {
+  const c = useColors();
+  return <Txt style={{ fontSize: 14, color: c.muted, fontVariant: ["tabular-nums"] }}>{children}</Txt>;
+}
+
+function Card({ children }: { children: ReactNode }) {
+  const c = useColors();
+  return (
+    <View style={{ borderRadius: 16, backgroundColor: c.card, padding: 16 }}>
+      <Txt style={{ color: c.muted }}>{children}</Txt>
+    </View>
+  );
+}
+
+function UserList({ users, onPick, right, sub }: { users: AdminUserRow[]; onPick: (username: string) => void; right?: (u: AdminUserRow) => ReactNode; sub?: (u: AdminUserRow) => string }) {
+  const c = useColors();
+  return (
+    <RowList>
+      {users.map((u) => (
+        <Pressable
+          key={u.id}
+          onPress={() => onPick(u.username)}
+          accessibilityRole="button"
+          accessibilityLabel={`${u.displayName}, @${u.username}`}
+          style={({ pressed }) => ({ minHeight: 60, flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: 16, paddingVertical: 10, backgroundColor: pressed ? c.fill : undefined })}
+        >
+          <View style={{ flex: 1, minWidth: 0 }}>
+            <Txt numberOfLines={1} style={{ fontWeight: "600" }}>
+              {u.displayName}
+            </Txt>
+            <Txt numberOfLines={1} style={{ fontSize: 14, color: c.muted }}>
+              @{u.username}
+              {sub ? ` · ${sub(u)}` : ""}
+            </Txt>
+          </View>
+          {right?.(u)}
+        </Pressable>
+      ))}
+    </RowList>
+  );
+}
+
+/** La scheda di una persona in un foglio, con «Apri profilo». */
+function UserSheet({ username, onClose }: { username: string | null; onClose: () => void }) {
+  const q = useAdminUser(username);
+  const openProfile = useOpenProfile();
+  const u = q.data;
+  return (
+    <Sheet visible={username !== null} title={u ? u.displayName : username ? `@${username}` : ""} onClose={onClose}>
+      {q.isPending ? <Loading /> : null}
+      {q.isError ? <ErrorBox message={q.error.message} onRetry={() => void q.refetch()} /> : null}
+      {u ? (
+        <>
+          <Section>
+            <RowList>
+              <Fact label="Username">@{u.username}</Fact>
+              <Fact label="Aura">
+                <AuraNumber value={u.aura} style={{ fontSize: 16 }} />
+              </Fact>
+              <Fact label="Amici">{u.friends}</Fact>
+              <Fact label="Post su questa persona">{u.postsAbout}</Fact>
+              <Fact label="Scritti su altri">{u.postsWritten}</Fact>
+              <Fact label="Aura data">{`${u.auraGiven} volte`}</Fact>
+            </RowList>
+          </Section>
+          <Section>
+            <RowList>
+              <Fact label="Iscritto il">{formatDateTime(u.createdAt)}</Fact>
+              <Fact label="Ultimo accesso">{u.lastLoginAt ? formatDateTime(u.lastLoginAt) : "nessuna sessione attiva"}</Fact>
+              <Fact label="Notifiche push">{u.pushDevices ? `sì (${u.pushDevices})` : "no"}</Fact>
+            </RowList>
+          </Section>
+          <Button
+            title="Apri profilo"
+            variant="secondary"
+            onPress={() => {
+              onClose();
+              // il foglio deve chiudersi prima, altrimenti il profilo si aprirebbe sotto
+              setTimeout(() => openProfile(u.id), 350);
+            }}
+          />
+        </>
+      ) : null}
+    </Sheet>
+  );
+}

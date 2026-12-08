@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { Animated, Pressable, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { emitHomeRefresh } from "@/lib/home-refresh";
+import { usePrefs } from "@/lib/prefs";
 import { font, useColors } from "@/theme/colors";
 import { HomeIcon, PlusIcon, TrophyIcon, UserIcon, UsersIcon } from "./icons";
 import { Glass, glassTint } from "./ui";
@@ -35,9 +36,13 @@ export function TabBar({ state, emitter, navigateToTab }: BottomTabBarProps) {
   const [width, setWidth] = useState(0);
   const slide = useRef(new Animated.Value(Math.max(active, 0))).current;
 
+  const { reduceMotion } = usePrefs();
   useEffect(() => {
-    if (active >= 0) Animated.spring(slide, { toValue: active, useNativeDriver: true, damping: 18, stiffness: 180, mass: 0.9 }).start();
-  }, [active, slide]);
+    if (active < 0) return;
+    // «Riduci animazioni»: la pillola salta senza scivolare
+    if (reduceMotion) slide.setValue(active);
+    else Animated.spring(slide, { toValue: active, useNativeDriver: true, damping: 18, stiffness: 180, mass: 0.9 }).start();
+  }, [active, slide, reduceMotion]);
 
   function go(name: string) {
     const route = state.routes.find((r) => r.name === name);

@@ -38,6 +38,34 @@ export interface UploadedMedia {
   assetId?: string;
 }
 
+/**
+ * Un POST multipart con XMLHttpRequest, che dà l'avanzamento; in più `fetch` di React Native con un file nel
+ * FormData sul simulatore falliva come errore di rete. Lo usa anche la foto profilo (account.ts).
+ */
+export function postMultipart<T>(path: string, body: FormData, onProgress?: (p: number) => void) {
+  return new Promise<T>((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open("POST", `${API_URL}${path}`);
+    const token = getToken();
+    if (token) xhr.setRequestHeader("authorization", `Bearer ${token}`);
+    xhr.setRequestHeader("x-aura-client", "app");
+    xhr.setRequestHeader("accept", "application/json");
+    if (onProgress) xhr.upload.onprogress = (e) => e.lengthComputable && onProgress(e.loaded / e.total);
+    xhr.onerror = () => reject(new ApiError(0, "NETWORK", "Connessione persa durante il caricamento. Riprova."));
+    xhr.onload = () => {
+      let data: (T & { error?: { code?: string; message?: string } }) | null = null;
+      try {
+        data = JSON.parse(xhr.responseText);
+      } catch {
+        // risposta non JSON
+      }
+      if (xhr.status >= 200 && xhr.status < 300 && data) resolve(data);
+      else reject(new ApiError(xhr.status, data?.error?.code ?? "HTTP", data?.error?.message ?? "Caricamento non riuscito. Riprova."));
+    };
+    xhr.send(body);
+  });
+}
+
 /** POST /api/uploads con l'avanzamento: fetch non lo dà, XMLHttpRequest sì (come la webapp). */
 function sendWithProgress(body: FormData, contentType: string | null, onProgress: (p: number) => void) {
   return new Promise<{ key: string; url: string }>((resolve, reject) => {
