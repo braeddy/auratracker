@@ -4,7 +4,8 @@ import type { FriendsOverview, FriendSuggestion, FriendUser, UserPublic } from "
 import { ApiError } from "../lib/errors";
 import { hitLimit } from "../lib/ratelimit";
 import { parse } from "../lib/validate";
-import { FRIEND_IDS_SQL, friendStatus, pair, type FriendStatus } from "../services/friends";
+import { blockDirection, FRIEND_IDS_SQL, friendStatus, pair, type FriendStatus } from "../services/friends";
+import { blockedBetweenSql } from "../services/posts";
 import { toUserPublic, type AppEnv, type UserRow } from "../types";
 
 const MAX_FRIENDS = 500;
@@ -42,6 +43,7 @@ userRoutes.get("/search", async (c) => {
        LEFT JOIN friendships f
          ON f.user_a = MIN(u.id, ?1) AND f.user_b = MAX(u.id, ?1)
       WHERE u.id <> ?1
+        AND NOT ${blockedBetweenSql("u.id", "?1")}
         AND (u.username LIKE ?2 ESCAPE '\\'
              OR (?4 IS NOT NULL AND (u.display_name LIKE ?2 ESCAPE '\\' OR u.display_name LIKE ?4 ESCAPE '\\')))
       ORDER BY (u.username = ?3 COLLATE NOCASE) DESC, (u.username LIKE ?2 ESCAPE '\\') DESC,
@@ -104,6 +106,7 @@ friendRoutes.get("/suggestions", async (c) => {
          FROM fof c JOIN users u ON u.id = c.cand
         WHERE u.id <> ?1
           AND NOT EXISTS (SELECT 1 FROM friendships f WHERE f.user_a = MIN(u.id, ?1) AND f.user_b = MAX(u.id, ?1))
+          AND NOT ${blockedBetweenSql("u.id", "?1")}
         GROUP BY u.id
         ORDER BY COUNT(DISTINCT c.via) DESC, u.display_name COLLATE NOCASE
         LIMIT ${SUGGESTIONS_LIMIT}`,
@@ -150,6 +153,10 @@ friendRoutes.post("/:userId", async (c) => {
   if (other === me.id) throw new ApiError("VALIDATION", "Non puoi aggiungere te stesso.");
   const exists = await c.env.DB.prepare("SELECT 1 FROM users WHERE id = ?").bind(other).first();
   if (!exists) throw new ApiError("NOT_FOUND", "Utente non trovato.");
+  // Con un blocco niente richieste (dalla 2.16.0). Chi è stato bloccato non lo scopre: per lui la persona non c'è.
+  const block = await blockDirection(c.env.DB, me.id, other);
+  if (block === "mine") throw new ApiError("CONFLICT", "Hai bloccato questa persona: sbloccala prima di aggiungerla.");
+  if (block === "theirs") throw new ApiError("NOT_FOUND", "Utente non trovato.");
   const [a, b] = pair(me.id, other);
   const now = Date.now();
   const status = await friendStatus(c.env.DB, me.id, other);
@@ -187,4 +194,47 @@ friendRoutes.delete("/:userId", async (c) => {
     ).bind(me.id, other),
   ]);
   return c.json({ status: "none" satisfies FriendStatus });
+});
+
+// --- Blocchi (dalla 2.16.0) -----------------------------------------------------------------------------
+
+/**
+ * Blocca una persona: l'amicizia (o la richiesta) sparisce, non può più mandarti richieste né trovarti, e non vedete
+ * più i post e i commenti l'uno dell'altro (tranne i post su di te). Lei non riceve nessun avviso.
+ */
+userRoutes.post("/:userId/block", async (c) => {
+  const me = c.get("user");
+  const other = parse(userIdSchema, c.req.param("userId"));
+  if (other === me.id) throw new ApiError("VALIDATION", "Non puoi bloccare te stesso.");
+  if (await hitLimit(c.env.DB, `block:${me.id}`, 60, 60 * 60 * 1000)) throw new ApiError("RATE_LIMITED");
+  const exists = await c.env.DB.prepare("SELECT 1 FROM users WHERE id = ?").bind(other).first();
+  if (!exists) throw new ApiError("NOT_FOUND", "Utente non trovato.");
+  const [a, b] = pair(me.id, other);
+  await c.env.DB.batch([
+    c.env.DB.prepare("INSERT INTO user_blocks (blocker_id, blocked_id, created_at) VALUES (?, ?, ?) ON CONFLICT DO NOTHING").bind(me.id, other, Date.now()),
+    c.env.DB.prepare("DELETE FROM friendships WHERE user_a = ? AND user_b = ?").bind(a, b),
+    c.env.DB.prepare(
+      "DELETE FROM user_notifications WHERE type IN ('friend_request', 'friend_accepted') AND ((user_id = ?1 AND actor_id = ?2) OR (user_id = ?2 AND actor_id = ?1))",
+    ).bind(me.id, other),
+  ]);
+  return c.json({ blocked: true });
+});
+
+/** Sblocca: si torna a vedersi come sconosciuti (l'amicizia non torna, va richiesta di nuovo). */
+userRoutes.delete("/:userId/block", async (c) => {
+  const me = c.get("user");
+  const other = parse(userIdSchema, c.req.param("userId"));
+  await c.env.DB.prepare("DELETE FROM user_blocks WHERE blocker_id = ? AND blocked_id = ?").bind(me.id, other).run();
+  return c.json({ blocked: false });
+});
+
+/** GET /api/users/blocked — le persone che hai bloccato, dalla più recente. */
+userRoutes.get("/blocked", async (c) => {
+  const { results } = await c.env.DB.prepare(
+    `SELECT u.id, u.username, u.display_name, u.avatar_key FROM user_blocks b JOIN users u ON u.id = b.blocked_id
+      WHERE b.blocker_id = ? ORDER BY b.created_at DESC LIMIT 500`,
+  )
+    .bind(c.get("user").id)
+    .all<UserRow>();
+  return c.json({ users: results.map(toUserPublic) });
 });

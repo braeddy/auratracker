@@ -8,7 +8,7 @@
  */
 import { Hono } from "hono";
 import { createMiddleware } from "hono/factory";
-import { adminLabelSchema, adminTaskCreateSchema, adminTaskUpdateSchema } from "../../shared/schemas";
+import { adminLabelSchema, adminTaskCreateSchema, adminTaskUpdateSchema, resolveReportSchema } from "../../shared/schemas";
 import type { AdminCommunity, AdminOverview, AdminUsers } from "../../shared/types";
 import { ApiError } from "../lib/errors";
 import { readJson } from "../lib/validate";
@@ -27,6 +27,7 @@ import {
   userInfoData,
   weekData,
 } from "../services/monitor";
+import { countOpenReports, listReports, resolveReport } from "../services/reports";
 import { splitLeaderboard } from "../services/telegram";
 import type { AppEnv } from "../types";
 
@@ -47,7 +48,13 @@ adminRoutes.get("/access", (c) => c.json({ admin: true }));
 
 adminRoutes.get("/overview", async (c) => {
   const now = Date.now();
-  const [stats, week, health, errors] = await Promise.all([statsData(c.env.DB, now), weekData(c.env.DB, now), healthData(c.env, now), errorsData(c.env.DB, 10)]);
+  const [stats, week, health, errors, openReports] = await Promise.all([
+    statsData(c.env.DB, now),
+    weekData(c.env.DB, now),
+    healthData(c.env, now),
+    errorsData(c.env.DB, 10),
+    countOpenReports(c.env.DB),
+  ]);
   const body: AdminOverview = {
     stats,
     week,
@@ -55,6 +62,7 @@ adminRoutes.get("/overview", async (c) => {
     errors,
     version: typeof __APP_VERSION__ !== "undefined" ? __APP_VERSION__ : "dev",
     build: typeof __BUILD_TIME__ !== "undefined" ? __BUILD_TIME__ : "dev",
+    openReports,
   };
   return c.json(body);
 });
@@ -129,5 +137,18 @@ adminRoutes.post("/board/labels", async (c) => {
 
 adminRoutes.delete("/board/labels/:id", async (c) => {
   if (!(await deleteLabelById(c.env.DB, taskId(c.req.param("id"))))) throw new ApiError("NOT_FOUND", "Etichetta non trovata.");
+  return c.json({ ok: true });
+});
+
+// --- Segnalazioni (dalla 2.16.0) ------------------------------------------------------------------------
+
+/** GET /api/admin/reports?stato=aperte|chiuse — le aperte dalla più vecchia, le chiuse dalla più recente. */
+adminRoutes.get("/reports", async (c) => c.json({ reports: await listReports(c.env.DB, c.req.query("stato") !== "chiuse") }));
+
+/** POST /api/admin/reports/:id { action: remove | delete_account | dismiss } */
+adminRoutes.post("/reports/:id", async (c) => {
+  const { action } = await readJson(c, resolveReportSchema);
+  const me = c.get("user");
+  await resolveReport(c.env, c.req.param("id"), action, { id: me.id, displayName: me.displayName }, (p) => c.executionCtx.waitUntil(p));
   return c.json({ ok: true });
 });

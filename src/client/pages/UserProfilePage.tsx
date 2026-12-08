@@ -3,13 +3,16 @@ import { Link, Navigate, useLocation, useParams, useSearchParams } from "react-r
 import { formatFull } from "../../shared/aura";
 import type { UserProfile } from "../../shared/types";
 import { useFriendAction } from "../api/friends";
+import { useBlock } from "../api/reports";
 import { useFeed } from "../api/posts";
 import { useUserProfile } from "../api/stats";
 import { AuraChart } from "../components/AuraChart";
 import { AuraNumber } from "../components/AuraNumber";
 import { Avatar } from "../components/Avatar";
 import { HeroLabel, heroNumberClass } from "../components/Hero";
-import { ChevronRightIcon, SettingsIcon } from "../components/icons";
+import { BlockIcon, ChevronRightIcon, FlagIcon, SettingsIcon } from "../components/icons";
+import { ReportSheet } from "../components/ReportSheet";
+import { useToast } from "../lib/toast";
 import { LoadMore } from "../components/InfiniteList";
 import { MediaViewer } from "../components/MediaViewer";
 import { PostGrid } from "../components/PostGrid";
@@ -88,6 +91,7 @@ function ProfileView({ userId }: { userId: string }) {
       )}
       <Page>
         <ProfileHero p={p} first={first} onTab={setTab} />
+        {!isMe && <SafetyActions p={p} first={first} />}
 
         {p.isPrivate ? (
           <PrivateNotice p={p} first={first} />
@@ -137,6 +141,12 @@ function ProfileView({ userId }: { userId: string }) {
  * Il pulsante per l'amicizia sta già nel riquadro.
  */
 function PrivateNotice({ p, first }: { p: UserProfile; first: string }) {
+  if (p.blockedByMe)
+    return (
+      <EmptyState emoji="🚫" title={`Hai bloccato ${first}`}>
+        {`${first} non vede i tuoi post e il tuo profilo, non può commentare né chiederti l'amicizia. Non riceve nessun avviso.`}
+      </EmptyState>
+    );
   const why =
     p.friendship === "outgoing"
       ? `Hai chiesto l'amicizia a ${first}: quando accetta vedi i post su ${first} e l'andamento della sua aura.`
@@ -222,7 +232,7 @@ function ProfileHero({ p, first, onTab }: { p: UserProfile; first: string; onTab
       </div>
 
       {/* niente «Modifica profilo» dalla 1.8.1: portava dove porta già l'ingranaggio in alto */}
-      {!isMe && (
+      {!isMe && !p.blockedByMe && (
         <div className="mt-4">
           {p.friendship === "friends" && (
             <Link to={`/nuovo?persona=${p.user.id}`} className={cx(buttonClass("primary", "sm"), "w-full")}>
@@ -243,6 +253,55 @@ function ProfileHero({ p, first, onTab }: { p: UserProfile; first: string; onTab
         </div>
       )}
     </section>
+  );
+}
+
+/**
+ * Segnala e blocca (dalla 2.16.0), sotto il riquadro scuro nel profilo degli altri: le chiedono gli store
+ * per le app con contenuti degli utenti. Bloccare toglie l'amicizia; chi è bloccato non riceve avvisi.
+ */
+function SafetyActions({ p, first }: { p: UserProfile; first: string }) {
+  const [reporting, setReporting] = useState(false);
+  const block = useBlock();
+  const toast = useToast();
+  const btn = "inline-flex min-h-11 items-center gap-2 rounded-full px-4 text-base font-semibold text-muted hover:bg-fill disabled:opacity-50";
+  return (
+    <div className="-mt-1 mb-3 flex flex-wrap justify-center gap-1">
+      <button type="button" className={btn} onClick={() => setReporting(true)}>
+        <FlagIcon className="size-5" />
+        Segnala
+      </button>
+      {p.blockedByMe ? (
+        <button
+          type="button"
+          className={btn}
+          disabled={block.isPending}
+          onClick={() => block.mutate({ userId: p.user.id, block: false }, { onSuccess: () => toast({ message: `Hai sbloccato ${first}.` }) })}
+        >
+          <BlockIcon className="size-5" />
+          Sblocca
+        </button>
+      ) : (
+        <button
+          type="button"
+          className={btn}
+          disabled={block.isPending}
+          onClick={() => {
+            const msg = `Bloccare ${p.user.displayName}? ${p.friendship === "friends" ? "Non sarete più amici. " : ""}${first} non vedrà i tuoi post e il tuo profilo, non potrà commentare né chiederti l'amicizia, e tu non vedrai i suoi. Non riceve nessun avviso.`;
+            if (confirm(msg)) block.mutate({ userId: p.user.id, block: true }, { onSuccess: () => toast({ message: `Hai bloccato ${first}.` }) });
+          }}
+        >
+          <BlockIcon className="size-5" />
+          Blocca
+        </button>
+      )}
+      {block.error && (
+        <div className="w-full">
+          <ErrorBox error={block.error} />
+        </div>
+      )}
+      {reporting && <ReportSheet kind="user" targetId={p.user.id} name={p.user.displayName} onClose={() => setReporting(false)} />}
+    </div>
   );
 }
 

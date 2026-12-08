@@ -3,7 +3,7 @@ import { compareAura } from "../../shared/aura";
 import type { AuraPoint, LeaderboardEntry, Role, UserProfile } from "../../shared/types";
 import { ApiError } from "../lib/errors";
 import { requireMember } from "../lib/membership";
-import { friendIdsSql, friendStatus } from "../services/friends";
+import { blockDirection, friendIdsSql, friendStatus } from "../services/friends";
 import { personSql, VISIBLE_SQL } from "../services/posts";
 import { seasonStart } from "../services/season";
 import { toUserPublic, type AppEnv, type UserRow } from "../types";
@@ -107,6 +107,9 @@ userProfileRoutes.get("/:userId/profile", async (c) => {
   const db = c.env.DB;
   const user = await db.prepare("SELECT id, username, display_name, avatar_key, aura FROM users WHERE id = ?").bind(userId).first<UserRow & { aura: string }>();
   if (!user) throw new ApiError("NOT_FOUND", "Utente non trovato.");
+  // Dalla 2.16.0: chi ti ha bloccato per te non esiste; chi hai bloccato lo vedi privato, per poterlo sbloccare.
+  const block = userId === me.id ? null : await blockDirection(db, me.id, userId);
+  if (block === "theirs") throw new ApiError("NOT_FOUND", "Utente non trovato.");
   const friendship = userId === me.id ? "self" : await friendStatus(db, me.id, userId);
   if (friendship !== "self" && friendship !== "friends") {
     const counts = await db
@@ -121,6 +124,7 @@ userProfileRoutes.get("/:userId/profile", async (c) => {
       aura: user.aura,
       friendship,
       isPrivate: true,
+      ...(block === "mine" ? { blockedByMe: true } : {}),
       friendsCount: counts?.friends ?? 0,
       postsAboutCount: counts?.about ?? 0,
       postsWrittenCount: 0,

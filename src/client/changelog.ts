@@ -1,6 +1,15 @@
 /** Novità dell'app, dalla più recente. Aggiornare insieme alla "version" in package.json. */
 export const CHANGELOG: Array<{ version: string; date: string; items: string[] }> = [
   {
+    version: "2.16.0",
+    date: "2026-12-08",
+    items: [
+      "🚩 Puoi segnalare un post, un commento o una persona: il team lo controlla entro 24 ore e toglie quello che va contro le regole. Chi è segnalato non sa chi è stato.",
+      "🚫 Puoi bloccare una persona dal suo profilo: non sarete più amici, non vedrà i tuoi post né il tuo profilo e non potrà commentare né chiederti l'amicizia. Le trovi in Modifica profilo → Persone bloccate.",
+      "📜 Nuova pagina «Termini d'uso» con le regole del gioco: tolleranza zero per bullismo, insulti e contenuti offensivi.",
+    ],
+  },
+  {
     version: "2.15.0",
     date: "2026-12-08",
     items: [

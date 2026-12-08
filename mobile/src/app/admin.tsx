@@ -6,22 +6,25 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { BoardTab } from "@/components/admin-board";
 import { OverviewTab } from "@/components/admin-overview";
 import { CommunityTab, UsersTab } from "@/components/admin-people";
+import { ReportsTab } from "@/components/admin-reports";
 import { Segmented } from "@/components/settings-ui";
 import { EmptyState, TOP_BAR_HEIGHT, TopBar } from "@/components/ui";
 import { useIsAdmin } from "@/lib/account";
 import { adminKeys } from "@/lib/admin";
 import { usePullRefresh } from "@/lib/use-pull-refresh";
 
+// le segnalazioni (dalla 0.11.0) con la sola bandierina: cinque parole non ci stanno
 const TABS = [
-  { value: "stato", label: "Stato" },
-  { value: "bacheca", label: "Bacheca" },
-  { value: "utenti", label: "Utenti" },
-  { value: "post", label: "Post" },
+  { value: "stato", label: "Stato", a11y: undefined },
+  { value: "segnalazioni", label: "🚩", a11y: "Segnalazioni" },
+  { value: "bacheca", label: "Bacheca", a11y: undefined },
+  { value: "utenti", label: "Utenti", a11y: undefined },
+  { value: "post", label: "Post", a11y: undefined },
 ] as const;
 type TabId = (typeof TABS)[number]["value"];
 
 /**
- * Dashboard admin dell'app (dalla 0.9.0), con le stesse API di AdminPage della webapp: quattro sezioni (`?tab=`).
+ * Dashboard admin dell'app (dalla 0.9.0), con le stesse API di AdminPage della webapp: cinque sezioni (`?tab=`, le segnalazioni dalla 0.11.0).
  * La vedono solo gli username in ADMIN_USERNAMES: per gli altri le API rispondono 404 e qui c'è «Pagina non trovata».
  * Tirando giù si ricarica tutto.
  */
@@ -50,7 +53,7 @@ export default function AdminScreen() {
           <>
             <Segmented
               label="Sezione della dashboard"
-              options={TABS.map((t) => ({ value: t.value, label: t.label }))}
+              options={TABS.map((t) => ({ value: t.value, label: t.label, a11y: t.a11y }))}
               value={tab}
               onChange={(id) => {
                 setTab(id);
@@ -58,7 +61,16 @@ export default function AdminScreen() {
               }}
               style={{ marginBottom: 20 }}
             />
-            {tab === "stato" ? <OverviewTab /> : tab === "bacheca" ? <BoardTab /> : tab === "utenti" ? <UsersTab /> : <CommunityTab />}
+            {tab === "stato" ? (
+              <OverviewTab
+                onReports={() => {
+                  setTab("segnalazioni");
+                  router.setParams({ tab: "segnalazioni" });
+                }}
+              />
+            ) : tab === "segnalazioni" ? (
+              <ReportsTab />
+            ) : tab === "bacheca" ? <BoardTab /> : tab === "utenti" ? <UsersTab /> : <CommunityTab />}
           </>
         ) : (
           <EmptyState emoji="🔍" title="Pagina non trovata" />

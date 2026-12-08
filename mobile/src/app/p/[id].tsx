@@ -5,6 +5,8 @@ import { useEffect, useRef, useState } from "react";
 import { Alert, Keyboard, Pressable, ScrollView, View, useWindowDimensions, type ScrollViewInstance } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Comments } from "@/components/comments";
+import { FlagIcon } from "@/components/icons";
+import { QuietButton, ReportSheet } from "@/components/report-sheet";
 import { AuraNumber, GiveArea, PostHeader, PostMedia, ReactionBar } from "@/components/post-card";
 import { Avatar, Button, ErrorBox, heroSurface, Section, Spinner, TOP_BAR_HEIGHT, TopBar, Txt } from "@/components/ui";
 import { useCurrentUser } from "@/lib/auth";
@@ -33,6 +35,8 @@ export default function PostScreen() {
   const givers = useGivers(id);
   const remove = useDeletePost();
   const [scrolled, setScrolled] = useState(false);
+  // segnalare il post (dalla 0.11.0): non il proprio
+  const [reporting, setReporting] = useState(false);
   const scroll = useRef<ScrollViewInstance>(null);
   const commentFocused = useRef(false);
 
@@ -187,7 +191,12 @@ export default function PostScreen() {
                 ) : null}
                 <Button variant="danger" title="Elimina post" loading={remove.isPending} onPress={confirmDelete} />
               </Section>
-            ) : null}
+            ) : (
+              <View style={{ alignItems: "center", marginTop: 4 }}>
+                <QuietButton label="Segnala il post" icon={(color) => <FlagIcon size={20} color={color} />} onPress={() => setReporting(true)} />
+              </View>
+            )}
+            <ReportSheet target={reporting ? { kind: "post", id: p.id, name: p.author.displayName } : null} onClose={() => setReporting(false)} />
           </>
         ) : null}
       </ScrollView>

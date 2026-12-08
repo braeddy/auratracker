@@ -2,9 +2,10 @@ import { randomAuraPhrase } from "@shared/auraPhrases";
 import type { UserProfile } from "@shared/types";
 import { router } from "expo-router";
 import { useMemo, useState } from "react";
-import { Pressable, View } from "react-native";
+import { Alert, Pressable, View } from "react-native";
 import { AuraChart } from "./aura-chart";
-import { ChevronRightIcon } from "./icons";
+import { BlockIcon, ChevronRightIcon, FlagIcon } from "./icons";
+import { QuietButton, ReportSheet } from "./report-sheet";
 import { MediaViewer } from "./media-viewer";
 import { AuraNumber } from "./post-card";
 import { PostGrid } from "./post-grid";
@@ -12,6 +13,7 @@ import { showToast } from "./toast";
 import { Avatar, Button, EmptyState, ErrorBox, heroSurface, Section, Spinner, Txt } from "./ui";
 import { useFeed } from "@/lib/feed";
 import { useFriendAction } from "@/lib/friends";
+import { useBlock } from "@/lib/reports";
 import { font, hero, useColors } from "@/theme/colors";
 
 export type ProfileTab = "su" | "scritti" | "aura";
@@ -30,6 +32,7 @@ export function ProfileBody({ p }: { p: UserProfile }) {
   return (
     <>
       <ProfileHero p={p} first={first} onTab={setTab} />
+      {!isMe ? <SafetyActions p={p} first={first} /> : null}
       {p.isPrivate ? (
         <PrivateNotice p={p} first={first} />
       ) : (
@@ -122,7 +125,7 @@ function ProfileHero({ p, first, onTab }: { p: UserProfile; first: string; onTab
         {isMe ? stat(p.postsWrittenCount, p.postsWrittenCount === 1 ? "scritto" : "scritti", () => onTab("scritti")) : null}
       </View>
 
-      {!isMe ? (
+      {!isMe && !p.blockedByMe ? (
         <View style={{ marginTop: 16 }}>
           {p.friendship === "friends" ? <Button title={`Crea un post su ${first}`} onPress={() => router.push(`/nuovo?persona=${p.user.id}`)} style={{ minHeight: 44 }} /> : null}
           {p.friendship === "none" || p.friendship === "incoming" ? (
@@ -135,8 +138,50 @@ function ProfileHero({ p, first, onTab }: { p: UserProfile; first: string; onTab
   );
 }
 
+/**
+ * Segnala e blocca (dalla 0.11.0, come la webapp 2.16.0), sotto il riquadro scuro nel profilo degli altri:
+ * gli store li chiedono per le app con contenuti degli utenti. Bloccare toglie l'amicizia; chi è bloccato non riceve avvisi.
+ */
+function SafetyActions({ p, first }: { p: UserProfile; first: string }) {
+  const [reporting, setReporting] = useState(false);
+  const block = useBlock();
+  const run = (on: boolean) =>
+    block.mutate(
+      { userId: p.user.id, block: on },
+      { onSuccess: () => showToast({ message: on ? `Hai bloccato ${first}.` : `Hai sbloccato ${first}.` }), onError: (e) => showToast({ message: e.message }) },
+    );
+  function askBlock() {
+    Alert.alert(
+      `Bloccare ${p.user.displayName}?`,
+      `${p.friendship === "friends" ? "Non sarete più amici. " : ""}${first} non vedrà i tuoi post e il tuo profilo, non potrà commentare né chiederti l'amicizia, e tu non vedrai i suoi. Non riceve nessun avviso.`,
+      [
+        { text: "Annulla", style: "cancel" },
+        { text: "Blocca", style: "destructive", onPress: () => run(true) },
+      ],
+    );
+  }
+  return (
+    <View style={{ flexDirection: "row", justifyContent: "center", gap: 4, marginTop: -4, marginBottom: 12 }}>
+      <QuietButton label="Segnala" icon={(color) => <FlagIcon size={20} color={color} />} onPress={() => setReporting(true)} />
+      <QuietButton
+        label={p.blockedByMe ? "Sblocca" : "Blocca"}
+        icon={(color) => <BlockIcon size={20} color={color} />}
+        disabled={block.isPending}
+        onPress={() => (p.blockedByMe ? run(false) : askBlock())}
+      />
+      <ReportSheet target={reporting ? { kind: "user", id: p.user.id, name: p.user.displayName } : null} onClose={() => setReporting(false)} />
+    </View>
+  );
+}
+
 /** Profilo privato: il pulsante per l'amicizia sta già nel riquadro scuro. */
 function PrivateNotice({ p, first }: { p: UserProfile; first: string }) {
+  if (p.blockedByMe)
+    return (
+      <EmptyState emoji="🚫" title={`Hai bloccato ${first}`}>
+        {`${first} non vede i tuoi post e il tuo profilo, non può commentare né chiederti l'amicizia. Non riceve nessun avviso.`}
+      </EmptyState>
+    );
   const why =
     p.friendship === "outgoing"
       ? `Hai chiesto l'amicizia a ${first}: quando accetta vedi i post su ${first} e l'andamento della sua aura.`

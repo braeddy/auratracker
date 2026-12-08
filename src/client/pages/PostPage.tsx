@@ -1,5 +1,5 @@
 import { joinNames } from "../../shared/people";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router";
 import { useMarkPostSeen } from "../api/notifications";
 import { useDeletePost, useGivers, usePost } from "../api/posts";
@@ -10,6 +10,8 @@ import { Hero, HeroLabel, heroNumberClass } from "../components/Hero";
 import { AuraSummary, GiveArea, PostHeader } from "../components/PostCard";
 import { PostMedia } from "../components/PostMedia";
 import { ReactionBar } from "../components/ReactionBar";
+import { ReportSheet } from "../components/ReportSheet";
+import { FlagIcon } from "../components/icons";
 import { Button, ErrorBox, FullScreenSpinner, Page, Section, Spinner, TopBar, cx } from "../components/ui";
 import { useCurrentUser } from "../lib/currentUser";
 
@@ -20,6 +22,7 @@ export function PostPage() {
   const me = useCurrentUser();
   const remove = useDeletePost();
   const navigate = useNavigate();
+  const [reporting, setReporting] = useState(false);
   // aperto il post, le sue notifiche sono lette anche senza passare dalla campanella
   const markSeen = useMarkPostSeen();
   const loaded = post.isSuccess;
@@ -136,6 +139,17 @@ export function PostPage() {
             </Button>
           </Section>
         )}
+
+        {/* segnalare un post (dalla 2.16.0): non il proprio */}
+        {p.author.id !== me.id && (
+          <div className="mt-2 flex justify-center">
+            <button type="button" onClick={() => setReporting(true)} className="inline-flex min-h-11 items-center gap-2 rounded-full px-4 text-base font-semibold text-muted hover:bg-fill">
+              <FlagIcon className="size-5" />
+              Segnala il post
+            </button>
+          </div>
+        )}
+        {reporting && <ReportSheet kind="post" targetId={p.id} name={p.author.displayName} onClose={() => setReporting(false)} />}
       </Page>
     </>
   );

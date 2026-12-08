@@ -89,6 +89,7 @@ export function ProfileSettingsPage() {
             {isAdmin && <RowLink to="/admin" icon="🛠️" title="Dashboard admin" detail="Statistiche, salute e bacheca del team" />}
             {/* in fondo, subito prima di «Esci» (dalla 2.10.5); «Condividi il link dell'app» sta solo in Amici */}
             <RowLink to="/impostazioni?tab=info" icon="ℹ️" title="Versione e novità" value={__APP_VERSION__} />
+            <RowLink to="/termini" icon="📜" title="Termini d'uso" detail="Le regole, segnalare e bloccare" />
             <RowLink to="/privacy" icon="🔒" title="Privacy" detail="Quali dati usiamo e perché" />
           </RowList>
         </Section>
@@ -96,6 +97,7 @@ export function ProfileSettingsPage() {
         <Section title="Account">
           <RowList>
             <RowLink to="/profilo/username" icon="🪪" title="Username" value={`@${me.username}`} />
+            <RowLink to="/profilo/bloccati" icon="🚫" title="Persone bloccate" />
             <RowButton onClick={() => logout.mutate()} disabled={logout.isPending} danger icon="🚪" title={logout.isPending ? "Uscita…" : "Esci"} />
             <RowButton onClick={() => navigate("/profilo/elimina")} danger icon="🗑️" title="Elimina account" />
           </RowList>

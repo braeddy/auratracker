@@ -3,7 +3,7 @@ import { commentSchema, reactionSchema, REACTIONS } from "../../shared/schemas";
 import type { Comment, ReactionCount } from "../../shared/types";
 import { ApiError } from "../lib/errors";
 import { parse, readJson } from "../lib/validate";
-import { requireVisiblePost } from "../services/posts";
+import { blockedBetweenSql, requireVisiblePost } from "../services/posts";
 import { toUserPublic, type AppEnv, type UserRow } from "../types";
 
 // Commenti e reazioni: chiunque possa vedere il post (autore, interessato e i loro amici).
@@ -28,11 +28,13 @@ postSocialRoutes.get("/:postId/comments", async (c) => {
   const { results } = await c.env.DB.prepare(
     `SELECT c.id, c.body, c.created_at, u.id AS uid, u.username, u.display_name, u.avatar_key
        FROM feed_comments c JOIN users u ON u.id = c.author_id
-      WHERE c.post_id = ?
+      WHERE c.post_id = ?1
+        -- dalla 2.16.0 non si vedono i commenti di chi ha un blocco con te
+        AND (c.author_id = ?2 OR NOT ${blockedBetweenSql("c.author_id", "?2")})
       ORDER BY c.created_at ASC, c.id ASC
       LIMIT 500`,
   )
-    .bind(postId)
+    .bind(postId, me.id)
     .all<Omit<UserRow, "id"> & { id: string; uid: string; body: string; created_at: number }>();
   const comments: Comment[] = results.map((r) => ({
     id: r.id,

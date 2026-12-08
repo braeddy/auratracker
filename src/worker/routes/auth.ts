@@ -24,10 +24,11 @@ authRoutes.post("/register", async (c) => {
   const pw = await hashPassword(input.password);
   try {
     await c.env.DB.prepare(
-      `INSERT INTO users (id, username, display_name, password_hash, password_salt, password_iterations, created_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?)`,
+      `INSERT INTO users (id, username, display_name, password_hash, password_salt, password_iterations, created_at, terms_accepted_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
     )
-      .bind(id, input.username, input.displayName, pw.hash, pw.salt, pw.iterations, Date.now())
+      // terms_accepted_at: quando ha accettato i termini d'uso (dalla 2.16.0; le app vecchie non lo mandano)
+      .bind(id, input.username, input.displayName, pw.hash, pw.salt, pw.iterations, Date.now(), input.acceptTerms ? Date.now() : null)
       .run();
   } catch (err) {
     if (String(err).includes("UNIQUE")) {

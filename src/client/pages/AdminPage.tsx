@@ -1,7 +1,7 @@
 import { useState, type FormEvent, type ReactNode } from "react";
-import { useSearchParams } from "react-router";
+import { Link, useSearchParams } from "react-router";
 import { TASK_TITLE_MAX } from "../../shared/schemas";
-import type { AdminLabel, AdminTask, AdminTeamMember, AdminTaskStatus, AdminUserRow, AdminWeekDay } from "../../shared/types";
+import type { AdminLabel, AdminReport, AdminTask, AdminTeamMember, AdminTaskStatus, AdminUserRow, AdminWeekDay } from "../../shared/types";
 import {
   useAdminAccess,
   useAdminBoard,
@@ -16,7 +16,9 @@ import {
   useDeleteTask,
   useUpdateTask,
 } from "../api/admin";
+import { useAdminReports, useResolveReport } from "../api/reports";
 import { AuraNumber } from "../components/AuraNumber";
+import { Avatar } from "../components/Avatar";
 import { Hero, HeroLabel, heroNumberClass } from "../components/Hero";
 import { Button, Card, EmptyState, ErrorBox, Field, FullScreenSpinner, Notice, Page, RowList, Section, Segmented, Spinner, TopBar, chipClass, cx, inputClass, noAutofill } from "../components/ui";
 import { timeAgo, useNow } from "../lib/time";
@@ -29,9 +31,21 @@ import { ErrorPage } from "./ErrorPage";
  * La vedono solo gli username in ADMIN_USERNAMES; per gli altri è «Pagina non trovata», come un indirizzo che non esiste.
  */
 
-const TABS = ["panoramica", "bacheca", "utenti", "community"] as const;
+const TABS = ["panoramica", "segnalazioni", "bacheca", "utenti", "community"] as const;
 type Tab = (typeof TABS)[number];
-const TAB_LABELS: Record<Tab, string> = { panoramica: "Stato", bacheca: "Bacheca", utenti: "Utenti", community: "Post" };
+// le segnalazioni con la sola bandierina: cinque parole non ci stanno su un telefono
+const TAB_LABELS: Record<Tab, ReactNode> = {
+  panoramica: "Stato",
+  segnalazioni: (
+    <>
+      <span aria-hidden>🚩</span>
+      <span className="sr-only">Segnalazioni</span>
+    </>
+  ),
+  bacheca: "Bacheca",
+  utenti: "Utenti",
+  community: "Post",
+};
 
 export function AdminPage() {
   const access = useAdminAccess();
@@ -57,7 +71,8 @@ export function AdminPage() {
         <div className="mb-5">
           <Segmented label="Sezione della dashboard" value={tab} onChange={setTab} options={TABS.map((t) => ({ value: t, label: TAB_LABELS[t] }))} />
         </div>
-        {tab === "panoramica" && <OverviewTab />}
+        {tab === "panoramica" && <OverviewTab onReports={() => setTab("segnalazioni")} />}
+        {tab === "segnalazioni" && <ReportsTab />}
         {tab === "bacheca" && <BoardTab />}
         {tab === "utenti" && <UsersTab />}
         {tab === "community" && <CommunityTab />}
@@ -94,7 +109,7 @@ function Check({ ok, children }: { ok: boolean; children: ReactNode }) {
 // Stato: numeri, grafico, salute, errori
 // ---------------------------------------------------------------------------
 
-function OverviewTab() {
+function OverviewTab({ onReports }: { onReports: () => void }) {
   const q = useAdminOverview();
   const now = useNow(60_000);
   if (q.isPending) return <Loading />;
@@ -121,6 +136,16 @@ function OverviewTab() {
           </div>
         </div>
       </Hero>
+
+      {!!q.data.openReports && (
+        <button type="button" onClick={onReports} className="mb-4 flex min-h-13 w-full items-center gap-3 rounded-2xl bg-warn-soft px-4 py-3 text-left font-bold text-warn-ink">
+          <span aria-hidden>🚩</span>
+          <span className="flex-1">
+            {q.data.openReports === 1 ? "1 segnalazione da controllare" : `${q.data.openReports} segnalazioni da controllare`}
+          </span>
+          <span aria-hidden>›</span>
+        </button>
+      )}
 
       <Section title="Salute">
         {h.problems.length ? (
@@ -184,6 +209,143 @@ function OverviewTab() {
         {q.data.build !== "dev" && ` · build del ${formatDateTime(Date.parse(q.data.build))}`}
       </p>
     </>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Segnalazioni (dalla 2.16.0): vanno controllate entro 24 ore (lo promettono i Termini d'uso)
+// ---------------------------------------------------------------------------
+
+const KIND_LABEL: Record<AdminReport["kind"], string> = { post: "Post", comment: "Commento", user: "Persona" };
+
+function ReportsTab() {
+  const [open, setOpen] = useState(true);
+  const q = useAdminReports(open);
+  return (
+    <>
+      <div className="mb-4">
+        <Segmented
+          label="Quali segnalazioni"
+          value={open ? "aperte" : "chiuse"}
+          onChange={(v) => setOpen(v === "aperte")}
+          options={[
+            { value: "aperte", label: "Da controllare" },
+            { value: "chiuse", label: "Chiuse" },
+          ]}
+        />
+      </div>
+      {q.isPending && <Loading />}
+      {q.isError && <ErrorBox error={q.error} onRetry={() => void q.refetch()} />}
+      {!q.isError && q.data?.length === 0 && (
+        <EmptyState emoji={open ? "🕊️" : "🗂️"} title={open ? "Nessuna segnalazione da controllare" : "Nessuna segnalazione chiusa"}>
+          {open ? "Quando qualcuno segnala un post, un commento o una persona arriva qui e su Telegram." : undefined}
+        </EmptyState>
+      )}
+      <div className="space-y-3">
+        {q.data?.map((r) => (
+          <ReportCard key={r.id} r={r} />
+        ))}
+      </div>
+    </>
+  );
+}
+
+function ReportCard({ r }: { r: AdminReport }) {
+  const now = useNow(60_000);
+  const resolve = useResolveReport();
+  const toast = useToast();
+  const who = r.targetUser?.displayName ?? "account eliminato";
+  const late = r.status === "open" && now - r.createdAt > 24 * 60 * 60_000;
+  const act = (action: "remove" | "delete_account" | "dismiss", question: string | null, done: string) => {
+    if (question && !confirm(question)) return;
+    resolve.mutate({ id: r.id, action }, { onSuccess: () => toast({ message: done }) });
+  };
+  const link = r.kind === "user" ? (r.targetUser ? `/u/${r.targetUser.id}` : null) : r.postId && r.exists ? `/p/${r.postId}` : null;
+
+  return (
+    <Card className="space-y-3 p-4">
+      <div className="flex flex-wrap items-center gap-2 text-sm">
+        <span className="rounded-full bg-bad-soft px-2.5 py-0.5 font-bold text-bad-ink">{KIND_LABEL[r.kind]}</span>
+        <span className="font-semibold">{r.reasonLabel}</span>
+        <span className={cx("ml-auto", late ? "font-bold text-bad-ink" : "text-muted")}>
+          {late && "⏰ "}
+          {timeAgo(r.createdAt, now)}
+        </span>
+      </div>
+
+      <div className="flex items-center gap-3">
+        {r.targetUser && <Avatar user={r.targetUser} size={40} />}
+        <div className="min-w-0 flex-1">
+          <p className="font-semibold break-words">{who}</p>
+          {r.targetUser && <p className="text-sm text-muted">@{r.targetUser.username}</p>}
+        </div>
+        {link && (
+          <Link to={link} className="text-base font-semibold text-brand-ink">
+            Apri
+          </Link>
+        )}
+      </div>
+
+      {r.snapshot && (
+        <blockquote className="rounded-xl bg-fill px-3 py-2 text-base whitespace-pre-wrap [overflow-wrap:anywhere]">{r.snapshot}</blockquote>
+      )}
+      {!r.exists && r.kind !== "user" && <p className="text-sm text-muted">Il contenuto non c'è più.</p>}
+      {r.note && (
+        <p className="text-base">
+          <span className="text-muted">Nota: </span>
+          {r.note}
+        </p>
+      )}
+      <p className="text-sm text-muted">
+        Segnalato da {r.reporter ? `@${r.reporter.username}` : "un account eliminato"}
+        {r.sameTarget > 1 && ` · ${r.sameTarget} segnalazioni aperte su questo contenuto`}
+      </p>
+
+      {r.status === "open" ? (
+        <div className="flex flex-wrap gap-2">
+          {r.kind !== "user" && r.exists && (
+            <Button
+              size="sm"
+              variant="danger"
+              loading={resolve.isPending && resolve.variables?.action === "remove"}
+              disabled={resolve.isPending}
+              onClick={() =>
+                act("remove", `Togliere ${r.kind === "post" ? "il post" : "il commento"} di ${who}? Non si può annullare.`, r.kind === "post" ? "Post tolto." : "Commento tolto.")
+              }
+            >
+              Togli {r.kind === "post" ? "il post" : "il commento"}
+            </Button>
+          )}
+          {r.targetUser && (
+            <Button
+              size="sm"
+              variant="danger"
+              loading={resolve.isPending && resolve.variables?.action === "delete_account"}
+              disabled={resolve.isPending}
+              onClick={() =>
+                act(
+                  "delete_account",
+                  `Eliminare l'account di ${who} (@${r.targetUser!.username})? Spariscono per sempre profilo, post, commenti e amicizie. Non si può annullare.`,
+                  "Account eliminato.",
+                )
+              }
+            >
+              Elimina l'account
+            </Button>
+          )}
+          <Button size="sm" variant="secondary" disabled={resolve.isPending} onClick={() => act("dismiss", null, "Segnalazione chiusa: lasciato tutto com'è.")}>
+            Va bene così
+          </Button>
+        </div>
+      ) : (
+        <p className="text-sm font-semibold">
+          {r.status === "removed" ? "🗑️ Tolto" : "👌 Lasciato com'è"}
+          {r.resolvedBy && ` da ${r.resolvedBy}`}
+          {r.resolvedAt && ` · ${formatDateTime(r.resolvedAt)}`}
+        </p>
+      )}
+      {resolve.error && <ErrorBox error={resolve.error} />}
+    </Card>
   );
 }
 

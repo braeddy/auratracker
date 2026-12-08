@@ -7,7 +7,8 @@ import { useOpenProfile } from "@/lib/profile-link";
 import { useAddComment, useComments, useDeleteComment } from "@/lib/social";
 import { timeAgo } from "@/lib/time";
 import { font, useColors } from "@/theme/colors";
-import { ArrowUpIcon, TrashIcon } from "./icons";
+import { ArrowUpIcon, FlagIcon, TrashIcon } from "./icons";
+import { ReportSheet } from "./report-sheet";
 import { Avatar, ErrorBox, glassTint, Section, Spinner, Txt } from "./ui";
 
 /** Per quanto si può annullare l'eliminazione di un commento (il toast della webapp). */
@@ -27,6 +28,8 @@ export function Comments({ post, canModerate, onInputFocus, onInputBlur }: { pos
   const remove = useDeleteComment(post.id);
   const [text, setText] = useState("");
   const [pending, setPending] = useState<Set<string>>(new Set());
+  // commento da segnalare (dalla 0.11.0)
+  const [reporting, setReporting] = useState<{ kind: "comment"; id: string; name: string } | null>(null);
   const timers = useRef(new Map<string, ReturnType<typeof setTimeout>>());
 
   // uscendo dalla pagina le eliminazioni in attesa partono subito
@@ -116,7 +119,16 @@ export function Comments({ post, canModerate, onInputFocus, onInputBlur }: { pos
                     >
                       <TrashIcon size={20} color={c.muted} />
                     </Pressable>
-                  ) : null}
+                  ) : (
+                    <Pressable
+                      onPress={() => setReporting({ kind: "comment", id: x.id, name: x.author.displayName })}
+                      accessibilityRole="button"
+                      accessibilityLabel={`Segnala il commento di ${x.author.displayName}`}
+                      style={({ pressed }) => ({ marginTop: -4, marginRight: -8, width: 44, height: 44, borderRadius: 22, alignItems: "center", justifyContent: "center", backgroundColor: pressed ? c.fill : "transparent" })}
+                    >
+                      <FlagIcon size={18} color={c.muted} />
+                    </Pressable>
+                  )}
                 </View>
               ),
             )}
@@ -175,6 +187,7 @@ export function Comments({ post, canModerate, onInputFocus, onInputBlur }: { pos
           </View>
         ) : null}
       </View>
+      <ReportSheet target={reporting} onClose={() => setReporting(null)} />
     </Section>
   );
 }

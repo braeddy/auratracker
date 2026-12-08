@@ -7,7 +7,7 @@ import { Button, ErrorBox, Field, Txt } from "@/components/ui";
 import { ApiError } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { zodFields } from "@/lib/form";
-import { openPrivacy } from "@/lib/privacy";
+import { openPrivacy, openTerms } from "@/lib/privacy";
 import { font, useColors } from "@/theme/colors";
 
 export default function RegisterScreen() {
@@ -23,7 +23,8 @@ export default function RegisterScreen() {
   const passwordRef = useRef<TextInputInstance>(null);
 
   async function submit() {
-    const parsed = registerSchema.safeParse({ username: username.trim(), displayName, password });
+    // il testo sotto «Crea account» dice che si accettano i termini (dalla 0.11.0): il server ne salva la data
+    const parsed = registerSchema.safeParse({ username: username.trim(), displayName, password, acceptTerms: true });
     if (!parsed.success) return setErrors(zodFields(parsed.error));
     setErrors({});
     setFailure(null);
@@ -94,7 +95,11 @@ export default function RegisterScreen() {
       {failure ? <ErrorBox message={failure} /> : null}
       <Button title="Crea account" onPress={submit} loading={busy} />
       <Txt style={{ textAlign: "center", fontSize: 14, color: c.muted }}>
-        Creando l'account accetti l'
+        Creando l'account accetti i{" "}
+        <Txt onPress={openTerms} accessibilityRole="link" style={{ fontSize: 14, fontWeight: "600", color: c.brandInk }}>
+          Termini d'uso
+        </Txt>{" "}
+        e l'
         <Txt onPress={openPrivacy} accessibilityRole="link" style={{ fontSize: 14, fontWeight: "600", color: c.brandInk }}>
           informativa privacy
         </Txt>

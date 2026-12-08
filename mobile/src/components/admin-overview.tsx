@@ -13,7 +13,7 @@ import { ErrorBox, Section, Txt, heroSurface } from "./ui";
  * «Stato» della dashboard admin: in vista solo iscritti, attivi, un riassunto della salute, i numeri di oggi e il
  * grafico della settimana. I sette controlli della salute e gli errori si aprono in un foglio.
  */
-export function OverviewTab() {
+export function OverviewTab({ onReports }: { onReports: () => void }) {
   const c = useColors();
   const q = useAdminOverview();
   const [sheet, setSheet] = useState<"salute" | "errori" | null>(null);
@@ -44,6 +44,21 @@ export function OverviewTab() {
           ))}
         </View>
       </View>
+
+      {/* segnalazioni da controllare (dalla 0.11.0): la riga porta alla sezione 🚩 */}
+      {q.data.openReports ? (
+        <Pressable
+          onPress={onReports}
+          accessibilityRole="button"
+          style={({ pressed }) => ({ marginBottom: 12, borderRadius: 16, backgroundColor: c.warnSoft, padding: 16, flexDirection: "row", alignItems: "center", gap: 10, opacity: pressed ? 0.75 : 1 })}
+        >
+          <Txt style={{ fontSize: 20 }}>🚩</Txt>
+          <Txt style={{ flex: 1, fontWeight: "700", color: c.warnInk }}>
+            {q.data.openReports === 1 ? "1 segnalazione da controllare" : `${q.data.openReports} segnalazioni da controllare`}
+          </Txt>
+          <Txt style={{ fontSize: 14, fontWeight: "600", color: c.warnInk }}>Apri</Txt>
+        </Pressable>
+      ) : null}
 
       {/* salute in una riga: verde se va tutto bene, altrimenti le cose da guardare */}
       <Pressable

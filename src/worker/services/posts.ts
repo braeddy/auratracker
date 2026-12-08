@@ -20,17 +20,35 @@ export const FRIEND_OF_A_PERSON_SQL = `(p.target_user_id IN (${FRIEND_IDS_SQL})
    OR EXISTS (SELECT 1 FROM feed_post_people pp WHERE pp.post_id = p.id AND pp.user_id IN (${FRIEND_IDS_SQL})))`;
 
 /**
+ * C'è un blocco (in un verso o nell'altro) tra `a` e `b` (espressioni SQL). Dalla 2.16.0, tabella user_blocks.
+ */
+export const blockedBetweenSql = (a: string, b: string) =>
+  `EXISTS (SELECT 1 FROM user_blocks ub WHERE (ub.blocker_id = ${a} AND ub.blocked_id = ${b}) OR (ub.blocker_id = ${b} AND ub.blocked_id = ${a}))`;
+
+/**
+ * `viewer` ha un blocco (in un verso o nell'altro) con l'autore o con una delle persone del post con alias `p`.
+ * Dalla 2.16.0 quei post non li vede, a meno che sia lui l'autore o una persona del post (un post su di te lo vedi
+ * sempre: così puoi anche segnalarlo).
+ */
+const blockedWithPostSql = (viewer: string) =>
+  `EXISTS (SELECT 1 FROM user_blocks ub
+            WHERE (ub.blocker_id = ${viewer} AND (ub.blocked_id = p.author_id OR ${personSql("ub.blocked_id")}))
+               OR (ub.blocked_id = ${viewer} AND (ub.blocker_id = p.author_id OR ${personSql("ub.blocker_id")})))`;
+
+/**
  * Chi vede un post: l'autore, le persone del post e gli amici delle persone.
  * I vecchi post «amici stretti» (audience 'close', 2.10–2.11) non li vede nessuno: il cron li elimina (dalla 2.12.0).
  * Dalla 2.2.0 nessuno vede più i post di prima dell'azzeramento (archived_at, migrazione 0010):
  * non contavano per l'aura. Restano nel database (migrazioni solo additive, rollback), ma l'app non li mostra.
  * Dalla 2.1.0 non più gli amici di chi l'ha scritto: un post su Marco lo vedono gli amici di Marco.
  * In più chi era tra gli aventi diritto delle vecchie votazioni (post copiati dai gruppi).
+ * Dalla 2.16.0 gli altri (amici delle persone) non lo vedono se hanno un blocco con l'autore o con una persona.
  * SQL booleano sul post con alias `p`; ?1 = utente che guarda.
  */
 export const VISIBLE_SQL = `(p.archived_at IS NULL AND p.audience <> 'close' AND (p.author_id = ?1 OR ${personSql("?1")}
-   OR ${FRIEND_OF_A_PERSON_SQL}
-   OR EXISTS (SELECT 1 FROM feed_post_voters fv WHERE fv.post_id = p.id AND fv.user_id = ?1)))`;
+   OR ((${FRIEND_OF_A_PERSON_SQL}
+        OR EXISTS (SELECT 1 FROM feed_post_voters fv WHERE fv.post_id = p.id AND fv.user_id = ?1))
+       AND NOT ${blockedWithPostSql("?1")})))`;
 
 /** Persone del post in ordine: la prima e poi le altre. */
 export async function postPeopleIds(db: D1Database, postId: string, targetUserId: string): Promise<string[]> {

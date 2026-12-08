@@ -77,7 +77,8 @@ export function RegisterPage() {
   function onSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const data = Object.fromEntries(new FormData(e.currentTarget));
-    const parsed = registerSchema.safeParse(data);
+    // il testo sotto «Crea account» dice che si accettano i termini (dalla 2.16.0): il server ne salva la data
+    const parsed = registerSchema.safeParse({ ...data, acceptTerms: true });
     if (!parsed.success) return setErrors(fieldErrors(parsed.error));
     setErrors({});
     register.mutate(parsed.data);
@@ -102,7 +103,11 @@ export function RegisterPage() {
           Crea account
         </Button>
         <p className="text-center text-sm text-muted">
-          Creando l'account accetti l'
+          Creando l'account accetti i{" "}
+          <Link to="/termini" className="font-semibold text-brand-ink">
+            Termini d'uso
+          </Link>{" "}
+          e l'
           <Link to="/privacy" className="font-semibold text-brand-ink">
             informativa privacy
           </Link>

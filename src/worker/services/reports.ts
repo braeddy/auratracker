@@ -1,0 +1,195 @@
+import { REPORT_REASONS, type ReportInput, type ReportReason } from "../../shared/schemas";
+import type { AdminReport } from "../../shared/types";
+import { ApiError } from "../lib/errors";
+import { toUserPublic, type UserRow } from "../types";
+import { deleteAccount } from "./accountDelete";
+import { blockDirection } from "./friends";
+import { deletePost } from "./postDelete";
+import { requireVisiblePost } from "./posts";
+import { escapeHtml, sendTelegram } from "./telegram";
+
+/**
+ * Segnalazioni (dalla 2.16.0; le chiedono Apple, regola 1.2, e Google per i contenuti degli utenti).
+ * Chiunque può segnalare un post o un commento che vede, o una persona. Il team riceve subito un avviso su Telegram
+ * e decide dalla dashboard admin: togliere il contenuto, eliminare l'account o lasciare tutto com'è.
+ */
+
+const SNAPSHOT_MAX = 600;
+const clip = (s: string) => (s.length > SNAPSHOT_MAX ? `${s.slice(0, SNAPSHOT_MAX - 1)}…` : s);
+
+/** Crea la segnalazione (una sola aperta per persona e contenuto). Restituisce true se è nuova. */
+export async function createReport(
+  env: Env,
+  meId: string,
+  input: Required<Pick<ReportInput, "kind" | "targetId" | "reason">> & { note: string },
+  waitUntil: (p: Promise<unknown>) => void,
+): Promise<boolean> {
+  const db = env.DB;
+  let targetUserId: string;
+  let snapshot: string;
+  let what: string;
+
+  if (input.kind === "post") {
+    const post = await requireVisiblePost(db, meId, input.targetId);
+    const row = await db
+      .prepare("SELECT p.body, p.image_key, u.display_name, u.username FROM feed_posts p JOIN users u ON u.id = p.author_id WHERE p.id = ?")
+      .bind(post.id)
+      .first<{ body: string; image_key: string | null; display_name: string; username: string }>();
+    targetUserId = post.author_id;
+    snapshot = clip([row?.body ?? "", row?.image_key ? "[con foto o video]" : ""].filter(Boolean).join(" "));
+    what = `il post di ${row?.display_name ?? "?"} (@${row?.username ?? "?"})`;
+  } else if (input.kind === "comment") {
+    const row = await db
+      .prepare("SELECT c.post_id, c.author_id, c.body, u.display_name, u.username FROM feed_comments c JOIN users u ON u.id = c.author_id WHERE c.id = ?")
+      .bind(input.targetId)
+      .first<{ post_id: string; author_id: string; body: string; display_name: string; username: string }>();
+    if (!row) throw new ApiError("NOT_FOUND", "Commento non trovato.");
+    await requireVisiblePost(db, meId, row.post_id);
+    if (row.author_id === meId) throw new ApiError("VALIDATION", "Non puoi segnalare un tuo commento.");
+    targetUserId = row.author_id;
+    snapshot = clip(row.body);
+    what = `il commento di ${row.display_name} (@${row.username})`;
+  } else {
+    if (input.targetId === meId) throw new ApiError("VALIDATION", "Non puoi segnalare te stesso.");
+    const row = await db.prepare("SELECT id, display_name, username FROM users WHERE id = ?").bind(input.targetId).first<{ id: string; display_name: string; username: string }>();
+    // chi ti ha bloccato per te non esiste (come nel profilo)
+    if (!row || (await blockDirection(db, meId, row.id)) === "theirs") throw new ApiError("NOT_FOUND", "Utente non trovato.");
+    targetUserId = row.id;
+    snapshot = clip(`${row.display_name} (@${row.username})`);
+    what = `il profilo di ${row.display_name} (@${row.username})`;
+  }
+
+  const already = await db
+    .prepare("SELECT 1 FROM reports WHERE reporter_id = ? AND kind = ? AND target_id = ? AND status = 'open'")
+    .bind(meId, input.kind, input.targetId)
+    .first();
+  if (already) return false;
+
+  const now = Date.now();
+  await db
+    .prepare(
+      `INSERT INTO reports (id, reporter_id, kind, target_id, target_user_id, reason, note, snapshot, created_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    )
+    .bind(crypto.randomUUID(), meId, input.kind, input.targetId, targetUserId, input.reason, input.note, snapshot, now)
+    .run();
+
+  // Avviso al team (se il bot è configurato): va guardata entro 24 ore, come dicono i termini d'uso.
+  const reason = REPORT_REASONS[input.reason as ReportReason] ?? input.reason;
+  const text =
+    `🚩 <b>Nuova segnalazione</b>\n${escapeHtml(what)}\nMotivo: ${escapeHtml(reason)}` +
+    (input.note ? `\nNota: ${escapeHtml(clip(input.note))}` : "") +
+    (snapshot ? `\n\n<i>${escapeHtml(snapshot)}</i>` : "") +
+    `\n\nDecidi dalla dashboard admin → Segnalazioni.`;
+  waitUntil(sendTelegram(env, text).catch((err) => console.error("Telegram: avviso segnalazione fallito", err)));
+  return true;
+}
+
+interface ReportRow {
+  id: string;
+  kind: AdminReport["kind"];
+  target_id: string;
+  reason: string;
+  note: string;
+  snapshot: string;
+  status: AdminReport["status"];
+  created_at: number;
+  resolved_at: number | null;
+  resolved_by: string | null;
+  r_id: string | null;
+  r_username: string | null;
+  r_display_name: string | null;
+  r_avatar_key: string | null;
+  t_id: string | null;
+  t_username: string | null;
+  t_display_name: string | null;
+  t_avatar_key: string | null;
+  post_id: string | null;
+  same_target: number;
+}
+
+/** Le segnalazioni aperte (dalla più vecchia) o quelle già decise (dalla più recente), al massimo 100. */
+export async function listReports(db: D1Database, open: boolean): Promise<AdminReport[]> {
+  const { results } = await db
+    .prepare(
+      `SELECT r.id, r.kind, r.target_id, r.reason, r.note, r.snapshot, r.status, r.created_at, r.resolved_at, r.resolved_by,
+              ru.id AS r_id, ru.username AS r_username, ru.display_name AS r_display_name, ru.avatar_key AS r_avatar_key,
+              tu.id AS t_id, tu.username AS t_username, tu.display_name AS t_display_name, tu.avatar_key AS t_avatar_key,
+              CASE r.kind
+                WHEN 'post' THEN (SELECT p.id FROM feed_posts p WHERE p.id = r.target_id)
+                WHEN 'comment' THEN (SELECT c.post_id FROM feed_comments c WHERE c.id = r.target_id)
+              END AS post_id,
+              (SELECT COUNT(*) FROM reports o WHERE o.kind = r.kind AND o.target_id = r.target_id AND o.status = 'open') AS same_target
+         FROM reports r
+         LEFT JOIN users ru ON ru.id = r.reporter_id
+         LEFT JOIN users tu ON tu.id = r.target_user_id
+        WHERE ${open ? "r.status = 'open'" : "r.status <> 'open'"}
+        ORDER BY ${open ? "r.created_at ASC" : "r.resolved_at DESC"}
+        LIMIT 100`,
+    )
+    .all<ReportRow>();
+  const user = (id: string | null, username: string | null, name: string | null, avatar: string | null) =>
+    id ? toUserPublic({ id, username: username!, display_name: name!, avatar_key: avatar } satisfies UserRow) : null;
+  return results.map((r) => ({
+    id: r.id,
+    kind: r.kind,
+    targetId: r.target_id,
+    postId: r.post_id,
+    exists: r.kind === "user" ? r.t_id !== null : r.post_id !== null,
+    reason: r.reason,
+    reasonLabel: REPORT_REASONS[r.reason as ReportReason] ?? r.reason,
+    note: r.note,
+    snapshot: r.snapshot,
+    status: r.status,
+    createdAt: r.created_at,
+    resolvedAt: r.resolved_at,
+    resolvedBy: r.resolved_by,
+    reporter: user(r.r_id, r.r_username, r.r_display_name, r.r_avatar_key),
+    targetUser: user(r.t_id, r.t_username, r.t_display_name, r.t_avatar_key),
+    sameTarget: r.same_target,
+  }));
+}
+
+export async function countOpenReports(db: D1Database): Promise<number> {
+  return (await db.prepare("SELECT COUNT(*) AS n FROM reports WHERE status = 'open'").first<number>("n")) ?? 0;
+}
+
+/**
+ * Decide una segnalazione. «remove» toglie il post (con `deletePost`: l'aura torna com'era) o il commento;
+ * «delete_account» elimina l'account di chi l'ha pubblicato (con `deleteAccount`); «dismiss» lascia tutto.
+ * Tutte le segnalazioni aperte sullo stesso contenuto (o, eliminando l'account, sulla stessa persona) si chiudono insieme.
+ */
+export async function resolveReport(
+  env: Env,
+  reportId: string,
+  action: "remove" | "delete_account" | "dismiss",
+  admin: { id: string; displayName: string },
+  waitUntil: (p: Promise<unknown>) => void,
+) {
+  const db = env.DB;
+  const report = await db
+    .prepare("SELECT id, kind, target_id, target_user_id, status FROM reports WHERE id = ?")
+    .bind(reportId)
+    .first<{ id: string; kind: AdminReport["kind"]; target_id: string; target_user_id: string | null; status: string }>();
+  if (!report) throw new ApiError("NOT_FOUND", "Segnalazione non trovata.");
+  const now = Date.now();
+
+  if (action === "remove") {
+    if (report.kind === "post") await deletePost(env, report.target_id, waitUntil);
+    else if (report.kind === "comment") await db.prepare("DELETE FROM feed_comments WHERE id = ?").bind(report.target_id).run();
+    else throw new ApiError("VALIDATION", "Una persona non si toglie: puoi eliminare il suo account o ignorare.");
+  } else if (action === "delete_account") {
+    if (!report.target_user_id) throw new ApiError("VALIDATION", "L'account non c'è più.");
+    if (report.target_user_id === admin.id) throw new ApiError("VALIDATION", "Non puoi eliminare il tuo account da qui.");
+    await deleteAccount(env, report.target_user_id, waitUntil);
+  }
+
+  const status = action === "dismiss" ? "dismissed" : "removed";
+  await db
+    .prepare(
+      `UPDATE reports SET status = ?1, resolved_at = ?2, resolved_by = ?3
+        WHERE status = 'open' AND (id = ?4 OR (kind = ?5 AND target_id = ?6) ${action === "delete_account" ? "OR target_user_id = ?7" : ""})`,
+    )
+    .bind(status, now, admin.displayName, report.id, report.kind, report.target_id, ...(action === "delete_account" ? [report.target_user_id] : []))
+    .run();
+}

@@ -27,3 +27,12 @@ export async function friendStatus(db: D1Database, me: string, other: string): P
 export async function areFriends(db: D1Database, x: string, y: string) {
   return (await friendStatus(db, x, y)) === "friends";
 }
+
+/** "mine" se `me` ha bloccato `other`, "theirs" se è stato bloccato da lui, altrimenti null. */
+export async function blockDirection(db: D1Database, me: string, other: string): Promise<"mine" | "theirs" | null> {
+  const row = await db
+    .prepare("SELECT blocker_id FROM user_blocks WHERE (blocker_id = ?1 AND blocked_id = ?2) OR (blocker_id = ?2 AND blocked_id = ?1) ORDER BY blocker_id = ?1 DESC LIMIT 1")
+    .bind(me, other)
+    .first<{ blocker_id: string }>();
+  return !row ? null : row.blocker_id === me ? "mine" : "theirs";
+}

@@ -105,6 +105,13 @@ export const SwitchCameraIcon = icon(
   </>,
 );
 export const TrashIcon = icon(<Path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14" />);
+export const FlagIcon = icon(<Path d="M5 21V4M5 4h11l-2 4 2 4H5" />);
+export const BlockIcon = icon(
+  <>
+    <Circle cx="12" cy="12" r="9" />
+    <Path d="m5.7 5.7 12.6 12.6" />
+  </>,
+);
 
 /** Il logo di Apple, pieno, per «Continua con Apple» (colore del testo del pulsante). */
 export function AppleLogo({ size = 20, color }: { size?: number; color: ColorValue }) {

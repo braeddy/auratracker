@@ -6,7 +6,8 @@ import { useCurrentUser } from "../lib/currentUser";
 import { timeAgo, useNow } from "../lib/time";
 import { useToast } from "../lib/toast";
 import { Avatar } from "./Avatar";
-import { ArrowUpIcon, TrashIcon } from "./icons";
+import { ArrowUpIcon, FlagIcon, TrashIcon } from "./icons";
+import { ReportSheet } from "./ReportSheet";
 import { ErrorBox, Section, Spinner, cx, inputClass, noAutofill } from "./ui";
 
 /** canModerate: chi ha scritto il post può togliere anche i commenti degli altri. */
@@ -18,6 +19,8 @@ export function Comments({ post, canModerate }: { post: Post; canModerate: boole
   const toast = useToast();
   const [text, setText] = useState("");
   const [hidden, setHidden] = useState<Set<string>>(new Set());
+  // commento da segnalare (dalla 2.16.0)
+  const [reporting, setReporting] = useState<{ id: string; name: string } | null>(null);
   const now = useNow();
 
   function onSubmit(e: FormEvent) {
@@ -48,6 +51,7 @@ export function Comments({ post, canModerate }: { post: Post; canModerate: boole
 
   return (
     <Section title={list && list.length > 0 ? `Commenti · ${list.length}` : "Commenti"}>
+      {reporting && <ReportSheet kind="comment" targetId={reporting.id} name={reporting.name} onClose={() => setReporting(null)} />}
       <div className="rounded-2xl bg-card p-4">
         {comments.isPending && <Spinner className="text-brand-ink" />}
         {comments.isError && <ErrorBox error={comments.error} onRetry={() => void comments.refetch()} />}
@@ -67,6 +71,15 @@ export function Comments({ post, canModerate }: { post: Post; canModerate: boole
                 {(c.author.id === me.id || canModerate) && (
                   <button aria-label="Elimina commento" className="-mt-1 -mr-2 grid size-11 shrink-0 place-items-center rounded-full text-muted hover:bg-fill" onClick={() => onDelete(c.id)}>
                     <TrashIcon className="size-5" />
+                  </button>
+                )}
+                {c.author.id !== me.id && !canModerate && (
+                  <button
+                    aria-label={`Segnala il commento di ${c.author.displayName}`}
+                    className="-mt-1 -mr-2 grid size-11 shrink-0 place-items-center rounded-full text-muted/70 hover:bg-fill"
+                    onClick={() => setReporting({ id: c.id, name: c.author.displayName })}
+                  >
+                    <FlagIcon className="size-[1.125rem]" />
                   </button>
                 )}
               </li>

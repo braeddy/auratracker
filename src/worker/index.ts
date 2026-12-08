@@ -15,6 +15,7 @@ import { feedRoutes, postRoutes } from "./routes/posts";
 import { commentRoutes, postSocialRoutes } from "./routes/social";
 import { friendRoutes, userRoutes } from "./routes/friends";
 import { leaderboardRoutes, statsRoutes, userProfileRoutes } from "./routes/stats";
+import { reportRoutes } from "./routes/reports";
 import { flushPush } from "./services/push";
 import { deleteCloseFriendsPosts } from "./services/postDelete";
 import { cleanupOrphanUploads } from "./services/uploads";
@@ -125,6 +126,7 @@ app.route("/users", userProfileRoutes);
 app.route("/leaderboard", leaderboardRoutes);
 app.route("/friends", friendRoutes);
 app.route("/feed", feedRoutes);
+app.route("/reports", reportRoutes);
 app.route("/me/settings", settingsRoutes);
 
 app.notFound((c) => c.json(errorBody("NOT_FOUND", "Endpoint non trovato."), 404));

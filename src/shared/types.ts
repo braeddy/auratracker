@@ -141,6 +141,8 @@ export interface UserProfile {
    * e i record (`history` vuota, record null). I post contano tutti quelli della stagione su di lui.
    */
   isPrivate: boolean;
+  /** L'hai bloccato tu (dalla 2.16.0): il profilo è privato e c'è «Sblocca». Assente se non c'è blocco. */
+  blockedByMe?: boolean;
   /** Amici confermati. */
   friendsCount: number;
   /** Post su questa persona che chi guarda può vedere. */
@@ -258,6 +260,34 @@ export interface AdminOverview {
   errors: AdminErrorEntry[];
   version: string;
   build: string;
+  /** Segnalazioni da guardare (dalla 2.16.0; assente nei worker vecchi). */
+  openReports?: number;
+}
+
+/** Una segnalazione nella dashboard admin (dalla 2.16.0). */
+export interface AdminReport {
+  id: string;
+  kind: "post" | "comment" | "user";
+  targetId: string;
+  /** Il post da aprire: per un post è targetId, per un commento il post sotto cui sta. Null se non c'è più. */
+  postId: string | null;
+  /** Il contenuto c'è ancora (post o commento non eliminato, persona ancora iscritta). */
+  exists: boolean;
+  reason: string;
+  reasonLabel: string;
+  note: string;
+  /** Copia del testo al momento della segnalazione. */
+  snapshot: string;
+  status: "open" | "removed" | "dismissed";
+  createdAt: number;
+  resolvedAt: number | null;
+  resolvedBy: string | null;
+  /** Chi ha segnalato (null se ha eliminato l'account). */
+  reporter: UserPublic | null;
+  /** Di chi è il contenuto (null se ha eliminato l'account). */
+  targetUser: UserPublic | null;
+  /** Quante segnalazioni aperte ci sono sullo stesso contenuto. */
+  sameTarget: number;
 }
 
 export interface AdminUserRow {

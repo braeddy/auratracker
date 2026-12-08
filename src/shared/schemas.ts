@@ -44,6 +44,8 @@ export const registerSchema = z.object({
   username: usernameSchema,
   displayName: displayNameSchema,
   password: passwordSchema,
+  /** Dalla 2.16.0 i client lo mandano sempre (la registrazione dice che si accettano i termini); le app vecchie no. */
+  acceptTerms: z.literal(true).optional(),
 });
 
 export const loginSchema = z.object({
@@ -154,6 +156,37 @@ export const markReadSchema = z.object({
   ids: z.array(z.string().max(64)).max(200).optional(),
   /** Dalla 2.1.0: le notifiche di questi post (visti scorrendo il feed o aperti). */
   postIds: z.array(z.string().max(64)).max(100).optional(),
+});
+
+// ---------------------------------------------------------------------------
+// Segnalazioni (dalla 2.16.0): post, commenti e persone. Il team le modera dalla dashboard admin.
+// ---------------------------------------------------------------------------
+
+export const REPORT_REASONS = {
+  bullismo: "Bullismo o presa in giro pesante",
+  offensivo: "Insulti o linguaggio offensivo",
+  odio: "Odio o discriminazione",
+  nudita: "Nudità o contenuti sessuali",
+  violenza: "Violenza o minacce",
+  privacy: "Foto o dati personali senza permesso",
+  spam: "Spam o account falso",
+  altro: "Altro",
+} as const;
+export type ReportReason = keyof typeof REPORT_REASONS;
+export const REPORT_KINDS = ["post", "comment", "user"] as const;
+export type ReportKind = (typeof REPORT_KINDS)[number];
+
+export const reportSchema = z.object({
+  kind: z.enum(REPORT_KINDS, { error: "Cosa vuoi segnalare?" }),
+  targetId: z.string().min(1).max(64),
+  reason: z.enum(Object.keys(REPORT_REASONS) as [ReportReason, ...ReportReason[]], { error: "Scegli un motivo." }),
+  note: z.string().trim().max(500, { error: "Massimo 500 caratteri." }).optional().default(""),
+});
+export type ReportInput = z.input<typeof reportSchema>;
+
+/** Decisione del team su una segnalazione: togliere il contenuto, eliminare l'account o lasciare tutto com'è. */
+export const resolveReportSchema = z.object({
+  action: z.enum(["remove", "delete_account", "dismiss"]),
 });
 
 export type RegisterInput = z.infer<typeof registerSchema>;

@@ -9,6 +9,16 @@ export const APP_VERSION: string = appJson.expo.version;
  */
 export const APP_CHANGELOG: Array<{ version: string; date: string; items: string[] }> = [
   {
+    version: "0.11.0",
+    date: "2026-12-08",
+    items: [
+      "Segnala un post, un commento o una persona: il team lo controlla entro 24 ore.",
+      "Blocca una persona dal suo profilo; le persone bloccate sono in Modifica profilo → Account.",
+      "Termini d'uso in Modifica profilo e nella registrazione.",
+      "Per chi amministra: le segnalazioni nella dashboard (🚩), con «Togli», «Elimina l'account» e «Va bene così».",
+    ],
+  },
+  {
     version: "0.10.0",
     date: "2026-12-08",
     items: [

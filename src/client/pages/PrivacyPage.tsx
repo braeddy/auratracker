@@ -7,9 +7,9 @@ import { DELETED_ITEMS } from "./DeleteAccountPage";
 /** Titolare e contatto (scelti dall'utente, 2.15.0). Se cambiano, aggiorna anche l'app (link a /privacy). */
 export const PRIVACY_OWNER = "Francesco Frediani";
 export const PRIVACY_EMAIL = "francesco.frediani@icloud.com";
-const UPDATED = "8 dicembre 2026";
+export const UPDATED = "8 dicembre 2026";
 
-function Block({ title, children }: { title: string; children: ReactNode }) {
+export function Block({ title, children }: { title: string; children: ReactNode }) {
   return (
     <section className="space-y-2 rounded-2xl bg-card p-4">
       <h2 className="text-lg font-bold">{title}</h2>
@@ -18,16 +18,13 @@ function Block({ title, children }: { title: string; children: ReactNode }) {
   );
 }
 
-/**
- * /privacy — informativa sulla privacy (dalla 2.15.0), pubblica: la leggono anche gli ospiti e la chiedono
- * gli store. L'app la apre dall'indirizzo https://auratracker.it/privacy. Se cambia cosa si raccoglie, aggiornala.
- */
-export function PrivacyPage() {
+/** Freccia indietro, nome dell'app, titolo e data: uguale per privacy e termini. */
+export function LegalHeader({ title }: { title: string }) {
   const navigate = useNavigate();
   // aperta da un link esterno non c'è una pagina «prima» nell'app: si va alla Home (o alla landing)
   const canGoBack = useLocation().key !== "default";
   return (
-    <main className="pt-safe pb-safe mx-auto w-full max-w-2xl px-4 py-6">
+    <>
       <div className="mb-6 flex items-center gap-2">
         <button
           type="button"
@@ -41,9 +38,38 @@ export function PrivacyPage() {
           <Wordmark className="text-2xl" />
         </Link>
       </div>
-      <h1 className="text-[2rem] leading-tight font-extrabold">Informativa sulla privacy</h1>
+      <h1 className="text-[2rem] leading-tight font-extrabold">{title}</h1>
       <p className="mt-1 mb-6 text-sm text-muted">Ultimo aggiornamento: {UPDATED}</p>
+    </>
+  );
+}
 
+/** Piede delle pagine legali, con il link all'altra. */
+export function LegalFooter() {
+  return (
+    <footer className="mt-8 flex flex-col items-center gap-1 text-center">
+      <Wordmark className="text-xl" />
+      <p className="text-sm text-muted">Il gioco dell'aura tra amici.</p>
+      <p className="mt-2 flex gap-4 text-sm font-semibold">
+        <Link to="/termini" className="text-brand-ink">
+          Termini d'uso
+        </Link>
+        <Link to="/privacy" className="text-brand-ink">
+          Privacy
+        </Link>
+      </p>
+    </footer>
+  );
+}
+
+/**
+ * /privacy — informativa sulla privacy (dalla 2.15.0), pubblica: la leggono anche gli ospiti e la chiedono
+ * gli store. L'app la apre dall'indirizzo https://auratracker.it/privacy. Se cambia cosa si raccoglie, aggiornala.
+ */
+export function PrivacyPage() {
+  return (
+    <main className="pt-safe pb-safe mx-auto w-full max-w-2xl px-4 py-6">
+      <LegalHeader title="Informativa sulla privacy" />
       <div className="space-y-3">
         <Block title="Chi tratta i tuoi dati">
           <p>
@@ -103,6 +129,10 @@ export function PrivacyPage() {
             Il piccolo team che gestisce l'app vede statistiche d'uso e, per assistenza e sicurezza, gli elenchi degli iscritti; riceve
             un avviso con nome e username quando qualcuno si iscrive.
           </p>
+          <p>
+            Quando segnali un post, un commento o una persona, il team vede la segnalazione, chi l'ha fatta e una copia del testo
+            segnalato, per decidere se toglierlo. Chi è segnalato non sa chi l'ha segnalato. Le persone che blocchi lo sai solo tu.
+          </p>
         </Block>
 
         <Block title="A chi ci appoggiamo">
@@ -159,10 +189,7 @@ export function PrivacyPage() {
         </Block>
       </div>
 
-      <footer className="mt-8 flex flex-col items-center gap-1 text-center">
-        <Wordmark className="text-xl" />
-        <p className="text-sm text-muted">Il gioco dell'aura tra amici.</p>
-      </footer>
+      <LegalFooter />
     </main>
   );
 }
