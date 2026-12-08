@@ -80,10 +80,11 @@ const PODIUM = [
   { place: 3, medal: "🥉", avatar: 52 },
 ];
 
+/** Nell'ordine della classifica (dalla 2.18.1): l'ultimo in fondo. Con meno di 3 peggiori si parte dalla fine. */
 const WORST = [
-  { emoji: "💀", label: "Ultimo posto" },
-  { emoji: "🤡", label: "Penultimo" },
   { emoji: "😬", label: "Terzultimo" },
+  { emoji: "🤡", label: "Penultimo" },
+  { emoji: "💀", label: "Ultimo posto" },
 ];
 
 /** Il podio nel riquadro scuro: secondo, primo, terzo, ognuno in una sua tessera; in alto la tua posizione. */
@@ -193,7 +194,7 @@ export default function LeaderboardScreen() {
               <Section title="I peggiori">
                 <View style={{ borderRadius: 16, backgroundColor: c.card, overflow: "hidden", borderWidth: 1, borderColor: `${c.downInk}40` }}>
                   {parts.worst.map((e, i) => (
-                    <Row key={e.user.id} e={e} first={i === 0} badge={WORST[i]} />
+                    <Row key={e.user.id} e={e} first={i === 0} badge={WORST[WORST.length - parts.worst.length + i]} />
                   ))}
                 </View>
               </Section>
