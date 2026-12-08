@@ -1,5 +1,6 @@
 import { Link } from "react-router";
 import type { LeaderboardEntry } from "../../shared/types";
+import { splitLeaderboard } from "../../shared/leaderboard";
 import { useLeaderboard } from "../api/stats";
 import { AuraNumber } from "../components/AuraNumber";
 import { Avatar } from "../components/Avatar";
@@ -8,31 +9,73 @@ import { ArrowDownIcon, ArrowUpIcon } from "../components/icons";
 import { EmptyState, ErrorBox, Page, Section, Spinner, TopBar, cx } from "../components/ui";
 import { useCurrentUser } from "../lib/currentUser";
 
-/** Andamento rispetto a 7 giorni fa: sempre icona + parola, mai solo il colore. */
+/**
+ * Andamento rispetto a 7 giorni fa, piccolo sotto l'aura: freccia e numero (mai solo il colore),
+ * con la frase intera per chi usa il lettore di schermo.
+ */
 function Trend({ e }: { e: LeaderboardEntry }) {
-  if (e.weekAgoRank === null) return <span className="text-sm text-muted">Nuovo</span>;
+  if (e.weekAgoRank === null) return <span className="text-xs font-semibold text-muted">Nuovo</span>;
   const diff = e.weekAgoRank - e.rank;
-  if (diff === 0) return <span className="text-sm text-muted">Stesso posto</span>;
+  if (diff === 0) return <span className="text-xs text-muted" aria-label="Stesso posto di 7 giorni fa">= stesso posto</span>;
   const up = diff > 0;
+  const n = Math.abs(diff);
   return (
-    <span className={cx("inline-flex items-center gap-0.5 text-sm font-semibold", up ? "text-up-ink" : "text-down-ink")}>
-      {up ? <ArrowUpIcon className="size-4" strokeWidth={2.6} /> : <ArrowDownIcon className="size-4" strokeWidth={2.6} />}
-      {up ? `Sale di ${diff}` : `Scende di ${-diff}`}
+    <span className={cx("inline-flex items-center gap-0.5 text-xs font-bold tabular-nums", up ? "text-up-ink" : "text-down-ink")} aria-label={up ? `Sale di ${n}` : `Scende di ${n}`}>
+      {up ? <ArrowUpIcon className="size-3.5" strokeWidth={2.8} /> : <ArrowDownIcon className="size-3.5" strokeWidth={2.8} />}
+      {n}
     </span>
   );
 }
 
+/** Una riga della classifica: posizione (o emoji), foto, nome, aura e andamento. */
+function Row({ e, mine, badge }: { e: LeaderboardEntry; mine: boolean; badge?: { emoji: string; label: string } }) {
+  return (
+    <Link
+      to={`/u/${e.user.id}`}
+      className={cx("flex min-h-16 items-center gap-3 px-4 py-3 hover:bg-fill/60 active:bg-fill", mine && "bg-brand-soft/60")}
+    >
+      <span className="w-7 shrink-0 text-center text-lg font-extrabold text-muted tabular-nums">{badge ? <span aria-hidden>{badge.emoji}</span> : e.rank}</span>
+      <Avatar user={e.user} size={40} />
+      <span className="min-w-0 flex-1">
+        <span className="block truncate font-semibold">
+          {e.user.displayName} {mine && <span className="font-normal text-muted">(tu)</span>}
+        </span>
+        {badge && (
+          <span className="block text-sm text-muted">
+            {badge.label} · {e.rank}°
+          </span>
+        )}
+      </span>
+      <span className="flex max-w-[45%] shrink-0 flex-col items-end">
+        <AuraNumber value={e.aura} colored compact className="text-lg" />
+        <Trend e={e} />
+      </span>
+    </Link>
+  );
+}
+
 const PODIUM = [
-  { place: 2, height: "h-16", medal: "🥈", avatar: 56 },
-  { place: 1, height: "h-24", medal: "👑", avatar: 72 },
-  { place: 3, height: "h-10", medal: "🥉", avatar: 56 },
+  { place: 2, medal: "🥈", avatar: 52 },
+  { place: 1, medal: "👑", avatar: 68 },
+  { place: 3, medal: "🥉", avatar: 52 },
 ];
 
-/** Classifica tra te e i tuoi amici (dalla 2.0.0, al posto dei gruppi). */
+const WORST = [
+  { emoji: "💀", label: "Ultimo posto" },
+  { emoji: "🤡", label: "Penultimo" },
+  { emoji: "😬", label: "Terzultimo" },
+];
+
+/**
+ * Classifica tra te e i tuoi amici (dalla 2.0.0; rifatta nella 2.17.0, «troppo confusionaria»):
+ * il podio, poi chi sta in mezzo e in fondo i tre peggiori, ognuno una volta sola.
+ */
 export function LeaderboardPage() {
   const me = useCurrentUser();
   const lb = useLeaderboard();
   const alone = lb.data !== undefined && lb.data.length <= 1;
+  const parts = lb.data ? splitLeaderboard(lb.data) : null;
+  const myRank = lb.data?.find((e) => e.user.id === me.id)?.rank;
 
   return (
     <>
@@ -52,49 +95,64 @@ export function LeaderboardPage() {
             </Link>
           </EmptyState>
         )}
-        {lb.data && !alone && (
+        {lb.data && parts && !alone && (
           <>
-            <Hero className="pb-0">
-              <HeroLabel>Il podio</HeroLabel>
+            <Hero>
+              <div className="flex items-baseline justify-between gap-3">
+                <HeroLabel>Il podio</HeroLabel>
+                {myRank !== undefined && (
+                  <span className="text-sm font-semibold text-white/75">
+                    Tu sei {myRank}° su {lb.data.length}
+                  </span>
+                )}
+              </div>
               <div className="mt-4 grid grid-cols-3 items-end gap-2">
-                {PODIUM.map(({ place, height, medal, avatar }) => {
-                  const e = lb.data[place - 1];
+                {PODIUM.map(({ place, medal, avatar }) => {
+                  const e = parts.podium[place - 1];
                   if (!e) return <div key={place} />;
+                  const first = place === 1;
                   return (
-                    <Link key={place} to={`/u/${e.user.id}`} className="flex min-w-0 flex-col items-center text-center">
-                      <span className="text-[1.5rem] leading-none">{medal}</span>
-                      <Avatar user={e.user} size={avatar} className={cx("mt-1 ring-4", place === 1 ? "ring-hero-accent" : "ring-white/20")} />
-                      <span className="mt-2 w-full truncate font-semibold">{e.user.displayName.split(" ")[0]}</span>
-                      <AuraNumber value={e.aura} colored compact className={cx("w-full", place === 1 ? "text-[1.25rem]" : "text-base")} />
-                      <div className={cx("mt-2 grid w-full place-items-center rounded-t-2xl bg-white/10 text-[1.75rem] font-extrabold text-white/80", height)}>{place}</div>
+                    <Link
+                      key={place}
+                      to={`/u/${e.user.id}`}
+                      aria-label={`${place}° posto, ${e.user.displayName}`}
+                      className={cx("flex min-w-0 flex-col items-center rounded-2xl px-1.5 text-center", first ? "bg-white/14 py-4" : "bg-white/8 py-3")}
+                    >
+                      <span className={cx("leading-none", first ? "text-[1.75rem]" : "text-[1.375rem]")} aria-hidden>
+                        {medal}
+                      </span>
+                      <Avatar user={e.user} size={avatar} className={cx("mt-2 ring-4", first ? "ring-hero-accent" : "ring-white/20")} />
+                      <span className="mt-2 w-full truncate font-semibold">
+                        {e.user.id === me.id ? "Tu" : e.user.displayName.split(" ")[0]}
+                      </span>
+                      <AuraNumber value={e.aura} colored compact className={cx("w-full font-bold", first ? "text-[1.25rem]" : "text-base")} />
                     </Link>
                   );
                 })}
               </div>
             </Hero>
 
-            <Section title="Classifica completa">
-              <div className="divide-y divide-line overflow-hidden rounded-2xl bg-card">
-                {lb.data.map((e) => (
-                  <Link
-                    key={e.user.id}
-                    to={`/u/${e.user.id}`}
-                    className={cx("flex min-h-16 items-center gap-3 px-4 py-3 hover:bg-fill/60 active:bg-fill", e.user.id === me.id && "bg-brand-soft/60")}
-                  >
-                    <span className="w-6 shrink-0 text-center text-lg font-extrabold text-muted tabular-nums">{e.rank}</span>
-                    <Avatar user={e.user} size={40} />
-                    <span className="min-w-0 flex-1">
-                      <span className="block font-semibold break-words">
-                        {e.user.displayName} {e.user.id === me.id && <span className="font-normal text-muted">(tu)</span>}
-                      </span>
-                      <Trend e={e} />
-                    </span>
-                    <AuraNumber value={e.aura} colored className="max-w-[45%] text-right text-lg" />
-                  </Link>
-                ))}
-              </div>
-              <p className="mt-2 px-1 text-sm text-muted">Tu e tutti i tuoi amici, per aura totale. Le frecce confrontano con 7 giorni fa.</p>
-            </Section>
+            {parts.middle.length > 0 && (
+              <Section title="Classifica">
+                <div className="divide-y divide-line overflow-hidden rounded-2xl bg-card">
+                  {parts.middle.map((e) => (
+                    <Row key={e.user.id} e={e} mine={e.user.id === me.id} />
+                  ))}
+                </div>
+              </Section>
+            )}
+
+            {parts.worst.length > 0 && (
+              <Section title="I peggiori">
+                <div className="divide-y divide-line overflow-hidden rounded-2xl bg-card ring-1 ring-down-ink/25">
+                  {parts.worst.map((e, i) => (
+                    <Row key={e.user.id} e={e} mine={e.user.id === me.id} badge={WORST[i]} />
+                  ))}
+                </div>
+              </Section>
+            )}
+
+            <p className="px-1 text-sm text-muted">Tu e tutti i tuoi amici, per aura totale. Le frecce confrontano con 7 giorni fa.</p>
           </>
         )}
       </Page>

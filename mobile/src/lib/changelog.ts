@@ -9,6 +9,11 @@ export const APP_VERSION: string = appJson.expo.version;
  */
 export const APP_CHANGELOG: Array<{ version: string; date: string; items: string[] }> = [
   {
+    version: "0.12.0",
+    date: "2026-12-08",
+    items: ["Classifica rifatta, più ordinata: il podio con la tua posizione, chi sta in mezzo e in fondo i tre peggiori."],
+  },
+  {
     version: "0.11.0",
     date: "2026-12-08",
     items: [

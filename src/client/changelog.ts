@@ -1,6 +1,13 @@
 /** Novità dell'app, dalla più recente. Aggiornare insieme alla "version" in package.json. */
 export const CHANGELOG: Array<{ version: string; date: string; items: string[] }> = [
   {
+    version: "2.17.0",
+    date: "2026-12-08",
+    items: [
+      "🏆 Classifica rifatta, più ordinata: il podio in alto con la tua posizione, poi chi sta in mezzo e in fondo i tre peggiori 💀🤡😬. Ognuno compare una volta sola.",
+    ],
+  },
+  {
     version: "2.16.0",
     date: "2026-12-08",
     items: [

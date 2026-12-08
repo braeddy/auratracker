@@ -1,3 +1,4 @@
+import { splitLeaderboard } from "@shared/leaderboard";
 import type { LeaderboardEntry } from "@shared/types";
 import { useQueryClient } from "@tanstack/react-query";
 import { router } from "expo-router";
@@ -13,59 +14,116 @@ import { useLeaderboard } from "@/lib/stats";
 import { usePullRefresh } from "@/lib/use-pull-refresh";
 import { hero, useColors } from "@/theme/colors";
 
-/** Andamento rispetto a 7 giorni fa: sempre icona + parola, mai solo il colore (Trend della webapp). */
+/** Andamento rispetto a 7 giorni fa, piccolo sotto l'aura: freccia e numero (mai solo il colore), come Trend della webapp. */
 function Trend({ e }: { e: LeaderboardEntry }) {
   const c = useColors();
-  if (e.weekAgoRank === null) return <Txt style={{ fontSize: 14, color: c.muted }}>Nuovo</Txt>;
+  if (e.weekAgoRank === null) return <Txt style={{ fontSize: 12, fontWeight: "600", color: c.muted }}>Nuovo</Txt>;
   const diff = e.weekAgoRank - e.rank;
-  if (diff === 0) return <Txt style={{ fontSize: 14, color: c.muted }}>Stesso posto</Txt>;
+  if (diff === 0) return <Txt accessibilityLabel="Stesso posto di 7 giorni fa" style={{ fontSize: 12, color: c.muted }}>= stesso posto</Txt>;
   const up = diff > 0;
+  const n = Math.abs(diff);
   const color = up ? c.upInk : c.downInk;
   const Icon = up ? ArrowUpIcon : ArrowDownIcon;
   return (
-    <View style={{ flexDirection: "row", alignItems: "center", gap: 2 }}>
-      <Icon size={16} color={color} strokeWidth={2.6} />
-      <Txt style={{ fontSize: 14, fontWeight: "600", color }}>{up ? `Sale di ${diff}` : `Scende di ${-diff}`}</Txt>
+    <View accessible accessibilityLabel={up ? `Sale di ${n}` : `Scende di ${n}`} style={{ flexDirection: "row", alignItems: "center", gap: 2 }}>
+      <Icon size={14} color={color} strokeWidth={2.8} />
+      <Txt style={{ fontSize: 12, fontWeight: "700", color, fontVariant: ["tabular-nums"] }}>{n}</Txt>
     </View>
   );
 }
 
+/** Una riga della classifica: posizione (o emoji), foto, nome, aura e andamento. */
+function Row({ e, first, badge }: { e: LeaderboardEntry; first: boolean; badge?: { emoji: string; label: string } }) {
+  const c = useColors();
+  const me = useCurrentUser();
+  const openProfile = useOpenProfile();
+  const mine = e.user.id === me.id;
+  return (
+    <Pressable
+      onPress={() => openProfile(e.user.id)}
+      accessibilityRole="link"
+      style={({ pressed }) => ({
+        minHeight: 64,
+        flexDirection: "row",
+        alignItems: "center",
+        gap: 12,
+        paddingHorizontal: 16,
+        paddingVertical: 12,
+        borderTopWidth: first ? 0 : 1,
+        borderTopColor: c.line,
+        backgroundColor: pressed ? c.fill : mine ? `${c.brandSoft}99` : undefined,
+      })}
+    >
+      <Txt style={{ width: 28, textAlign: "center", fontSize: 18, fontWeight: "800", color: c.muted, fontVariant: ["tabular-nums"] }}>{badge ? badge.emoji : e.rank}</Txt>
+      <Avatar user={e.user} size={40} />
+      <View style={{ flex: 1, minWidth: 0 }}>
+        <Txt numberOfLines={1} style={{ fontWeight: "600" }}>
+          {e.user.displayName}
+          {mine ? <Txt style={{ fontWeight: "400", color: c.muted }}> (tu)</Txt> : null}
+        </Txt>
+        {badge ? <Txt style={{ fontSize: 14, color: c.muted }}>{`${badge.label} · ${e.rank}°`}</Txt> : null}
+      </View>
+      <View style={{ maxWidth: "45%", alignItems: "flex-end" }}>
+        <AuraNumber value={e.aura} style={{ fontSize: 18 }} />
+        <Trend e={e} />
+      </View>
+    </Pressable>
+  );
+}
+
 const PODIUM = [
-  { place: 2, height: 64, medal: "🥈", avatar: 56 },
-  { place: 1, height: 96, medal: "👑", avatar: 72 },
-  { place: 3, height: 40, medal: "🥉", avatar: 56 },
+  { place: 2, medal: "🥈", avatar: 52 },
+  { place: 1, medal: "👑", avatar: 68 },
+  { place: 3, medal: "🥉", avatar: 52 },
 ];
 
-/** Il podio nel riquadro scuro: secondo, primo, terzo. */
-function Podium({ entries }: { entries: LeaderboardEntry[] }) {
+const WORST = [
+  { emoji: "💀", label: "Ultimo posto" },
+  { emoji: "🤡", label: "Penultimo" },
+  { emoji: "😬", label: "Terzultimo" },
+];
+
+/** Il podio nel riquadro scuro: secondo, primo, terzo, ognuno in una sua tessera; in alto la tua posizione. */
+function Podium({ podium, myRank, total }: { podium: LeaderboardEntry[]; myRank?: number; total: number }) {
   const c = useColors();
+  const me = useCurrentUser();
   const openProfile = useOpenProfile();
   return (
-    <View style={[heroSurface, { paddingBottom: 0, marginBottom: 24 }]}>
-      <Txt style={{ color: hero.muted }}>Il podio</Txt>
+    <View style={[heroSurface, { marginBottom: 24 }]}>
+      <View style={{ flexDirection: "row", alignItems: "baseline", justifyContent: "space-between", gap: 12 }}>
+        <Txt style={{ color: hero.muted }}>Il podio</Txt>
+        {myRank !== undefined ? <Txt style={{ fontSize: 14, fontWeight: "600", color: hero.muted }}>{`Tu sei ${myRank}° su ${total}`}</Txt> : null}
+      </View>
       <View style={{ marginTop: 16, flexDirection: "row", alignItems: "flex-end", gap: 8 }}>
-        {PODIUM.map(({ place, height, medal, avatar }) => {
-          const e = entries[place - 1];
+        {PODIUM.map(({ place, medal, avatar }) => {
+          const e = podium[place - 1];
           if (!e) return <View key={place} style={{ flex: 1 }} />;
+          const first = place === 1;
           return (
             <Pressable
               key={place}
               onPress={() => openProfile(e.user.id)}
               accessibilityRole="link"
               accessibilityLabel={`${place}° posto, ${e.user.displayName}`}
-              style={({ pressed }) => ({ flex: 1, minWidth: 0, alignItems: "center", opacity: pressed ? 0.75 : 1 })}
+              style={({ pressed }) => ({
+                flex: 1,
+                minWidth: 0,
+                alignItems: "center",
+                borderRadius: 16,
+                paddingHorizontal: 6,
+                paddingVertical: first ? 16 : 12,
+                backgroundColor: first ? "rgba(255, 255, 255, 0.14)" : "rgba(255, 255, 255, 0.08)",
+                opacity: pressed ? 0.75 : 1,
+              })}
             >
-              <Txt style={{ fontSize: 24, lineHeight: 28 }}>{medal}</Txt>
-              <View style={{ marginTop: 4, borderRadius: avatar, borderWidth: 4, borderColor: place === 1 ? c.brandLight : "rgba(255, 255, 255, 0.2)" }}>
+              <Txt style={{ fontSize: first ? 28 : 22, lineHeight: first ? 32 : 26 }}>{medal}</Txt>
+              <View style={{ marginTop: 8, borderRadius: avatar, borderWidth: 4, borderColor: first ? c.brandLight : "rgba(255, 255, 255, 0.2)" }}>
                 <Avatar user={e.user} size={avatar} />
               </View>
               <Txt numberOfLines={1} style={{ marginTop: 8, color: "#fff", fontWeight: "600" }}>
-                {e.user.displayName.split(" ")[0]}
+                {e.user.id === me.id ? "Tu" : e.user.displayName.split(" ")[0]}
               </Txt>
-              <AuraNumber value={e.aura} up={hero.upInk} down={hero.downInk} style={{ fontSize: place === 1 ? 20 : 16 }} />
-              <View style={{ marginTop: 8, width: "100%", height, borderTopLeftRadius: 16, borderTopRightRadius: 16, backgroundColor: hero.tile, alignItems: "center", justifyContent: "center" }}>
-                <Txt style={{ fontSize: 28, fontWeight: "800", color: "rgba(255, 255, 255, 0.8)" }}>{place}</Txt>
-              </View>
+              <AuraNumber value={e.aura} up={hero.upInk} down={hero.downInk} style={{ fontSize: first ? 20 : 16, fontWeight: "700" }} />
             </Pressable>
           );
         })}
@@ -75,8 +133,8 @@ function Podium({ entries }: { entries: LeaderboardEntry[] }) {
 }
 
 /**
- * Classifica tra te e i tuoi amici, come /classifica della webapp: il podio e la classifica completa con l'andamento
- * rispetto a 7 giorni fa. Un tocco apre il profilo. Tirando giù si aggiorna.
+ * Classifica tra te e i tuoi amici, come /classifica della webapp (rifatta nell'app 0.12.0): il podio, chi sta in mezzo
+ * e in fondo i tre peggiori, ognuno una volta sola, con l'andamento rispetto a 7 giorni fa. Un tocco apre il profilo. Tirando giù si aggiorna.
  */
 export default function LeaderboardScreen() {
   const me = useCurrentUser();
@@ -90,6 +148,8 @@ export default function LeaderboardScreen() {
   const top = insets.top + TOP_BAR_HEIGHT;
   const { refreshControl, scrollProps } = usePullRefresh(() => qc.refetchQueries({ queryKey: ["leaderboard"] }), top);
   const alone = lb.data !== undefined && lb.data.length <= 1;
+  const parts = lb.data ? splitLeaderboard(lb.data) : null;
+  const myRank = lb.data?.find((e) => e.user.id === me.id)?.rank;
 
   return (
     <View style={{ flex: 1 }}>
@@ -114,46 +174,28 @@ export default function LeaderboardScreen() {
             </Txt>
           </EmptyState>
         ) : null}
-        {lb.data && !alone ? (
+        {lb.data && parts && !alone ? (
           <>
-            <Podium entries={lb.data} />
-            <Section title="Classifica completa">
-              <View style={{ borderRadius: 16, backgroundColor: c.card, overflow: "hidden" }}>
-                {lb.data.map((e, i) => {
-                  const mine = e.user.id === me.id;
-                  return (
-                    <Pressable
-                      key={e.user.id}
-                      onPress={() => openProfile(e.user.id)}
-                      accessibilityRole="link"
-                      style={({ pressed }) => ({
-                        minHeight: 64,
-                        flexDirection: "row",
-                        alignItems: "center",
-                        gap: 12,
-                        paddingHorizontal: 16,
-                        paddingVertical: 12,
-                        borderTopWidth: i > 0 ? 1 : 0,
-                        borderTopColor: c.line,
-                        backgroundColor: pressed ? c.fill : mine ? `${c.brandSoft}99` : undefined,
-                      })}
-                    >
-                      <Txt style={{ width: 24, textAlign: "center", fontSize: 18, fontWeight: "800", color: c.muted, fontVariant: ["tabular-nums"] }}>{e.rank}</Txt>
-                      <Avatar user={e.user} size={40} />
-                      <View style={{ flex: 1, minWidth: 0 }}>
-                        <Txt style={{ fontWeight: "600" }}>
-                          {e.user.displayName}
-                          {mine ? <Txt style={{ fontWeight: "400", color: c.muted }}> (tu)</Txt> : null}
-                        </Txt>
-                        <Trend e={e} />
-                      </View>
-                      <AuraNumber value={e.aura} style={{ maxWidth: "45%", textAlign: "right", fontSize: 18 }} />
-                    </Pressable>
-                  );
-                })}
-              </View>
-              <Txt style={{ marginTop: 8, paddingHorizontal: 4, fontSize: 14, color: c.muted }}>Tu e tutti i tuoi amici, per aura totale. Le frecce confrontano con 7 giorni fa.</Txt>
-            </Section>
+            <Podium podium={parts.podium} myRank={myRank} total={lb.data.length} />
+            {parts.middle.length > 0 ? (
+              <Section title="Classifica">
+                <View style={{ borderRadius: 16, backgroundColor: c.card, overflow: "hidden" }}>
+                  {parts.middle.map((e, i) => (
+                    <Row key={e.user.id} e={e} first={i === 0} />
+                  ))}
+                </View>
+              </Section>
+            ) : null}
+            {parts.worst.length > 0 ? (
+              <Section title="I peggiori">
+                <View style={{ borderRadius: 16, backgroundColor: c.card, overflow: "hidden", borderWidth: 1, borderColor: `${c.downInk}40` }}>
+                  {parts.worst.map((e, i) => (
+                    <Row key={e.user.id} e={e} first={i === 0} badge={WORST[i]} />
+                  ))}
+                </View>
+              </Section>
+            ) : null}
+            <Txt style={{ paddingHorizontal: 4, fontSize: 14, color: c.muted }}>Tu e tutti i tuoi amici, per aura totale. Le frecce confrontano con 7 giorni fa.</Txt>
           </>
         ) : null}
       </ScrollView>
