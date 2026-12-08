@@ -6,7 +6,7 @@ import { Image } from "expo-image";
 import { router } from "expo-router";
 import { useVideoPlayer, VideoView } from "expo-video";
 import { useEffect, useRef, useState } from "react";
-import { Alert, Pressable, ScrollView, Text, View, useWindowDimensions, type ScrollViewInstance, type TextStyle } from "react-native";
+import { Alert, Pressable, ScrollView, Text, View, useWindowDimensions, type ScrollViewInstance, type TextStyle, type ViewInstance } from "react-native";
 import { useCurrentUser } from "@/lib/auth";
 import { useGiveAura } from "@/lib/feed";
 import { postMediaList } from "@/lib/media";
@@ -14,9 +14,10 @@ import { useOpenProfile } from "@/lib/profile-link";
 import { useToggleReaction } from "@/lib/social";
 import { formatCompact } from "@/lib/format";
 import { usePrefs } from "@/lib/prefs";
+import { setVideoSound, useOnScreen, useVideoSound } from "@/lib/video-autoplay";
 import { timeAgo } from "@/lib/time";
 import { font, hero, useColors } from "@/theme/colors";
-import { CommentIcon, SparkIcon } from "./icons";
+import { CommentIcon, PlayIcon, SparkIcon, VolumeIcon, VolumeOffIcon } from "./icons";
 import { AuraPicker, type VoteParse } from "./aura-picker";
 import { MediaViewer } from "./media-viewer";
 import { authSource, Avatar, Button, ErrorBox, scaleText, Txt } from "./ui";
@@ -122,8 +123,14 @@ function useMediaSize(url: string) {
 
 function PostVideo({ url, style, onSize }: { url: string; style?: object; onSize?: (w: number, h: number) => void }) {
   const { size, remember } = useMediaSize(url);
+  const sound = useVideoSound();
+  const box = useRef<ViewInstance>(null);
+  const onScreen = useOnScreen(box);
+  // fermato col tocco: non riparte da solo finché non esce dallo schermo e ci torna
+  const [paused, setPaused] = useState(false);
   const player = useVideoPlayer(authSource(url), (p) => {
-    p.loop = false;
+    p.loop = true;
+    p.muted = true;
   });
   const measured = useRef(false);
   // Le misure della traccia (videoTrack.size) non tengono conto della rotazione: i video verticali dell'iPhone
@@ -150,16 +157,46 @@ function PostVideo({ url, style, onSize }: { url: string; style?: object; onSize
     return () => sub.remove();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [player]);
+  useEffect(() => {
+    player.muted = !sound;
+  }, [player, sound]);
+  useEffect(() => {
+    if (!onScreen) setPaused(false);
+  }, [onScreen]);
+  const playing = onScreen && !paused;
+  useEffect(() => {
+    if (playing) player.play();
+    else player.pause();
+  }, [player, playing]);
+
   return (
-    <VideoView
-      player={player}
-      style={style ?? [size, { alignSelf: "center", marginTop: 12, borderRadius: 16, overflow: "hidden", backgroundColor: "#000" }]}
-      contentFit="contain"
-      nativeControls
-      fullscreenOptions={{ enable: true }}
-      onFirstFrameRender={measure}
-      accessibilityLabel="Video del post"
-    />
+    <View ref={box} style={style ?? [size, { alignSelf: "center", marginTop: 12, borderRadius: 16, overflow: "hidden", backgroundColor: "#000" }]}>
+      {/* il tocco sul video lo ferma o lo fa ripartire (e non apre il post) */}
+      <Pressable
+        onPress={() => setPaused(playing)}
+        accessibilityRole="button"
+        accessibilityLabel={playing ? "Video del post, tocca per metterlo in pausa" : "Video del post, tocca per riprodurlo"}
+        style={{ flex: 1 }}
+      >
+        <VideoView player={player} style={{ flex: 1 }} contentFit="contain" nativeControls={false} allowsPictureInPicture={false} onFirstFrameRender={measure} pointerEvents="none" />
+        {paused ? (
+          <View pointerEvents="none" style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0, alignItems: "center", justifyContent: "center" }}>
+            <View style={{ width: 56, height: 56, borderRadius: 28, backgroundColor: "rgba(0, 0, 0, 0.5)", alignItems: "center", justifyContent: "center" }}>
+              <PlayIcon size={26} color="#fff" />
+            </View>
+          </View>
+        ) : null}
+      </Pressable>
+      <Pressable
+        onPress={() => setVideoSound(!sound)}
+        hitSlop={10}
+        accessibilityRole="button"
+        accessibilityLabel={sound ? "Togli l'audio" : "Metti l'audio"}
+        style={{ position: "absolute", right: 10, bottom: 10, width: 34, height: 34, borderRadius: 17, backgroundColor: "rgba(0, 0, 0, 0.55)", alignItems: "center", justifyContent: "center" }}
+      >
+        {sound ? <VolumeIcon size={18} color="#fff" strokeWidth={2.4} /> : <VolumeOffIcon size={18} color="#fff" strokeWidth={2.4} />}
+      </Pressable>
+    </View>
   );
 }
 

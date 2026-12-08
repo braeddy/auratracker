@@ -9,6 +9,14 @@ export const APP_VERSION: string = appJson.expo.version;
  */
 export const APP_CHANGELOG: Array<{ version: string; date: string; items: string[] }> = [
   {
+    version: "0.13.2",
+    date: "2026-12-08",
+    items: [
+      "▶️ I video partono da soli, senza audio, quando li vedi sullo schermo, e si fermano quando li passi.",
+      "🔊 Il pulsante in basso a destra del video mette o toglie l'audio (vale per tutti i video); un tocco sul video lo mette in pausa invece di aprire il post.",
+    ],
+  },
+  {
     version: "0.13.1",
     date: "2026-12-08",
     items: ["🎬 I video girati in verticale riempiono la scheda come le foto, senza le bande nere ai lati."],
