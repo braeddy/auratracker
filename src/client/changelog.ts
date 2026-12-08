@@ -12,7 +12,7 @@ export const CHANGELOG: Array<{ version: string; date: string; items: string[] }
   {
     version: "2.17.1",
     date: "2026-12-08",
-    items: ["Classifica: sotto l'aura restano solo le frecce di chi è salito o sceso rispetto a 7 giorni fa."],
+    items: ["↕️ Classifica: sotto l'aura restano solo le frecce di chi è salito o sceso rispetto a 7 giorni fa."],
   },
   {
     version: "2.17.0",
