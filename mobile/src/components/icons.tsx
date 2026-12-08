@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import type { ColorValue } from "react-native";
-import Svg, { Circle, Path } from "react-native-svg";
+import Svg, { Circle, Path, Rect } from "react-native-svg";
 
 /**
  * Le icone della webapp (src/client/components/icons.tsx), stessi tracciati in stile lucide:
@@ -136,3 +136,10 @@ export function GoogleLogo({ size = 20 }: { size?: number }) {
     </Svg>
   );
 }
+/** Due riquadri uno sopra l'altro: post con più foto o video (come GalleryIcon della webapp 2.18.0). */
+export const GalleryIcon = icon(
+  <>
+    <Rect x="7" y="7" width="14" height="14" rx="2.5" />
+    <Path d="M17 3H5.5A2.5 2.5 0 0 0 3 5.5V17" />
+  </>,
+);

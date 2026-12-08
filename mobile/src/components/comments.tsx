@@ -1,8 +1,10 @@
+import { mentionAtCaret, splitMentions } from "@shared/mentions";
 import { LIMITS } from "@shared/schemas";
-import type { Post } from "@shared/types";
-import { useEffect, useRef, useState } from "react";
+import type { Comment, Post, UserPublic } from "@shared/types";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Pressable, TextInput, View } from "react-native";
 import { useCurrentUser } from "@/lib/auth";
+import { useFriends } from "@/lib/friends";
 import { useOpenProfile } from "@/lib/profile-link";
 import { useAddComment, useComments, useDeleteComment } from "@/lib/social";
 import { timeAgo } from "@/lib/time";
@@ -10,6 +12,51 @@ import { font, useColors } from "@/theme/colors";
 import { ArrowUpIcon, FlagIcon, TrashIcon } from "./icons";
 import { ReportSheet } from "./report-sheet";
 import { Avatar, ErrorBox, glassTint, Section, Spinner, Txt } from "./ui";
+
+/** Il testo del commento con le «@username» viola e toccabili, se la persona esiste (come la webapp 2.18.0). */
+function CommentBody({ comment, onOpen }: { comment: Comment; onOpen: (id: string) => void }) {
+  const c = useColors();
+  const byName = new Map((comment.mentions ?? []).map((u) => [u.username.toLowerCase(), u]));
+  if (byName.size === 0) return <>{comment.body}</>;
+  return (
+    <>
+      {splitMentions(comment.body).map((part, i) => {
+        const user = "mention" in part ? byName.get(part.mention) : undefined;
+        return user ? (
+          <Txt key={i} onPress={() => onOpen(user.id)} accessibilityRole="link" accessibilityLabel={`${part.text}, ${user.displayName}`} style={{ fontWeight: "600", color: c.brandInk, lineHeight: 21 }}>
+            {part.text}
+          </Txt>
+        ) : (
+          part.text
+        );
+      })}
+    </>
+  );
+}
+
+/** Chi si può citare: le persone del post, l'autore, chi ha commentato e i tuoi amici (tranne te). */
+function useMentionCandidates(post: Post, comments: Comment[] | undefined, meId: string): UserPublic[] {
+  const friends = useFriends();
+  return useMemo(() => {
+    const all = new Map<string, UserPublic>();
+    const add = (u: UserPublic | null | undefined) => {
+      if (u && u.id !== meId && !all.has(u.id)) all.set(u.id, u);
+    };
+    (post.people ?? [post.target]).forEach(add);
+    add(post.author);
+    comments?.forEach((x) => add(x.author));
+    friends.data?.friends.forEach(add);
+    return [...all.values()];
+  }, [post, comments, friends.data, meId]);
+}
+
+/** Chi corrisponde a quello che si scrive dopo la «@»: username o una parola del nome che inizia così. Al massimo 5. */
+function matchCandidates(all: UserPublic[], query: string): UserPublic[] {
+  const q = query.toLowerCase();
+  const starts = (u: UserPublic) => u.username.toLowerCase().startsWith(q);
+  const nameStarts = (u: UserPublic) => u.displayName.toLowerCase().split(/\s+/).some((w) => w.startsWith(q));
+  return all.filter((u) => !q || starts(u) || nameStarts(u)).sort((a, b) => Number(starts(b)) - Number(starts(a))).slice(0, 5);
+}
 
 /** Per quanto si può annullare l'eliminazione di un commento (il toast della webapp). */
 const UNDO_MS = 4000;
@@ -31,6 +78,27 @@ export function Comments({ post, canModerate, onInputFocus, onInputBlur }: { pos
   // commento da segnalare (dalla 0.11.0)
   const [reporting, setReporting] = useState<{ kind: "comment"; id: string; name: string } | null>(null);
   const timers = useRef(new Map<string, ReturnType<typeof setTimeout>>());
+
+  // «@» mentre si scrive: fino a 5 persone sopra il campo (dalla 0.13.0, come la webapp 2.18.0)
+  const [caret, setCaret] = useState(0);
+  const [selection, setSelection] = useState<{ start: number; end: number } | undefined>(undefined);
+  const candidates = useMentionCandidates(post, comments.data, me.id);
+  const typing = mentionAtCaret(text, caret);
+  const suggestions = typing ? matchCandidates(candidates, typing.query) : [];
+
+  function pick(u: UserPublic) {
+    if (!typing) return;
+    const before = text.slice(0, typing.start);
+    const after = text.slice(caret).replace(/^[a-zA-Z0-9_.]*/, "");
+    const insert = `@${u.username} `;
+    const next = (before + insert + after.replace(/^ /, "")).slice(0, LIMITS.commentMax);
+    const pos = Math.min(before.length + insert.length, next.length);
+    setText(next);
+    setCaret(pos);
+    // il cursore va dopo il nome; poi torna libero
+    setSelection({ start: pos, end: pos });
+    setTimeout(() => setSelection(undefined), 50);
+  }
 
   // uscendo dalla pagina le eliminazioni in attesa partono subito
   useEffect(() => {
@@ -71,7 +139,12 @@ export function Comments({ post, canModerate, onInputFocus, onInputBlur }: { pos
   function submit() {
     const body = text.trim();
     if (!body || add.isPending) return;
-    add.mutate(body, { onSuccess: () => setText("") });
+    add.mutate(body, {
+      onSuccess: () => {
+        setText("");
+        setCaret(0);
+      },
+    });
   }
 
   const list = comments.data;
@@ -107,7 +180,7 @@ export function Comments({ post, canModerate, onInputFocus, onInputBlur }: { pos
                       <Txt style={{ fontSize: 14, color: c.muted }}> · {timeAgo(x.createdAt)}</Txt>
                     </Txt>
                     <Txt selectable style={{ lineHeight: 21 }}>
-                      {x.body}
+                      <CommentBody comment={x} onOpen={openProfile} />
                     </Txt>
                   </View>
                   {x.author.id === me.id || canModerate ? (
@@ -135,10 +208,37 @@ export function Comments({ post, canModerate, onInputFocus, onInputBlur }: { pos
           </View>
         ) : null}
 
+        {suggestions.length > 0 ? (
+          <View accessibilityLabel="Persone da citare" style={{ marginBottom: 8, borderRadius: 16, overflow: "hidden", backgroundColor: c.fill }}>
+            {suggestions.map((u) => (
+              <Pressable
+                key={u.id}
+                onPress={() => pick(u)}
+                accessibilityRole="button"
+                accessibilityLabel={`Cita ${u.displayName}, @${u.username}`}
+                style={({ pressed }) => ({ minHeight: 48, flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: 12, paddingVertical: 6, backgroundColor: pressed ? c.fillStrong : "transparent" })}
+              >
+                <Avatar user={u} size={32} />
+                <Txt numberOfLines={1} style={{ flex: 1, fontSize: 15 }}>
+                  <Txt style={{ fontSize: 15, fontWeight: "600" }}>{u.displayName}</Txt>
+                  <Txt style={{ fontSize: 15, color: c.muted }}> @{u.username}</Txt>
+                </Txt>
+              </Pressable>
+            ))}
+          </View>
+        ) : null}
+
         <View style={{ flexDirection: "row", alignItems: "flex-end", gap: 8 }}>
           <TextInput
             value={text}
-            onChangeText={setText}
+            onChangeText={(t) => {
+              setText(t);
+              // onSelectionChange arriva dopo: intanto il cursore è in fondo a quello che hai scritto
+              setCaret((cur) => (t.length >= text.length ? cur + (t.length - text.length) : Math.min(cur, t.length)));
+            }}
+            onSelectionChange={(e) => setCaret(e.nativeEvent.selection.end)}
+            selection={selection}
+            autoCapitalize="sentences"
             onFocus={onInputFocus}
             onBlur={onInputBlur}
             maxLength={LIMITS.commentMax}

@@ -1,14 +1,15 @@
 import { formatFull } from "@shared/aura";
 import { joinNames } from "@shared/people";
 import { REACTIONS } from "@shared/schemas";
-import type { Post } from "@shared/types";
+import type { Post, PostMediaItem } from "@shared/types";
 import { Image } from "expo-image";
 import { router } from "expo-router";
 import { useVideoPlayer, VideoView } from "expo-video";
-import { useState } from "react";
-import { Alert, Pressable, Text, View, useWindowDimensions, type TextStyle } from "react-native";
+import { useRef, useState } from "react";
+import { Alert, Pressable, ScrollView, Text, View, useWindowDimensions, type ScrollViewInstance, type TextStyle } from "react-native";
 import { useCurrentUser } from "@/lib/auth";
 import { useGiveAura } from "@/lib/feed";
+import { postMediaList } from "@/lib/media";
 import { useOpenProfile } from "@/lib/profile-link";
 import { useToggleReaction } from "@/lib/social";
 import { formatCompact } from "@/lib/format";
@@ -119,7 +120,7 @@ function useMediaSize(url: string) {
   };
 }
 
-function PostVideo({ url }: { url: string }) {
+function PostVideo({ url, style, onSize }: { url: string; style?: object; onSize?: (w: number, h: number) => void }) {
   const { size, remember } = useMediaSize(url);
   const player = useVideoPlayer(authSource(url), (p) => {
     p.loop = false;
@@ -127,13 +128,15 @@ function PostVideo({ url }: { url: string }) {
   return (
     <VideoView
       player={player}
-      style={[size, { alignSelf: "center", marginTop: 12, borderRadius: 16, overflow: "hidden", backgroundColor: "#000" }]}
+      style={style ?? [size, { alignSelf: "center", marginTop: 12, borderRadius: 16, overflow: "hidden", backgroundColor: "#000" }]}
       contentFit="contain"
       nativeControls
       fullscreenOptions={{ enable: true }}
       onFirstFrameRender={() => {
         const track = player.videoTrack;
-        if (track) remember(track.size.width, track.size.height);
+        if (!track) return;
+        remember(track.size.width, track.size.height);
+        onSize?.(track.size.width, track.size.height);
       }}
       accessibilityLabel="Video del post"
     />
@@ -155,15 +158,96 @@ function PostPhoto({ url }: { url: string }) {
           transition={150}
         />
       </Pressable>
-      {open ? <MediaViewer url={url} label="Foto del post" onClose={() => setOpen(false)} /> : null}
+      {open ? <MediaViewer items={[{ url, label: "Foto del post" }]} onClose={() => setOpen(false)} /> : null}
     </>
   );
 }
 
-/** Foto (si apre a tutto schermo) o video (con i controlli del sistema), come PostMedia della webapp. */
+/** Proporzioni del carosello: quelle del primo elemento, tra 4:5 (alto) e 1,91:1 (largo), come nella webapp. */
+const clampRatio = (r: number) => Math.min(1.91, Math.max(0.8, r));
+
+/**
+ * Più foto o video (dalla 0.13.0, come MediaCarousel della webapp 2.18.0): si scorrono col dito una alla volta,
+ * «2/4» in alto a destra e i pallini sotto. Tutti i riquadri hanno le proporzioni del primo; le foto lo riempiono,
+ * i video stanno interi su nero. Toccare una foto la apre a tutto schermo, dove si passa alle altre.
+ */
+function MediaCarousel({ media }: { media: PostMediaItem[] }) {
+  const c = useColors();
+  const { width: screenW, height: screenH } = useWindowDimensions();
+  const width = screenW - 64;
+  const [ratio, setRatio] = useState(() => clampRatio(knownRatios.get(media[0]!.url) ?? 1));
+  const [index, setIndex] = useState(0);
+  const [open, setOpen] = useState<number | null>(null);
+  const list = useRef<ScrollViewInstance>(null);
+  const height = Math.min(width / ratio, Math.min(screenH * 0.75, 640));
+  const photos = media.map((m, i) => ({ ...m, i })).filter((m) => m.type === "image");
+  const learnFirst = (w: number, h: number) => {
+    if (!w || !h) return;
+    knownRatios.set(media[0]!.url, w / h);
+    setRatio(clampRatio(w / h));
+  };
+
+  return (
+    // i trascinamenti di lato sono del carosello: il tocco non apre il post
+    <View style={{ marginTop: 12 }} onStartShouldSetResponder={() => true} accessibilityLabel={`${media.length} foto e video`}>
+      <View style={{ width, height, borderRadius: 16, overflow: "hidden", backgroundColor: c.fill, alignSelf: "center" }}>
+        <ScrollView
+          ref={list}
+          horizontal
+          pagingEnabled
+          showsHorizontalScrollIndicator={false}
+          scrollEventThrottle={32}
+          onScroll={(e) => setIndex(Math.max(0, Math.min(media.length - 1, Math.round(e.nativeEvent.contentOffset.x / width))))}
+        >
+          {media.map((m, i) =>
+            m.type === "video" ? (
+              <PostVideo key={m.url} url={m.url} style={{ width, height, backgroundColor: "#000" }} onSize={i === 0 ? learnFirst : undefined} />
+            ) : (
+              <Pressable key={m.url} onPress={() => setOpen(i)} accessibilityRole="imagebutton" accessibilityLabel={`Foto ${i + 1} di ${media.length}, apri a tutto schermo`}>
+                <Image
+                  source={authSource(m.url)}
+                  onLoad={i === 0 ? (e) => learnFirst(e.source.width, e.source.height) : undefined}
+                  style={{ width, height }}
+                  contentFit="cover"
+                  transition={150}
+                />
+              </Pressable>
+            ),
+          )}
+        </ScrollView>
+        <View pointerEvents="none" style={{ position: "absolute", top: 10, right: 10, borderRadius: 999, backgroundColor: "rgba(0, 0, 0, 0.55)", paddingHorizontal: 10, paddingVertical: 2 }}>
+          <Text style={[font, { fontSize: 12, fontWeight: "600", color: "#fff", fontVariant: ["tabular-nums"] }]}>
+            {index + 1}/{media.length}
+          </Text>
+        </View>
+      </View>
+      <View style={{ marginTop: 8, flexDirection: "row", justifyContent: "center", gap: 6 }}>
+        {media.map((m, i) => (
+          <View key={m.url} style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: i === index ? c.brand : c.fillStrong }} />
+        ))}
+      </View>
+      {open !== null ? (
+        <MediaViewer
+          items={photos.map((p) => ({ url: p.url, label: `Foto ${p.i + 1} di ${media.length}` }))}
+          index={Math.max(0, photos.findIndex((p) => p.i === open))}
+          onIndexChange={(k) => {
+            const i = photos[k]?.i;
+            if (i !== undefined) list.current?.scrollTo({ x: i * width, animated: false });
+          }}
+          onClose={() => setOpen(null)}
+        />
+      ) : null}
+    </View>
+  );
+}
+
+/** Foto (si apre a tutto schermo), video (con i controlli del sistema) o, se sono più di uno, il carosello. */
 export function PostMedia({ post }: { post: Post }) {
-  if (!post.imageUrl) return null;
-  return post.mediaType === "video" ? <PostVideo url={post.imageUrl} /> : <PostPhoto url={post.imageUrl} />;
+  const media = postMediaList(post);
+  if (media.length === 0) return null;
+  if (media.length > 1) return <MediaCarousel media={media} />;
+  const one = media[0]!;
+  return one.type === "video" ? <PostVideo url={one.url} /> : <PostPhoto url={one.url} />;
 }
 
 /** L'aura che il post ha portato finora. */

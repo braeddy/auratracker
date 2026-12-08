@@ -9,6 +9,17 @@ export const APP_VERSION: string = appJson.expo.version;
  */
 export const APP_CHANGELOG: Array<{ version: string; date: string; items: string[] }> = [
   {
+    version: "0.13.0",
+    date: "2026-12-08",
+    items: [
+      "🖼️ Fino a 10 foto e video per post: si scorrono col dito nel feed e nel post, e a tutto schermo si passa dall'una all'altra.",
+      "📸 Nel nuovo post se ne aggiungono più insieme, anche dalla galleria; la × sulla miniatura le toglie.",
+      "💬 Scrivi @ in un commento per citare un amico: il suo nome diventa un link al profilo e gli arriva la notifica.",
+      "📝 Il nuovo post si salva come bozza su questo telefono: lo ritrovi la volta dopo, con «Scarta» per ricominciare.",
+      "✨ Nel profilo la pillola di «Su di te», «Scritti» e «Aura» scivola da una scheda all'altra, come la barra in basso.",
+    ],
+  },
+  {
     version: "0.12.2",
     date: "2026-12-08",
     items: ["🚪 Nella prima schermata tolti per ora «Continua con Apple» e «Continua con Google», che non funzionavano ancora: si entra con «Accedi» o ci si registra."],

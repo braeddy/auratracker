@@ -6,7 +6,7 @@ import { router } from "expo-router";
 import { Pressable, Text, View } from "react-native";
 import { formatCompact } from "@/lib/format";
 import { font, useColors } from "@/theme/colors";
-import { VideoIcon } from "./icons";
+import { GalleryIcon, VideoIcon } from "./icons";
 import { authSource, Txt } from "./ui";
 
 /**
@@ -38,7 +38,8 @@ function PostTile({ post, by }: { post: Post; by: "about" | "author" }) {
   const otherLabel =
     by === "author" ? `su ${joinNames(post.people.map((u) => first(u.displayName)))}` : authorIn && post.people.length === 1 ? "da sé" : `da ${first(post.author.displayName)}`;
   const total = BigInt(post.auraTotal);
-  const kind = post.mediaType === "video" ? "Video" : post.imageUrl ? "Foto" : "Post";
+  const count = post.media?.length ?? 0;
+  const kind = count > 1 ? `${count} foto e video` : post.mediaType === "video" ? "Video" : post.imageUrl ? "Foto" : "Post";
   const pill = total > 0n ? { bg: c.upSoft, fg: c.upInk } : total < 0n ? { bg: c.downSoft, fg: c.downInk } : { bg: c.fillStrong, fg: c.muted };
   return (
     <View accessible accessibilityRole="link" accessibilityLabel={`${kind} ${otherLabel}. ${formatFull(total, true)} aura`} style={{ flex: 1, borderRadius: 16, overflow: "hidden", backgroundColor: c.fill }}>
@@ -57,7 +58,12 @@ function PostTile({ post, by }: { post: Post; by: "about" | "author" }) {
         </View>
       )}
       <View pointerEvents="none" style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0, borderRadius: 16, borderWidth: 1, borderColor: c.line }} />
-      {post.mediaType === "video" && post.imageUrl ? (
+      {count > 1 ? (
+        // più foto o video (dalla 0.13.0, come la webapp 2.18.0)
+        <View style={{ position: "absolute", top: 6, right: 6, width: 28, height: 28, borderRadius: 14, backgroundColor: "rgba(0, 0, 0, 0.45)", alignItems: "center", justifyContent: "center" }}>
+          <GalleryIcon size={16} color="#fff" />
+        </View>
+      ) : post.mediaType === "video" && post.imageUrl ? (
         <View style={{ position: "absolute", top: 6, right: 6, width: 28, height: 28, borderRadius: 14, backgroundColor: "rgba(0, 0, 0, 0.45)", alignItems: "center", justifyContent: "center" }}>
           <VideoIcon size={16} color="#fff" />
         </View>

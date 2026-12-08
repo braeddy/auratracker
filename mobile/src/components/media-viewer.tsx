@@ -1,6 +1,6 @@
 import { Image } from "expo-image";
 import { useMemo, useRef, useState } from "react";
-import { Animated, Modal, PanResponder, Platform, Pressable, ScrollView, StatusBar, View, useWindowDimensions, type GestureResponderEvent } from "react-native";
+import { Animated, Modal, PanResponder, Platform, Pressable, ScrollView, StatusBar, Text, View, useWindowDimensions, type GestureResponderEvent } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { CloseIcon } from "./icons";
 import { authSource } from "./ui";
@@ -23,11 +23,86 @@ function fingersDistance(e: GestureResponderEvent) {
   const [a, b] = e.nativeEvent.touches;
   return a && b ? Math.hypot(a.pageX - b.pageX, a.pageY - b.pageY) : 0;
 }
-export function MediaViewer({ url, label, onClose }: { url: string; label: string; onClose: () => void }) {
-  const { width, height } = useWindowDimensions();
+export type ViewerItem = { url: string; label: string };
+
+/**
+ * Con più foto (dalla 0.13.0, come la webapp 2.18.0) si passa dall'una all'altra trascinando di lato; in alto «2/4».
+ * Ingrandita una foto, lo scorrimento di lato si ferma (si sposta la foto).
+ */
+export function MediaViewer({ items, index = 0, onIndexChange, onClose }: { items: ViewerItem[]; index?: number; onIndexChange?: (i: number) => void; onClose: () => void }) {
+  const { width } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const drag = useRef(new Animated.Value(0)).current;
+  const [current, setCurrent] = useState(index);
+  const [zoomed, setZoomed] = useState(false);
+  const backdrop = drag.interpolate({ inputRange: [0, 280], outputRange: [1, 0.3], extrapolate: "clamp" });
+  const closeOpacity = drag.interpolate({ inputRange: [0, 200], outputRange: [1, 0], extrapolate: "clamp" });
+  const many = items.length > 1;
+
+  return (
+    <Modal visible transparent animationType="fade" statusBarTranslucent onRequestClose={onClose} accessibilityViewIsModal>
+      <StatusBar barStyle="light-content" />
+      <Animated.View style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0, backgroundColor: "#000", opacity: backdrop }} />
+      <ScrollView
+        horizontal
+        pagingEnabled
+        scrollEnabled={many && !zoomed}
+        showsHorizontalScrollIndicator={false}
+        contentOffset={{ x: index * width, y: 0 }}
+        onMomentumScrollEnd={(e) => {
+          const i = Math.round(e.nativeEvent.contentOffset.x / width);
+          if (i !== current) {
+            setCurrent(i);
+            onIndexChange?.(i);
+          }
+        }}
+        style={{ flex: 1 }}
+      >
+        {items.map((it) => (
+          <ViewerPage key={it.url} url={it.url} label={it.label} drag={drag} onClose={onClose} onZoomChange={setZoomed} />
+        ))}
+      </ScrollView>
+      {many ? (
+        <Animated.View pointerEvents="none" style={{ position: "absolute", top: Math.max(12, insets.top) + 10, left: 0, right: 0, alignItems: "center", opacity: closeOpacity }}>
+          <View style={{ borderRadius: 999, backgroundColor: "rgba(255, 255, 255, 0.15)", paddingHorizontal: 12, paddingVertical: 4 }}>
+            <Text style={{ fontSize: 14, fontWeight: "600", color: "#fff", fontVariant: ["tabular-nums"] }}>
+              {current + 1}/{items.length}
+            </Text>
+          </View>
+        </Animated.View>
+      ) : null}
+      <Animated.View style={{ position: "absolute", top: Math.max(12, insets.top), right: 12, opacity: closeOpacity }}>
+        <Pressable
+          onPress={onClose}
+          accessibilityRole="button"
+          accessibilityLabel="Chiudi"
+          hitSlop={8}
+          style={({ pressed }) => ({
+            width: 44,
+            height: 44,
+            borderRadius: 22,
+            backgroundColor: "rgba(255, 255, 255, 0.15)",
+            alignItems: "center",
+            justifyContent: "center",
+            transform: [{ scale: pressed ? 0.9 : 1 }],
+          })}
+        >
+          <CloseIcon size={20} color="#fff" />
+        </Pressable>
+      </Animated.View>
+    </Modal>
+  );
+}
+
+/** Una foto: trascinarla in basso chiude, con due dita si ingrandisce. */
+function ViewerPage({ url, label, drag, onClose, onZoomChange }: { url: string; label: string; drag: Animated.Value; onClose: () => void; onZoomChange: (z: boolean) => void }) {
+  const { width, height } = useWindowDimensions();
   const zoom = useRef(1);
+  const setZoom = (z: number) => {
+    const was = zoom.current > 1.01;
+    zoom.current = z;
+    if (was !== z > 1.01) onZoomChange(z > 1.01);
+  };
   const [ratio, setRatio] = useState<number | null>(null);
   // solo Android: ingrandimento e spostamento fatti a mano
   const pinch = useRef(new Animated.Value(1)).current;
@@ -38,7 +113,7 @@ export function MediaViewer({ url, label, onClose }: { url: string; label: strin
     const isClose = (e: GestureResponderEvent, dx: number, dy: number) =>
       e.nativeEvent.touches.length === 1 && zoom.current <= 1.01 && dy > 8 && Math.abs(dx) < dy;
     const resetZoom = () => {
-      zoom.current = 1;
+      setZoom(1);
       g0.current.ox = g0.current.oy = g0.current.lx = g0.current.ly = 0;
       Animated.parallel([
         Animated.spring(pinch, { toValue: 1, useNativeDriver: true }),
@@ -70,7 +145,7 @@ export function MediaViewer({ url, label, onClose }: { url: string; label: strin
             return;
           }
           const z = Math.min(MAX_ZOOM, Math.max(1, (s.scale * d) / s.dist));
-          zoom.current = z;
+          setZoom(z);
           pinch.setValue(z);
           return;
         }
@@ -110,19 +185,15 @@ export function MediaViewer({ url, label, onClose }: { url: string; label: strin
         g0.current.mode = "none";
       },
     });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [drag, onClose, pinch, offset, width, height]);
 
-  const backdrop = drag.interpolate({ inputRange: [0, 280], outputRange: [1, 0.3], extrapolate: "clamp" });
   const scale = drag.interpolate({ inputRange: [0, 300], outputRange: [1, 0.8], extrapolate: "clamp" });
-  const closeOpacity = drag.interpolate({ inputRange: [0, 200], outputRange: [1, 0], extrapolate: "clamp" });
   // la foto occupa tutto lo spazio che può tenendo le sue proporzioni
   const size = ratio ? (width / height > ratio ? { width: height * ratio, height } : { width, height: width / ratio }) : { width, height };
 
   return (
-    <Modal visible transparent animationType="fade" statusBarTranslucent onRequestClose={onClose} accessibilityViewIsModal>
-      <StatusBar barStyle="light-content" />
-      <Animated.View style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0, backgroundColor: "#000", opacity: backdrop }} />
-      <View style={{ flex: 1 }} {...pan.panHandlers}>
+      <View style={{ width, height }} {...pan.panHandlers}>
         <ScrollView
           style={{ flex: 1 }}
           contentContainerStyle={{ width, height, alignItems: "center", justifyContent: "center" }}
@@ -131,7 +202,7 @@ export function MediaViewer({ url, label, onClose }: { url: string; label: strin
           centerContent
           showsHorizontalScrollIndicator={false}
           showsVerticalScrollIndicator={false}
-          onScroll={(e) => (zoom.current = e.nativeEvent.zoomScale ?? 1)}
+          onScroll={(e) => setZoom(e.nativeEvent.zoomScale ?? 1)}
           scrollEventThrottle={16}
         >
           {/* toccare lo sfondo chiude; toccare la foto no */}
@@ -155,25 +226,5 @@ export function MediaViewer({ url, label, onClose }: { url: string; label: strin
           </Animated.View>
         </ScrollView>
       </View>
-      <Animated.View style={{ position: "absolute", top: Math.max(12, insets.top), right: 12, opacity: closeOpacity }}>
-        <Pressable
-          onPress={onClose}
-          accessibilityRole="button"
-          accessibilityLabel="Chiudi"
-          hitSlop={8}
-          style={({ pressed }) => ({
-            width: 44,
-            height: 44,
-            borderRadius: 22,
-            backgroundColor: "rgba(255, 255, 255, 0.15)",
-            alignItems: "center",
-            justifyContent: "center",
-            transform: [{ scale: pressed ? 0.9 : 1 }],
-          })}
-        >
-          <CloseIcon size={20} color="#fff" />
-        </Pressable>
-      </Animated.View>
-    </Modal>
   );
 }

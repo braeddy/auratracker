@@ -26,7 +26,8 @@ const FILTERS: Array<[GalleryFilter, string]> = [
  * La galleria dell'app (non quella di sistema): le foto e i video del telefono in una griglia di tre colonne come
  * `PostGrid`, dal più recente, con «Tutto / Foto / Video» in alto. Un tocco sceglie (anello viola e spunta, come le
  * persone del nuovo post), un altro toglie; «Usa la foto/il video» in fondo torna al nuovo post (`deliverCapture`).
- * `?scelta=<id>` accende quella già allegata.
+ * Dalla 0.13.0 se ne scelgono più insieme, fino a `?max=` (quante se ne possono ancora aggiungere al post): sulle
+ * scelte il numero d'ordine; `?scelte=<id,id>` sono quelle già nel post, accese e non toccabili.
  */
 export default function GalleryScreen() {
   const c = useColors();
@@ -35,14 +36,17 @@ export default function GalleryScreen() {
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
   // `?solo=foto`: la foto profilo (niente video, niente filtro)
-  const { scelta, solo } = useLocalSearchParams<{ scelta?: string; solo?: string }>();
+  const { scelte, solo, max: maxParam } = useLocalSearchParams<{ scelte?: string; solo?: string; max?: string }>();
   const onlyPhotos = solo === "foto";
+  // la foto profilo è una sola; nel post quante ne mancano a 10
+  const max = onlyPhotos ? 1 : Math.max(1, Number(maxParam) || 1);
+  const [already] = useState(() => new Set((scelte ?? "").split(",").filter(Boolean)));
   const [access, setAccess] = useState<GalleryAccess>("unknown");
   const [filter, setFilter] = useState<GalleryFilter>(onlyPhotos ? "image" : "all");
   const [items, setItems] = useState<GalleryItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [done, setDone] = useState(false);
-  const [chosen, setChosen] = useState<GalleryItem | null>(null);
+  const [chosen, setChosen] = useState<GalleryItem[]>([]);
   const [opening, setOpening] = useState(false);
   const [scrolled, setScrolled] = useState(false);
   // la pagina che si sta caricando appartiene a questo filtro: se cambia nel frattempo, il risultato si butta
@@ -86,16 +90,14 @@ export default function GalleryScreen() {
     };
   }, [filter, reload]);
 
-  // la foto già allegata al post resta accesa, se è tra quelle caricate
-  const preselected = useRef(false);
-  useEffect(() => {
-    if (!scelta || preselected.current) return;
-    const it = items.find((i) => i.asset.id === scelta);
-    if (it) {
-      preselected.current = true;
-      setChosen(it);
-    }
-  }, [items, scelta]);
+  function toggle(item: GalleryItem) {
+    if (already.has(item.asset.id)) return;
+    setChosen((cur) => {
+      if (cur.some((x) => x.asset.id === item.asset.id)) return cur.filter((x) => x.asset.id !== item.asset.id);
+      if (max === 1) return [item];
+      return cur.length >= max ? cur : [...cur, item];
+    });
+  }
 
   async function more() {
     if (loading || done || (access !== "granted" && access !== "limited")) return;
@@ -118,10 +120,13 @@ export default function GalleryScreen() {
   }
 
   async function use() {
-    if (!chosen || opening) return;
+    if (chosen.length === 0 || opening) return;
     setOpening(true);
     try {
-      deliverCapture(await galleryItemToMedia(chosen));
+      // prima si preparano tutte, poi si consegnano nell'ordine in cui le hai toccate
+      const ready = [];
+      for (const it of chosen) ready.push(await galleryItemToMedia(it));
+      ready.forEach(deliverCapture);
       router.back();
     } catch {
       setOpening(false);
@@ -146,7 +151,7 @@ export default function GalleryScreen() {
               onPress={() => {
                 setFilter(f);
                 // una scelta che il filtro nasconde si toglie: «Usa» non deve allegare qualcosa che non vedi
-                setChosen((cur) => (cur && ((f === "image" && cur.video) || (f === "video" && !cur.video)) ? null : cur));
+                setChosen((cur) => cur.filter((x) => !((f === "image" && x.video) || (f === "video" && !x.video))));
               }}
               accessibilityRole="radio"
               accessibilityState={{ checked: on }}
@@ -197,7 +202,21 @@ export default function GalleryScreen() {
           scrollEventThrottle={32}
           initialNumToRender={24}
           windowSize={7}
-          renderItem={({ item }) => <Tile item={item} size={size} on={chosen?.asset.id === item.asset.id} onPress={() => setChosen((cur) => (cur?.asset.id === item.asset.id ? null : item))} />}
+          renderItem={({ item }) => {
+            const k = chosen.findIndex((x) => x.asset.id === item.asset.id);
+            const inPost = already.has(item.asset.id);
+            return (
+              <Tile
+                item={item}
+                size={size}
+                on={k >= 0 || inPost}
+                number={k >= 0 && max > 1 ? already.size + k + 1 : undefined}
+                disabled={inPost || (k < 0 && max > 1 && chosen.length >= max)}
+                onPress={() => toggle(item)}
+              />
+            );
+          }}
+          extraData={chosen}
         />
       ) : (
         <View style={{ flex: 1, paddingTop: top, paddingHorizontal: SIDE, justifyContent: "center" }}>
@@ -235,17 +254,17 @@ export default function GalleryScreen() {
         <View style={{ position: "absolute", left: 0, right: 0, bottom: 0, paddingHorizontal: 16, paddingTop: 24, paddingBottom: bottom, experimental_backgroundImage: `linear-gradient(to top, ${c.canvas} 55%, ${c.canvas}00)` }}>
           <Pressable
             onPress={() => void use()}
-            disabled={!chosen || opening}
+            disabled={chosen.length === 0 || opening}
             accessibilityRole="button"
-            accessibilityState={{ disabled: !chosen || opening, busy: opening }}
+            accessibilityState={{ disabled: chosen.length === 0 || opening, busy: opening }}
             style={({ pressed }) => [
               { height: 56, borderRadius: 28, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8 },
               glassTint,
-              { opacity: chosen ? 1 : 0.45, transform: [{ scale: pressed ? 0.97 : 1 }] },
+              { opacity: chosen.length > 0 ? 1 : 0.45, transform: [{ scale: pressed ? 0.97 : 1 }] },
             ]}
           >
             {opening ? <Spinner size={20} color="#fff" /> : null}
-            <Txt style={{ color: "#fff", fontSize: 18, fontWeight: "600" }}>{!chosen ? (onlyPhotos ? "Scegli una foto" : "Scegli una foto o un video") : chosen.video ? "Usa il video" : "Usa la foto"}</Txt>
+            <Txt style={{ color: "#fff", fontSize: 18, fontWeight: "600" }}>{buttonLabel(chosen, onlyPhotos, max)}</Txt>
           </Pressable>
         </View>
       ) : null}
@@ -265,15 +284,24 @@ export default function GalleryScreen() {
   );
 }
 
-function Tile({ item, size, on, onPress }: { item: GalleryItem; size: number; on: boolean; onPress: () => void }) {
+/** Il testo di «Usa»: quante e cosa hai scelto. */
+function buttonLabel(chosen: GalleryItem[], onlyPhotos: boolean, max: number) {
+  if (chosen.length === 0) return onlyPhotos ? "Scegli una foto" : max > 1 ? "Scegli foto o video" : "Scegli una foto o un video";
+  if (chosen.length === 1) return chosen[0]!.video ? "Usa il video" : "Usa la foto";
+  const videos = chosen.filter((x) => x.video).length;
+  return `Usa ${chosen.length} ${videos === 0 ? "foto" : videos === chosen.length ? "video" : "foto e video"}`;
+}
+
+function Tile({ item, size, on, number, disabled, onPress }: { item: GalleryItem; size: number; on: boolean; number?: number; disabled?: boolean; onPress: () => void }) {
   const c = useColors();
   return (
     <Pressable
       onPress={onPress}
+      disabled={disabled}
       accessibilityRole="checkbox"
-      accessibilityState={{ checked: on }}
-      accessibilityLabel={item.video ? "Video" : "Foto"}
-      style={({ pressed }) => ({ width: size, height: size, transform: [{ scale: pressed ? 0.96 : on ? 0.94 : 1 }] })}
+      accessibilityState={{ checked: on, disabled }}
+      accessibilityLabel={`${item.video ? "Video" : "Foto"}${number ? `, numero ${number}` : ""}`}
+      style={({ pressed }) => ({ width: size, height: size, opacity: disabled && !on ? 0.5 : 1, transform: [{ scale: pressed ? 0.96 : on ? 0.94 : 1 }] })}
     >
       <View style={{ flex: 1, borderRadius: 12, overflow: "hidden", backgroundColor: c.fill, boxShadow: on ? `0 0 0 2px ${c.canvas}, 0 0 0 4.5px ${c.brand}` : undefined }}>
         <Image source={{ uri: item.thumb }} style={{ width: "100%", height: "100%" }} contentFit="cover" recyclingKey={item.asset.id} transition={100} />
@@ -285,7 +313,7 @@ function Tile({ item, size, on, onPress }: { item: GalleryItem; size: number; on
       </View>
       {on ? (
         <View style={{ position: "absolute", right: -4, bottom: -4, width: 26, height: 26, borderRadius: 13, backgroundColor: c.brand, alignItems: "center", justifyContent: "center", boxShadow: `0 0 0 2px ${c.canvas}` }}>
-          <CheckIcon size={15} color="#fff" strokeWidth={3} />
+          {number ? <Txt style={{ fontSize: 13, fontWeight: "800", color: "#fff", fontVariant: ["tabular-nums"] }}>{number}</Txt> : <CheckIcon size={15} color="#fff" strokeWidth={3} />}
         </View>
       ) : null}
     </Pressable>

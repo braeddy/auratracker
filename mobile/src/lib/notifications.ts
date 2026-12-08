@@ -63,3 +63,18 @@ export function markPostSeen(qc: QueryClient, postId: string) {
 
 /** Quanto deve restare visibile un post nel feed per contare come visto. */
 export const SEEN_AFTER_MS = 1000;
+
+/**
+ * Menzioni lette (dalla 0.13.0, come useMarkMentionsSeen della webapp 2.18.0): aprendo la pagina di un post, le
+ * notifiche «ti ha citato in un commento» di quel post diventano lette (i commenti si vedono solo lì). Una volta per post.
+ */
+const mentionsSent = new Set<string>();
+export function markMentionsSeen(qc: QueryClient, postId: string) {
+  if (mentionsSent.has(postId)) return;
+  mentionsSent.add(postId);
+  post("/notifications/read", { mentionPostIds: [postId] })
+    .then(() => {
+      void qc.invalidateQueries({ queryKey: notifKeys.list });
+    })
+    .catch(() => mentionsSent.delete(postId));
+}

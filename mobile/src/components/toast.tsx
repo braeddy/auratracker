@@ -1,9 +1,11 @@
 import { useEffect, useRef, useState } from "react";
-import { Animated, View } from "react-native";
+import { Animated, Pressable, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { useColors } from "@/theme/colors";
 import { Glass, Txt } from "./ui";
 
-type ToastInput = { message: string; duration?: number };
+/** `action`: un pulsante a destra, come «Scarta» della bozza (dalla 0.13.0). */
+type ToastInput = { message: string; duration?: number; action?: { label: string; onPress: () => void } };
 type Listener = (t: ToastInput & { id: number }) => void;
 
 let listener: Listener | null = null;
@@ -18,6 +20,7 @@ export function showToast(t: ToastInput) {
  * volta nel layout delle schede. Entra con un piccolo salto e sparisce da solo dopo 3,5 s.
  */
 export function ToastHost() {
+  const c = useColors();
   const insets = useSafeAreaInsets();
   const [toast, setToast] = useState<(ToastInput & { id: number }) | null>(null);
   const anim = useRef(new Animated.Value(0)).current;
@@ -43,7 +46,7 @@ export function ToastHost() {
   // sopra la capsula: 64 di capsula, il suo margine dal fondo e 12 di spazio
   const bottom = 64 + Math.max(12, insets.bottom - 8) + 12;
   return (
-    <View pointerEvents="none" style={{ position: "absolute", left: 16, right: 16, bottom, alignItems: "center", zIndex: 40 }}>
+    <View pointerEvents={toast.action ? "box-none" : "none"} style={{ position: "absolute", left: 16, right: 16, bottom, alignItems: "center", zIndex: 40 }}>
       <Animated.View
         style={{
           width: "100%",
@@ -52,10 +55,23 @@ export function ToastHost() {
           transform: [{ scale: anim.interpolate({ inputRange: [0, 1], outputRange: [0.92, 1] }) }, { translateY: anim.interpolate({ inputRange: [0, 1], outputRange: [8, 0] }) }],
         }}
       >
-        <Glass strong radius={28} style={{ minHeight: 56, justifyContent: "center", paddingHorizontal: 20, paddingVertical: 12 }}>
-          <Txt accessibilityRole="alert" accessibilityLiveRegion="polite" style={{ fontSize: 16 }}>
+        <Glass strong radius={28} style={{ minHeight: 56, flexDirection: "row", alignItems: "center", paddingLeft: 20, paddingRight: toast.action ? 8 : 20, paddingVertical: toast.action ? 4 : 12 }}>
+          <Txt accessibilityRole="alert" accessibilityLiveRegion="polite" style={{ flex: 1, fontSize: 16 }}>
             {toast.message}
           </Txt>
+          {toast.action ? (
+            <Pressable
+              onPress={() => {
+                toast.action?.onPress();
+                setToast(null);
+              }}
+              accessibilityRole="button"
+              hitSlop={4}
+              style={({ pressed }) => ({ minHeight: 44, justifyContent: "center", paddingHorizontal: 14, borderRadius: 22, backgroundColor: pressed ? c.fill : "transparent" })}
+            >
+              <Txt style={{ fontSize: 16, fontWeight: "700", color: c.brandInk }}>{toast.action.label}</Txt>
+            </Pressable>
+          ) : null}
         </Glass>
       </Animated.View>
     </View>

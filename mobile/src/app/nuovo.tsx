@@ -8,10 +8,12 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { AuraPicker, type VoteParse } from "@/components/aura-picker";
 import { CheckIcon, SearchIcon } from "@/components/icons";
 import { MediaStrip } from "@/components/media-strip";
+import { showToast } from "@/components/toast";
 import { Avatar, EmptyState, ErrorBox, glassTint, Spinner, TOP_BAR_HEIGHT, TopBar, Txt } from "@/components/ui";
 import { useCurrentUser } from "@/lib/auth";
 import { useCaptureListener, type PickedMedia } from "@/lib/capture";
 import { useCreatePost, useFriends, useUploadPostMedia, type UploadedMedia } from "@/lib/compose";
+import { clearDraft, loadDraft, saveDraft } from "@/lib/draft";
 import { usePullRefresh } from "@/lib/use-pull-refresh";
 import { font, useColors, useWall, type Palette } from "@/theme/colors";
 
@@ -36,14 +38,22 @@ export default function NewPostScreen() {
   const create = useCreatePost();
   const { persona } = useLocalSearchParams<{ persona?: string }>();
   // Le persone del post, nell'ordine in cui le hai toccate (la prima è quella principale).
-  const [targets, setTargets] = useState<string[]>(() => (persona ? [persona] : []));
+  // la bozza lasciata l'ultima volta su questo telefono (dalla 0.13.0); con ?persona= vale quella persona
+  const [draft] = useState(() => loadDraft(me.id));
+  const [targets, setTargets] = useState<string[]>(() => (persona ? [persona] : (draft?.targets ?? [])));
   const [q, setQ] = useState("");
-  const [body, setBody] = useState("");
-  const [vote, setVote] = useState<VoteParse>({ ok: false, error: null });
+  const [body, setBody] = useState(draft?.body ?? "");
+  const [vote, setVote] = useState<VoteParse>(() => (draft?.vote ? { ok: true, value: draft.vote } : { ok: false, error: null }));
+  // cambia per far ripartire AuraPicker da zero quando si scarta la bozza
+  const [pickerKey, setPickerKey] = useState(0);
   const [touched, setTouched] = useState(false);
   const [progress, setProgress] = useState(0);
   const upload = useUploadPostMedia(setProgress);
-  const [media, setMedia] = useState<UploadedMedia | null>(null);
+  // fino a 10 foto e video (dalla 0.13.0): quelli caricati, nell'ordine del post, e quelli in coda (uno alla volta)
+  const [media, setMedia] = useState<UploadedMedia[]>(draft?.media ?? []);
+  const [queue, setQueue] = useState<PickedMedia[]>([]);
+  const published = useRef(false);
+  const sending = useRef(false);
   const [scrolled, setScrolled] = useState(false);
   const [storyFocused, setStoryFocused] = useState(false);
   const [keyboard, setKeyboard] = useState(false);
@@ -64,6 +74,53 @@ export default function NewPostScreen() {
     };
   }, []);
 
+  // la bozza ripresa: lo dice il toast, con «Scarta»
+  useEffect(() => {
+    if (!draft) return;
+    showToast({
+      message: "Bozza ripresa",
+      duration: 6000,
+      action: {
+        label: "Scarta",
+        onPress: () => {
+          clearDraft(me.id);
+          setTargets(persona ? [persona] : []);
+          setBody("");
+          setVote({ ok: false, error: null });
+          setPickerKey((k) => k + 1);
+          setMedia([]);
+          setQueue([]);
+        },
+      },
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // la bozza si salva mentre scrivi (400 ms dopo l'ultima modifica); solo le foto già caricate
+  const voteValue = vote.ok ? vote.value : null;
+  useEffect(() => {
+    if (published.current) return;
+    const t = setTimeout(() => saveDraft(me.id, { targets, body, vote: voteValue, media }), 400);
+    return () => clearTimeout(t);
+  }, [me.id, targets, body, voteValue, media]);
+
+  // una alla volta: quando il caricamento finisce parte il prossimo in coda
+  useEffect(() => {
+    // il ref, perché isPending arriva un attimo dopo mutate: senza, ne partirebbero due insieme
+    if (sending.current || upload.isPending || queue.length === 0) return;
+    const next = queue[0]!;
+    sending.current = true;
+    setQueue((cur) => cur.slice(1));
+    upload.mutate(next, {
+      onSuccess: (m) => setMedia((cur) => (cur.length >= LIMITS.postMediaMax ? cur : [...cur, m])),
+      onSettled: () => {
+        sending.current = false;
+        // il prossimo della coda
+        setQueue((cur) => [...cur]);
+      },
+    });
+  }, [queue, upload]);
+
   // In cima «Io», poi gli amici in ordine alfabetico; la ricerca filtra per nome o username.
   const people = useMemo<UserPublic[]>(() => {
     const list = [...(friends.data?.friends ?? [])].sort((a, b) => a.displayName.localeCompare(b.displayName, "it"));
@@ -76,7 +133,7 @@ export default function NewPostScreen() {
   const selfIn = targets.includes(me.id);
   const errors = {
     target: targets.length === 0 ? "Scegli almeno una persona." : undefined,
-    body: !body.trim() && !media ? "Racconta cosa è successo o aggiungi una foto o un video." : undefined,
+    body: !body.trim() && media.length === 0 ? "Racconta cosa è successo o aggiungi una foto o un video." : undefined,
     vote: !selfIn && !vote.ok ? (vote.error ?? "Scegli quanta aura dare.") : undefined,
   };
   const valid = !errors.target && !errors.body && !errors.vote;
@@ -89,17 +146,43 @@ export default function NewPostScreen() {
 
   function submit() {
     setTouched(true);
-    if (!valid || create.isPending || upload.isPending) return;
+    if (!valid || create.isPending || uploading) return;
+    const keys = media.map((m) => m.key);
     create.mutate(
-      { targetUserIds: targets, body: body.trim(), proposedValue: !selfIn && vote.ok ? vote.value : undefined, imageKey: media?.key },
-      { onSuccess: (p) => router.replace(`/p/${p.id}`) },
+      {
+        targetUserIds: targets,
+        body: body.trim(),
+        proposedValue: !selfIn && vote.ok ? vote.value : undefined,
+        // imageKey anche per un worker vecchio; imageKeys li porta tutti (dalla webapp 2.18.0)
+        imageKey: keys[0],
+        imageKeys: keys.length > 1 ? keys : undefined,
+      },
+      {
+        onSuccess: (p) => {
+          published.current = true;
+          clearDraft(me.id);
+          router.replace(`/p/${p.id}`);
+        },
+      },
     );
   }
 
+  const uploading = upload.isPending || queue.length > 0;
+  const attachedCount = media.length + queue.length + (upload.isPending ? 1 : 0);
+
   function onAsset(asset: PickedMedia) {
-    // una sola foto o video per post: la nuova scelta prende il posto di quella di prima
-    setMedia(null);
-    upload.mutate(asset, { onSuccess: setMedia });
+    if (attachedCount >= LIMITS.postMediaMax) {
+      showToast({ message: `Al massimo ${LIMITS.postMediaMax} foto o video.` });
+      return;
+    }
+    // la stessa foto due volte no
+    if (asset.assetId && [...media, ...queue].some((m) => m.assetId === asset.assetId)) return;
+    setQueue((cur) => [...cur, asset]);
+  }
+
+  function onRemove(id: string) {
+    setMedia((cur) => cur.filter((m) => m.key !== id));
+    setQueue((cur) => cur.filter((m) => m.uri !== id));
   }
   // la foto o il video dalla nostra fotocamera (un'altra schermata, sopra questa)
   useCaptureListener(onAsset);
@@ -223,7 +306,7 @@ export default function NewPostScreen() {
               ) : (
                 <>
                   <Txt style={{ marginBottom: 8, paddingHorizontal: 4, fontSize: 14, fontWeight: "600", color: c.muted }}>Quanta aura?</Txt>
-                  <AuraPicker onChange={setVote} />
+                  <AuraPicker key={pickerKey} onChange={setVote} initial={pickerKey === 0 ? (draft?.vote ?? null) : null} />
                   {touched && !vote.ok && !vote.error ? (
                     <Txt style={{ marginTop: 8, textAlign: "center", fontSize: 14, fontWeight: "600", color: c.badInk }}>{errors.vote}</Txt>
                   ) : null}
@@ -235,11 +318,12 @@ export default function NewPostScreen() {
           {/* 2. Foto o video e cosa è successo: una scheda sola */}
           <View style={[card(c), { flex: 1, marginBottom: 16, padding: 16 }]}>
             <MediaStrip
-              pending={upload.isPending ? upload.variables : null}
+              pending={upload.isPending ? (upload.variables ?? null) : null}
+              queued={queue}
               progress={progress}
               selected={media}
               onPick={onAsset}
-              onRemove={() => setMedia(null)}
+              onRemove={onRemove}
             />
             {upload.error ? (
               <View style={{ marginTop: 8 }}>
@@ -292,13 +376,13 @@ export default function NewPostScreen() {
         <View style={{ paddingHorizontal: 16, paddingTop: 8, paddingBottom: bottom, experimental_backgroundImage: `linear-gradient(to top, ${c.canvas} 60%, ${c.canvas}00)` }}>
           <Pressable
             onPress={submit}
-            disabled={create.isPending || upload.isPending}
+            disabled={create.isPending || uploading}
             accessibilityRole="button"
-            accessibilityState={{ disabled: create.isPending || upload.isPending, busy: create.isPending }}
+            accessibilityState={{ disabled: create.isPending || uploading, busy: create.isPending }}
             style={({ pressed }) => [
               { height: 56, borderRadius: 28, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8 },
               glassTint,
-              { opacity: create.isPending || upload.isPending ? 0.5 : 1, transform: [{ scale: pressed ? 0.97 : 1 }] },
+              { opacity: create.isPending || uploading ? 0.5 : 1, transform: [{ scale: pressed ? 0.97 : 1 }] },
             ]}
           >
             {create.isPending ? <Spinner size={20} color="#fff" /> : null}

@@ -11,7 +11,7 @@ import { AuraNumber, GiveArea, PostHeader, PostMedia, ReactionBar } from "@/comp
 import { Avatar, Button, ErrorBox, heroSurface, Section, Spinner, TOP_BAR_HEIGHT, TopBar, Txt } from "@/components/ui";
 import { useCurrentUser } from "@/lib/auth";
 import { useDeletePost, useGivers, usePost } from "@/lib/feed";
-import { markPostSeen } from "@/lib/notifications";
+import { markMentionsSeen, markPostSeen } from "@/lib/notifications";
 import { useOpenProfile } from "@/lib/profile-link";
 import { commentsKey } from "@/lib/social";
 import { usePullRefresh } from "@/lib/use-pull-refresh";
@@ -51,7 +51,10 @@ export default function PostScreen() {
   // aperto il post, le sue notifiche sono lette
   const loaded = post.isSuccess && !post.isPlaceholderData;
   useEffect(() => {
-    if (loaded) markPostSeen(qc, id);
+    if (loaded) {
+      markPostSeen(qc, id);
+      markMentionsSeen(qc, id);
+    }
   }, [loaded, id, qc]);
 
   const top = insets.top + TOP_BAR_HEIGHT;

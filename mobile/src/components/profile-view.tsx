@@ -1,8 +1,8 @@
 import { randomAuraPhrase } from "@shared/auraPhrases";
 import type { UserProfile } from "@shared/types";
 import { router } from "expo-router";
-import { useMemo, useState } from "react";
-import { Alert, Pressable, View } from "react-native";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { Alert, Animated, Pressable, View } from "react-native";
 import { AuraChart } from "./aura-chart";
 import { BlockIcon, ChevronRightIcon, FlagIcon } from "./icons";
 import { QuietButton, ReportSheet } from "./report-sheet";
@@ -13,6 +13,7 @@ import { showToast } from "./toast";
 import { Avatar, Button, EmptyState, ErrorBox, heroSurface, Section, Spinner, Txt } from "./ui";
 import { useFeed } from "@/lib/feed";
 import { useFriendAction } from "@/lib/friends";
+import { usePrefs } from "@/lib/prefs";
 import { useBlock } from "@/lib/reports";
 import { font, hero, useColors } from "@/theme/colors";
 
@@ -111,7 +112,7 @@ function ProfileHero({ p, first, onTab }: { p: UserProfile; first: string; onTab
           </Txt>
         </View>
       </View>
-      {photoOpen && p.user.avatarUrl ? <MediaViewer url={p.user.avatarUrl} label={`Foto di ${p.user.displayName}`} onClose={() => setPhotoOpen(false)} /> : null}
+      {photoOpen && p.user.avatarUrl ? <MediaViewer items={[{ url: p.user.avatarUrl, label: `Foto di ${p.user.displayName}` }]} onClose={() => setPhotoOpen(false)} /> : null}
 
       <View style={{ marginTop: 20 }}>
         <Txt style={{ color: hero.muted }}>{isMe ? "La tua aura" : `Aura di ${first}`}</Txt>
@@ -195,36 +196,57 @@ function PrivateNotice({ p, first }: { p: UserProfile; first: string }) {
   );
 }
 
-/** Selettore a segmenti con la pillola bianca (Segmented della webapp). */
+/**
+ * Selettore a segmenti con la pillola bianca (Segmented della webapp). La pillola scivola da una scheda all'altra
+ * con la stessa molla della barra in basso (`tab-bar.tsx`); con «Riduci animazioni» salta.
+ */
 function Segmented({ value, onChange, options }: { value: ProfileTab; onChange: (t: ProfileTab) => void; options: Array<{ value: ProfileTab; label: string }> }) {
   const c = useColors();
+  const { reduceMotion } = usePrefs();
+  const active = Math.max(0, options.findIndex((o) => o.value === value));
+  const [width, setWidth] = useState(0);
+  const slide = useRef(new Animated.Value(active)).current;
+  useEffect(() => {
+    if (reduceMotion) slide.setValue(active);
+    else Animated.spring(slide, { toValue: active, useNativeDriver: true, damping: 18, stiffness: 180, mass: 0.9 }).start();
+  }, [active, slide, reduceMotion]);
+  const slot = width / options.length;
   return (
-    <View accessibilityRole="radiogroup" style={{ flexDirection: "row", borderRadius: 999, backgroundColor: c.inkSoft, padding: 4, marginBottom: 16 }}>
-      {options.map((o) => {
-        const on = o.value === value;
-        return (
-          <Pressable
-            key={o.value}
-            onPress={() => onChange(o.value)}
-            accessibilityRole="radio"
-            accessibilityState={{ checked: on }}
+    <View accessibilityRole="radiogroup" style={{ borderRadius: 999, backgroundColor: c.inkSoft, padding: 4, marginBottom: 16 }}>
+      <View style={{ flexDirection: "row" }} onLayout={(e) => setWidth(e.nativeEvent.layout.width)}>
+        {width > 0 ? (
+          <Animated.View
+            pointerEvents="none"
             style={{
-              flex: 1,
-              minHeight: 40,
+              position: "absolute",
+              top: 0,
+              bottom: 0,
+              left: 0,
+              width: slot,
               borderRadius: 999,
-              alignItems: "center",
-              justifyContent: "center",
-              paddingHorizontal: 8,
-              backgroundColor: on ? (c.scheme === "dark" ? "#403c4b" : "#ffffff") : "transparent",
-              boxShadow: on ? "0 1px 2px rgba(0, 0, 0, 0.1), 0 4px 12px -4px rgba(0, 0, 0, 0.16)" : undefined,
+              backgroundColor: c.scheme === "dark" ? "#403c4b" : "#ffffff",
+              boxShadow: "0 1px 2px rgba(0, 0, 0, 0.1), 0 4px 12px -4px rgba(0, 0, 0, 0.16)",
+              transform: [{ translateX: Animated.multiply(slide, slot) }],
             }}
-          >
-            <Txt numberOfLines={1} style={[font, { fontWeight: "600", color: on ? c.ink : c.muted }]}>
-              {o.label}
-            </Txt>
-          </Pressable>
-        );
-      })}
+          />
+        ) : null}
+        {options.map((o) => {
+          const on = o.value === value;
+          return (
+            <Pressable
+              key={o.value}
+              onPress={() => onChange(o.value)}
+              accessibilityRole="radio"
+              accessibilityState={{ checked: on }}
+              style={{ flex: 1, minHeight: 40, borderRadius: 999, alignItems: "center", justifyContent: "center", paddingHorizontal: 8 }}
+            >
+              <Txt numberOfLines={1} style={[font, { fontWeight: "600", color: on ? c.ink : c.muted }]}>
+                {o.label}
+              </Txt>
+            </Pressable>
+          );
+        })}
+      </View>
     </View>
   );
 }
