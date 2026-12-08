@@ -5,7 +5,7 @@ import type { Post, PostMediaItem } from "@shared/types";
 import { Image } from "expo-image";
 import { router } from "expo-router";
 import { useVideoPlayer, VideoView } from "expo-video";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Alert, Pressable, ScrollView, Text, View, useWindowDimensions, type ScrollViewInstance, type TextStyle } from "react-native";
 import { useCurrentUser } from "@/lib/auth";
 import { useGiveAura } from "@/lib/feed";
@@ -125,6 +125,31 @@ function PostVideo({ url, style, onSize }: { url: string; style?: object; onSize
   const player = useVideoPlayer(authSource(url), (p) => {
     p.loop = false;
   });
+  const measured = useRef(false);
+  // Le misure della traccia (videoTrack.size) non tengono conto della rotazione: i video verticali dell'iPhone
+  // risultano 1920×1080 e finivano in un riquadro orizzontale con le bande nere. Un fotogramma invece è già ruotato.
+  const measure = () => {
+    if (measured.current) return;
+    measured.current = true;
+    player
+      .generateThumbnailsAsync([0], { maxWidth: 160 })
+      .then(([frame]) => {
+        if (!frame?.width || !frame.height) throw new Error("senza misure");
+        remember(frame.width, frame.height);
+        onSize?.(frame.width, frame.height);
+      })
+      .catch(() => {
+        const track = player.videoTrack;
+        if (!track) return;
+        remember(track.size.width, track.size.height);
+        onSize?.(track.size.width, track.size.height);
+      });
+  };
+  useEffect(() => {
+    const sub = player.addListener("sourceLoad", measure);
+    return () => sub.remove();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [player]);
   return (
     <VideoView
       player={player}
@@ -132,12 +157,7 @@ function PostVideo({ url, style, onSize }: { url: string; style?: object; onSize
       contentFit="contain"
       nativeControls
       fullscreenOptions={{ enable: true }}
-      onFirstFrameRender={() => {
-        const track = player.videoTrack;
-        if (!track) return;
-        remember(track.size.width, track.size.height);
-        onSize?.(track.size.width, track.size.height);
-      }}
+      onFirstFrameRender={measure}
       accessibilityLabel="Video del post"
     />
   );

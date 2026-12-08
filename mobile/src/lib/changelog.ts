@@ -9,6 +9,11 @@ export const APP_VERSION: string = appJson.expo.version;
  */
 export const APP_CHANGELOG: Array<{ version: string; date: string; items: string[] }> = [
   {
+    version: "0.13.1",
+    date: "2026-12-08",
+    items: ["🎬 I video girati in verticale riempiono la scheda come le foto, senza le bande nere ai lati."],
+  },
+  {
     version: "0.13.0",
     date: "2026-12-08",
     items: [
