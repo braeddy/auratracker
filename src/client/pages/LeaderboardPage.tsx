@@ -10,13 +10,14 @@ import { EmptyState, ErrorBox, Page, Section, Spinner, TopBar, cx } from "../com
 import { useCurrentUser } from "../lib/currentUser";
 
 /**
- * Andamento rispetto a 7 giorni fa, piccolo sotto l'aura: freccia e numero (mai solo il colore),
- * con la frase intera per chi usa il lettore di schermo.
+ * Andamento rispetto a 7 giorni fa, piccolo sotto l'aura: solo la freccia col numero (mai solo il colore),
+ * con la frase intera per chi usa il lettore di schermo. Niente se è allo stesso posto o se 7 giorni fa
+ * non era in classifica (dalla 2.17.1: «Nuovo» e «stesso posto» non piacevano all'utente).
  */
 function Trend({ e }: { e: LeaderboardEntry }) {
-  if (e.weekAgoRank === null) return <span className="text-xs font-semibold text-muted">Nuovo</span>;
+  if (e.weekAgoRank === null) return null;
   const diff = e.weekAgoRank - e.rank;
-  if (diff === 0) return <span className="text-xs text-muted" aria-label="Stesso posto di 7 giorni fa">= stesso posto</span>;
+  if (diff === 0) return null;
   const up = diff > 0;
   const n = Math.abs(diff);
   return (

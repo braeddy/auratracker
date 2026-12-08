@@ -14,12 +14,15 @@ import { useLeaderboard } from "@/lib/stats";
 import { usePullRefresh } from "@/lib/use-pull-refresh";
 import { hero, useColors } from "@/theme/colors";
 
-/** Andamento rispetto a 7 giorni fa, piccolo sotto l'aura: freccia e numero (mai solo il colore), come Trend della webapp. */
+/**
+ * Andamento rispetto a 7 giorni fa, piccolo sotto l'aura: solo la freccia col numero, come Trend della webapp.
+ * Niente se è allo stesso posto o se 7 giorni fa non era in classifica (dalla 0.12.1).
+ */
 function Trend({ e }: { e: LeaderboardEntry }) {
   const c = useColors();
-  if (e.weekAgoRank === null) return <Txt style={{ fontSize: 12, fontWeight: "600", color: c.muted }}>Nuovo</Txt>;
+  if (e.weekAgoRank === null) return null;
   const diff = e.weekAgoRank - e.rank;
-  if (diff === 0) return <Txt accessibilityLabel="Stesso posto di 7 giorni fa" style={{ fontSize: 12, color: c.muted }}>= stesso posto</Txt>;
+  if (diff === 0) return null;
   const up = diff > 0;
   const n = Math.abs(diff);
   const color = up ? c.upInk : c.downInk;
