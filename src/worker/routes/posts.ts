@@ -104,13 +104,18 @@ postRoutes.post("/", async (c) => {
     throw new ApiError("VALIDATION", "Scegli quanta aura dare.", { proposedValue: "Scegli quanta aura dare." });
   }
 
-  if (input.imageKey) {
-    // La foto (o il video) deve essere stata caricata da me e non ancora usata.
-    const up = await db
-      .prepare("SELECT 1 FROM uploads WHERE key = ? AND user_id = ? AND kind = 'post' AND attached_at IS NULL")
-      .bind(input.imageKey, me.id)
-      .first();
-    if (!up) throw new ApiError("VALIDATION", "Immagine non valida.", { imageKey: "Immagine non valida." });
+  // Foto e video: dalla 2.18.0 più di uno (imageKeys); le app vecchie mandano ancora imageKey.
+  const mediaKeys = input.imageKeys?.length ? input.imageKeys : input.imageKey ? [input.imageKey] : [];
+  if (new Set(mediaKeys).size !== mediaKeys.length) throw new ApiError("VALIDATION", "La stessa foto è stata scelta due volte.", { imageKeys: "Foto ripetuta." });
+  if (mediaKeys.length > 0) {
+    // Ogni foto (o video) deve essere stata caricata da me e non ancora usata.
+    const { results: ups } = await db
+      .prepare(
+        `SELECT key FROM uploads WHERE user_id = ?1 AND kind = 'post' AND attached_at IS NULL AND key IN (${mediaKeys.map((_, i) => `?${i + 2}`).join(",")})`,
+      )
+      .bind(me.id, ...mediaKeys)
+      .all<{ key: string }>();
+    if (ups.length !== mediaKeys.length) throw new ApiError("VALIDATION", "Immagine non valida.", { imageKey: "Immagine non valida." });
   }
 
   // Da avvisare: gli amici di almeno una persona del post (né le persone, né l'autore).
@@ -126,10 +131,12 @@ postRoutes.post("/", async (c) => {
         `INSERT INTO feed_posts (id, author_id, target_user_id, body, image_key, proposed_value, status, created_at, closes_at, eligible_count)
          VALUES (?, ?, ?, ?, ?, ?, 'open', ?, ?, 0)`,
       )
-      .bind(id, me.id, ids[0]!, input.body, input.imageKey ?? null, value ?? "0", now, now),
+      .bind(id, me.id, ids[0]!, input.body, mediaKeys[0] ?? null, value ?? "0", now, now),
     ...ids.slice(1).map((uid, i) => db.prepare("INSERT INTO feed_post_people (post_id, user_id, position) VALUES (?, ?, ?)").bind(id, uid, i + 1)),
   ];
-  if (input.imageKey) stmts.push(db.prepare("UPDATE uploads SET attached_at = ? WHERE key = ?").bind(now, input.imageKey));
+  // il primo media resta in feed_posts.image_key, gli altri in feed_post_media (dalla 2.18.0)
+  mediaKeys.slice(1).forEach((key, i) => stmts.push(db.prepare("INSERT INTO feed_post_media (post_id, position, media_key) VALUES (?, ?, ?)").bind(id, i + 1, key)));
+  for (const key of mediaKeys) stmts.push(db.prepare("UPDATE uploads SET attached_at = ? WHERE key = ?").bind(now, key));
   if (value) {
     // Con più persone l'aggiunta arriva a ciascuna tramite feed_vote_shares: feed_votes resta solo il valore scelto.
     stmts.push(

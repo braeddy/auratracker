@@ -126,8 +126,8 @@ export async function deletePrefix(bucket: R2Bucket, prefix: string) {
   } while (cursor);
 }
 
-/** Massimo di foto caricate e non ancora pubblicate per utente (nelle ultime 24 ore). */
-export const MAX_PENDING_UPLOADS = 20;
+/** Massimo di foto caricate e non ancora pubblicate per utente (nelle ultime 24 ore). Da 20 a 30 nella 2.18.0, con più foto per post. */
+export const MAX_PENDING_UPLOADS = 30;
 
 /** Elimina i caricamenti di post mai pubblicati (chiamato dal cron). */
 export async function cleanupOrphanUploads(db: D1Database, bucket: R2Bucket, now = Date.now()) {

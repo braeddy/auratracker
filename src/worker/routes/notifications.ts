@@ -8,6 +8,16 @@ import { toUserPublic, type AppEnv } from "../types";
 
 const PAGE_SIZE = 30;
 
+/**
+ * Tutte le notifiche di ?1: quelle di sempre più le menzioni nei commenti (dalla 2.18.0, in una tabella a parte
+ * perché il CHECK sui tipi di user_notifications non si può cambiare).
+ */
+const ALL_NOTIFICATIONS = `(
+  SELECT id, user_id, type, post_id, actor_id, read_at, created_at FROM user_notifications WHERE user_id = ?1
+  UNION ALL
+  SELECT id, user_id, 'comment_mention' AS type, post_id, actor_id, read_at, created_at FROM mention_notifications WHERE user_id = ?1
+)`;
+
 export const notificationRoutes = new Hono<AppEnv>();
 
 notificationRoutes.get("/", async (c) => {
@@ -20,7 +30,7 @@ notificationRoutes.get("/", async (c) => {
             a.id AS a_id, a.username AS a_username, a.display_name AS a_display_name, a.avatar_key AS a_avatar_key,
             t.id AS t_id, t.username AS t_username, t.display_name AS t_display_name, t.avatar_key AS t_avatar_key,
             (SELECT COUNT(*) FROM feed_post_people pp WHERE pp.post_id = n.post_id) AS others
-       FROM user_notifications n
+       FROM ${ALL_NOTIFICATIONS} n
        LEFT JOIN users a ON a.id = n.actor_id
        LEFT JOIN feed_posts p ON p.id = n.post_id
        LEFT JOIN users t ON t.id = p.target_user_id
@@ -66,7 +76,7 @@ notificationRoutes.get("/", async (c) => {
 notificationRoutes.get("/unread-count", async (c) => {
   // le notifiche dei post di prima dell'azzeramento non si vedono più (dalla 2.2.0), quindi non contano
   const row = await c.env.DB.prepare(
-    `SELECT COUNT(*) AS n FROM user_notifications n LEFT JOIN feed_posts p ON p.id = n.post_id
+    `SELECT COUNT(*) AS n FROM ${ALL_NOTIFICATIONS} n LEFT JOIN feed_posts p ON p.id = n.post_id
       WHERE n.user_id = ?1 AND n.read_at IS NULL AND (n.post_id IS NULL OR (p.archived_at IS NULL AND p.audience <> 'close'))
         AND (n.actor_id IS NULL OR NOT ${blockedBetweenSql("n.actor_id", "?1")})`,
   )
@@ -78,8 +88,15 @@ notificationRoutes.get("/unread-count", async (c) => {
 /** Segna come lette alcune notifiche (ids), quelle di alcuni post (postIds) o tutte. */
 notificationRoutes.post("/read", async (c) => {
   const me = c.get("user");
-  const { ids, postIds } = await readJson(c, markReadSchema);
+  const { ids, postIds, mentionPostIds } = await readJson(c, markReadSchema);
   const now = Date.now();
+  if (mentionPostIds && mentionPostIds.length > 0) {
+    // post aperti: le menzioni nei loro commenti sono viste (dalla 2.18.0)
+    const ph = mentionPostIds.map((_, i) => `?${i + 3}`).join(",");
+    await c.env.DB.prepare(`UPDATE mention_notifications SET read_at = ?2 WHERE user_id = ?1 AND read_at IS NULL AND post_id IN (${ph})`)
+      .bind(me.id, now, ...mentionPostIds)
+      .run();
+  }
   if (postIds) {
     // post visti nel feed o aperti: basta averli visti, non serve aprire la notifica
     if (postIds.length > 0) {
@@ -90,11 +107,17 @@ notificationRoutes.post("/read", async (c) => {
     }
   } else if (ids && ids.length > 0) {
     const ph = ids.map((_, i) => `?${i + 3}`).join(",");
-    await c.env.DB.prepare(`UPDATE user_notifications SET read_at = ?2 WHERE user_id = ?1 AND read_at IS NULL AND id IN (${ph})`)
-      .bind(me.id, now, ...ids)
-      .run();
-  } else {
-    await c.env.DB.prepare("UPDATE user_notifications SET read_at = ? WHERE user_id = ? AND read_at IS NULL").bind(now, me.id).run();
+    await c.env.DB.batch(
+      ["user_notifications", "mention_notifications"].map((t) =>
+        c.env.DB.prepare(`UPDATE ${t} SET read_at = ?2 WHERE user_id = ?1 AND read_at IS NULL AND id IN (${ph})`).bind(me.id, now, ...ids),
+      ),
+    );
+  } else if (!mentionPostIds) {
+    await c.env.DB.batch(
+      ["user_notifications", "mention_notifications"].map((t) =>
+        c.env.DB.prepare(`UPDATE ${t} SET read_at = ? WHERE user_id = ? AND read_at IS NULL`).bind(now, me.id),
+      ),
+    );
   }
   return c.json({ ok: true });
 });

@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router";
 import { joinNames } from "../../shared/people";
 import { LIMITS } from "../../shared/schemas";
@@ -7,10 +7,12 @@ import { useFriends } from "../api/friends";
 import { useCreatePost } from "../api/posts";
 import { MAX_VIDEO_MB, useUploadPostMedia, type UploadedMedia } from "../api/uploads";
 import { Avatar } from "../components/Avatar";
-import { CameraIcon, CheckIcon, CloseIcon, ImageIcon, SearchIcon, VideoIcon } from "../components/icons";
+import { CameraIcon, CheckIcon, CloseIcon, ImageIcon, PlusIcon, SearchIcon, VideoIcon } from "../components/icons";
 import { EmptyState, ErrorBox, Page, Spinner, TopBar, cx, inputClass, noAutofill } from "../components/ui";
 import { AuraPicker, type VoteParse } from "../components/AuraPicker";
 import { useCurrentUser } from "../lib/currentUser";
+import { clearDraft, loadDraft, saveDraft } from "../lib/draft";
+import { useToast } from "../lib/toast";
 
 /**
  * Su Android un solo campo con «image/*» e tipi video precisi apre Google Foto (o il selettore
@@ -32,18 +34,77 @@ export function NewPostPage() {
   const create = useCreatePost();
   const navigate = useNavigate();
   const [params] = useSearchParams();
+  const toast = useToast();
+  // La bozza lasciata l'ultima volta (dalla 2.18.0), letta una volta sola all'apertura.
+  const [draft] = useState(() => loadDraft(me.id));
   // Le persone del post, nell'ordine in cui le hai toccate (la prima è quella principale). Dalla 1.7.0 più di una.
+  // Con ?persona= (da un profilo) vale quella persona, anche se nella bozza ce n'erano altre.
   const [targets, setTargets] = useState<string[]>(() => {
     const p = params.get("persona");
-    return p ? [p] : [];
+    return p ? [p] : (draft?.targets.slice(0, LIMITS.postPeopleMax) ?? []);
   });
   const [q, setQ] = useState("");
-  const [body, setBody] = useState("");
-  const [vote, setVote] = useState<VoteParse>({ ok: false, error: null });
+  const [body, setBody] = useState(() => draft?.body.slice(0, LIMITS.postBodyMax) ?? "");
+  const [vote, setVote] = useState<VoteParse>(() => (draft?.vote ? { ok: true, value: draft.vote } : { ok: false, error: null }));
+  const [pickerKey, setPickerKey] = useState(0); // cambia per riportare a zero l'aura quando si scarta la bozza
   const [touched, setTouched] = useState(false);
   const [progress, setProgress] = useState(0);
   const upload = useUploadPostMedia(setProgress);
-  const [photo, setPhoto] = useState<UploadedMedia | null>(null);
+  // Foto e video del post, nell'ordine scelto (dalla 2.18.0 fino a LIMITS.postMediaMax; prima uno solo).
+  const [media, setMedia] = useState<UploadedMedia[]>(() => draft?.media.slice(0, LIMITS.postMediaMax) ?? []);
+  // Caricamento di più file uno dopo l'altro: quale si sta caricando e quanti sono.
+  const [batch, setBatch] = useState<{ done: number; total: number } | null>(null);
+  const published = useRef(false);
+
+  // Bozza: si salva mentre si scrive (dopo un attimo) e si cancella pubblicando.
+  const voteValue = vote.ok ? vote.value : null;
+  useEffect(() => {
+    if (published.current) return;
+    const t = setTimeout(() => saveDraft(me.id, { targets, body, vote: voteValue, media }), 400);
+    return () => clearTimeout(t);
+  }, [me.id, targets, body, voteValue, media]);
+
+  // All'apertura, se c'era una bozza, lo dice e la si può scartare. Un attimo dopo: il toast si chiude da solo
+  // quando cambia la pagina, e quell'effetto gira dopo questo.
+  useEffect(() => {
+    if (!draft) return;
+    const t = setTimeout(() => toast({
+      message: "Bozza ripresa",
+      actionLabel: "Scarta",
+      duration: 6000,
+      onAction: () => {
+        clearDraft(me.id);
+        setTargets(params.get("persona") ? [params.get("persona")!] : []);
+        setBody("");
+        setVote({ ok: false, error: null });
+        setPickerKey((k) => k + 1);
+        setMedia([]);
+        setTouched(false);
+      },
+    }), 300);
+    return () => clearTimeout(t);
+    // una volta sola, all'apertura
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  /** Carica i file scelti uno alla volta, finché c'è posto. */
+  async function addFiles(files: File[]) {
+    const room = LIMITS.postMediaMax - media.length;
+    const list = files.slice(0, Math.max(0, room));
+    if (files.length > room) {
+      toast({ message: `Al massimo ${LIMITS.postMediaMax} foto o video per post: ${room > 0 ? `aggiunti i primi ${room}` : "non ne puoi aggiungere altri"}.` });
+    }
+    for (let i = 0; i < list.length; i++) {
+      setBatch({ done: i, total: list.length });
+      try {
+        const m = await upload.mutateAsync(list[i]!);
+        setMedia((cur) => (cur.length >= LIMITS.postMediaMax ? cur : [...cur, m]));
+      } catch {
+        break; // l'errore resta in upload.error
+      }
+    }
+    setBatch(null);
+  }
 
   // In cima «Io», poi gli amici in ordine alfabetico; la ricerca filtra per nome o username.
   const people = useMemo<UserPublic[]>(() => {
@@ -58,7 +119,7 @@ export function NewPostPage() {
   const errors = {
     target: targets.length === 0 ? "Scegli almeno una persona." : undefined,
     // Dalla 2.8.0 il racconto è facoltativo se c'è una foto o un video.
-    body: !body.trim() && !photo ? "Racconta cosa è successo o aggiungi una foto o un video." : undefined,
+    body: !body.trim() && media.length === 0 ? "Racconta cosa è successo o aggiungi una foto o un video." : undefined,
     // Se nel post ci sei anche tu non dai aura: decidono gli amici.
     vote: !selfIn && !vote.ok ? (vote.error ?? "Scegli quanta aura dare.") : undefined,
   };
@@ -87,8 +148,21 @@ export function NewPostPage() {
             setTouched(true);
             if (!valid) return;
             create.mutate(
-              { targetUserIds: targets, body: body.trim(), proposedValue: !selfIn && vote.ok ? vote.value : undefined, imageKey: photo?.key },
-              { onSuccess: (p) => navigate(`/p/${p.id}`, { replace: true }) },
+              {
+                targetUserIds: targets,
+                body: body.trim(),
+                proposedValue: !selfIn && vote.ok ? vote.value : undefined,
+                // la prima anche in imageKey, come prima della 2.18.0
+                imageKey: media[0]?.key,
+                imageKeys: media.length > 1 ? media.map((m) => m.key) : undefined,
+              },
+              {
+                onSuccess: (p) => {
+                  published.current = true;
+                  clearDraft(me.id);
+                  navigate(`/p/${p.id}`, { replace: true });
+                },
+              },
             );
           }}
         >
@@ -173,7 +247,7 @@ export function NewPostPage() {
                 ) : (
                   <>
                     <h2 className="mb-2 px-1 text-sm font-semibold text-muted">Quanta aura?</h2>
-                    <AuraPicker onChange={setVote} />
+                    <AuraPicker key={pickerKey} onChange={setVote} initial={pickerKey === 0 ? draft?.vote : null} />
                     {touched && !vote.ok && !vote.error && <p className="mt-2 text-center text-sm font-semibold text-bad-ink">{errors.vote}</p>}
                   </>
                 )}
@@ -185,24 +259,10 @@ export function NewPostPage() {
           <div className="mb-4 flex flex-1 flex-col">
             <div className={cx(card, "flex flex-1 flex-col p-4")}>
               <div>
-                {photo ? (
-                  <div className="relative overflow-hidden rounded-2xl bg-fill">
-                    {photo.type === "video" ? (
-                      <video src={`${photo.url}#t=0.1`} controls playsInline preload="metadata" className="max-h-72 w-full bg-black" />
-                    ) : (
-                      <img src={photo.url} alt="Anteprima della foto" className="max-h-72 w-full object-cover" />
-                    )}
-                    <button
-                      type="button"
-                      onClick={() => setPhoto(null)}
-                      aria-label={photo.type === "video" ? "Rimuovi il video" : "Rimuovi la foto"}
-                      className="glass absolute top-2 right-2 grid size-11 place-items-center rounded-full text-ink transition-transform duration-300 ease-spring active:scale-90"
-                    >
-                      <CloseIcon className="size-5" />
-                    </button>
-                  </div>
+                {media.length > 0 ? (
+                  <MediaStrip media={media} batch={batch} progress={progress} onRemove={(key) => setMedia((cur) => cur.filter((m) => m.key !== key))} onFiles={(f) => void addFiles(f)} />
                 ) : (
-                  <MediaPicker pending={upload.isPending} progress={progress} onFile={(file) => upload.mutate(file, { onSuccess: setPhoto })} />
+                  <MediaPicker batch={batch} progress={progress} onFiles={(f) => void addFiles(f)} />
                 )}
                 {upload.error && (
                   <div className="mt-2">
@@ -236,7 +296,7 @@ export function NewPostPage() {
           <div className="sticky bottom-0 z-10 -mx-4 bg-linear-to-t from-canvas from-60% to-transparent px-4 pt-2 pb-(--tabbar-bottom) lg:-mx-6 lg:px-6 lg:pb-6">
             <button
               type="submit"
-              disabled={create.isPending || upload.isPending}
+              disabled={create.isPending || !!batch}
               className="glass-tint flex h-14 w-full items-center justify-center gap-2 rounded-full text-lg font-semibold transition-transform duration-300 ease-spring active:scale-[.97] disabled:opacity-50"
             >
               {create.isPending && <Spinner className="size-5" />}
@@ -252,19 +312,98 @@ export function NewPostPage() {
 /** Schede bianche come nel tutorial: angoli morbidi e un'ombra leggera. */
 const card = "rounded-3xl bg-card shadow-[0_8px_24px_-14px_rgb(0_0_0/0.3)]";
 
-function MediaPicker({ pending, progress, onFile }: { pending: boolean; progress: number; onFile: (file: File) => void }) {
-  const pct = Math.round(progress * 100);
-  const onChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    e.target.value = "";
-    if (file) onFile(file);
-  };
+type Batch = { done: number; total: number } | null;
 
-  if (pending) {
+/** Testo dell'avanzamento: «Caricamento… 40%» o, con più file, «Caricamento 2 di 4… 40%». */
+const progressText = (batch: NonNullable<Batch>, progress: number) =>
+  `Caricamento${batch.total > 1 ? ` ${batch.done + 1} di ${batch.total}` : ""}… ${Math.round(progress * 100)}%`;
+
+/** I file scelti in un campo (anche più di uno), poi il campo si svuota per poterli scegliere di nuovo. */
+const takeFiles = (e: React.ChangeEvent<HTMLInputElement>, onFiles: (files: File[]) => void) => {
+  const files = [...(e.target.files ?? [])];
+  e.target.value = "";
+  if (files.length) onFiles(files);
+};
+
+/**
+ * Foto e video già aggiunti (dalla 2.18.0): una fila di miniature quadrate con la × per toglierle, il numero in
+ * basso a sinistra e alla fine il riquadro «+» per aggiungerne altre. Occupa poco, così tutto sta ancora in una
+ * schermata (prima c'era un'anteprima grande di una foto sola).
+ */
+function MediaStrip({
+  media,
+  batch,
+  progress,
+  onRemove,
+  onFiles,
+}: {
+  media: UploadedMedia[];
+  batch: Batch;
+  progress: number;
+  onRemove: (key: string) => void;
+  onFiles: (files: File[]) => void;
+}) {
+  const full = media.length >= LIMITS.postMediaMax;
+  return (
+    <div>
+      <div className="no-scrollbar -mx-4 flex gap-2 overflow-x-auto px-4 pt-1 pb-1" role="list" aria-label="Foto e video del post">
+        {media.map((m, i) => (
+          <div key={m.key} role="listitem" className="relative size-20 shrink-0 overflow-hidden rounded-2xl bg-fill">
+            {m.type === "video" ? (
+              <video src={`${m.url}#t=0.1`} muted playsInline preload="metadata" className="pointer-events-none size-full bg-black object-cover" aria-hidden />
+            ) : (
+              <img src={m.url} alt="" className="size-full object-cover" />
+            )}
+            {m.type === "video" && (
+              <span className="absolute bottom-1 left-1 grid size-6 place-items-center rounded-full bg-black/50 text-white">
+                <VideoIcon className="size-3.5" />
+              </span>
+            )}
+            {media.length > 1 && (
+              <span className="absolute top-1 left-1 grid size-5 place-items-center rounded-full bg-black/50 text-[0.6875rem] font-bold text-white tabular-nums">{i + 1}</span>
+            )}
+            <button
+              type="button"
+              onClick={() => onRemove(m.key)}
+              aria-label={`Rimuovi ${m.type === "video" ? "il video" : "la foto"} ${i + 1}`}
+              className="absolute top-0 right-0 grid size-9 place-items-center"
+            >
+              <span className="grid size-6 place-items-center rounded-full bg-black/60 text-white">
+                <CloseIcon className="size-3.5" strokeWidth={3} />
+              </span>
+            </button>
+          </div>
+        ))}
+        {batch ? (
+          <div className="relative grid size-20 shrink-0 place-items-center overflow-hidden rounded-2xl bg-fill text-brand-ink" role="status" aria-label={progressText(batch, progress)}>
+            <Spinner className="size-6" />
+            <span className="absolute inset-x-0 bottom-0 h-1 bg-brand transition-all" style={{ width: `${Math.round(progress * 100)}%` }} />
+          </div>
+        ) : (
+          !full && (
+            <label className="grid size-20 shrink-0 cursor-pointer place-items-center rounded-2xl border-2 border-dashed border-line text-brand-ink transition duration-300 ease-spring active:scale-95" aria-label="Aggiungi altre foto o video">
+              <PlusIcon className="size-7" />
+              <input type="file" accept={isAndroid ? "image/*,video/*" : MEDIA_ACCEPT} multiple className="sr-only" onChange={(e) => takeFiles(e, onFiles)} />
+            </label>
+          )
+        )}
+      </div>
+      <p className="mt-1 px-1 text-sm text-muted" aria-live="polite">
+        {batch ? progressText(batch, progress) : full ? `Al massimo ${LIMITS.postMediaMax}.` : `${media.length} di ${LIMITS.postMediaMax} · tocca + per aggiungerne altre`}
+      </p>
+    </div>
+  );
+}
+
+function MediaPicker({ batch, progress, onFiles }: { batch: Batch; progress: number; onFiles: (files: File[]) => void }) {
+  const pct = Math.round(progress * 100);
+  const onChange = (e: React.ChangeEvent<HTMLInputElement>) => takeFiles(e, onFiles);
+
+  if (batch) {
     return (
       <div className="relative flex h-14 items-center gap-3 overflow-hidden rounded-2xl bg-fill px-3 text-base font-semibold text-brand-ink">
         <Spinner className="size-5" />
-        Caricamento… {pct}%
+        {progressText(batch, progress)}
         <span className="absolute inset-x-0 bottom-0 h-1 bg-brand transition-all" style={{ width: `${pct}%` }} />
       </div>
     );
@@ -280,10 +419,10 @@ function MediaPicker({ pending, progress, onFile }: { pending: boolean; progress
           <ImageIcon className="size-6" />
         </span>
         <span className="min-w-0">
-          <span className="block text-base font-semibold text-brand-ink">Aggiungi una foto o un video</span>
-          {hint(`Facoltativa · video fino a ${MAX_VIDEO_MB} MB`)}
+          <span className="block text-base font-semibold text-brand-ink">Aggiungi foto o video</span>
+          {hint(`Facoltativi · fino a ${LIMITS.postMediaMax}, video fino a ${MAX_VIDEO_MB} MB`)}
         </span>
-        <input type="file" accept={MEDIA_ACCEPT} className="sr-only" onChange={onChange} />
+        <input type="file" accept={MEDIA_ACCEPT} multiple className="sr-only" onChange={onChange} />
       </label>
     );
   }
@@ -300,9 +439,9 @@ function MediaPicker({ pending, progress, onFile }: { pending: boolean; progress
       </label>
       <label className={tile} aria-label="Scegli dalla galleria">
         <ImageIcon className="size-6" />
-        <input type="file" accept="image/*,video/*" className="sr-only" onChange={onChange} />
+        <input type="file" accept="image/*,video/*" multiple className="sr-only" onChange={onChange} />
       </label>
-      <span className="ml-1">{hint(`Foto o video, se vuoi · video fino a ${MAX_VIDEO_MB} MB`)}</span>
+      <span className="ml-1">{hint(`Foto o video, se vuoi · fino a ${LIMITS.postMediaMax}`)}</span>
     </div>
   );
 }

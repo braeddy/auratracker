@@ -32,6 +32,8 @@ function describe(n: AppNotification, meId: string): { icon: string; text: React
       return { icon: "🤝", text: <><B>{who}</B> vuole essere tuo amico. Tocca per accettare.</> };
     case "friend_accepted":
       return { icon: "🎉", text: <><B>{who}</B> ha accettato la tua richiesta: ora vedi i post che lo riguardano e puoi dargli aura.</> };
+    case "comment_mention":
+      return { icon: "💬", text: <><B>{who}</B> ti ha citato in un commento.</> };
   }
 }
 
@@ -69,6 +71,8 @@ export default function NotificationsScreen() {
       if (n.actor) openProfile(n.actor.id);
       else router.navigate("/amici");
     }
+    // la menzione sta nei commenti: si apre la pagina del post (dalla webapp 2.18.0)
+    else if (n.type === "comment_mention" && n.postId) router.push(`/p/${n.postId}`);
     // il post nuovo si guarda nella Home, che scorre fino a lui (come nella webapp dalla 2.7.0)
     else if (n.postId) router.dismissTo({ pathname: "/", params: { post: n.postId } });
   }

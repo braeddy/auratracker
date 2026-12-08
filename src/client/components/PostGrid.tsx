@@ -2,7 +2,7 @@ import { Link } from "react-router";
 import { formatCompact, formatFull } from "../../shared/aura";
 import { joinNames } from "../../shared/people";
 import type { Post } from "../../shared/types";
-import { VideoIcon } from "./icons";
+import { GalleryIcon, VideoIcon } from "./icons";
 import { cx } from "./ui";
 
 /**
@@ -35,7 +35,8 @@ function PostTile({ post, by }: { post: Post; by: "about" | "author" }) {
         ? "da sé"
         : `da ${first(post.author.displayName)}`;
   const total = BigInt(post.auraTotal);
-  const kind = post.mediaType === "video" ? "Video" : post.imageUrl ? "Foto" : "Post";
+  const count = post.media?.length ?? 0;
+  const kind = count > 1 ? `${count} foto e video` : post.mediaType === "video" ? "Video" : post.imageUrl ? "Foto" : "Post";
   const excerpt = post.body ? `: ${post.body.slice(0, 80).replace(/[.!?…\s]+$/, "")}` : "";
   const label = `${kind} ${otherLabel}${excerpt}. ${formatFull(total, true)} aura`;
 
@@ -68,7 +69,12 @@ function PostTile({ post, by }: { post: Post; by: "about" | "author" }) {
       {/* bordo sopra la foto: un'immagine scura non si confonde con lo sfondo né con la vicina */}
       <span aria-hidden className="pointer-events-none absolute inset-0 rounded-xl ring-1 ring-line ring-inset" />
 
-      {post.mediaType === "video" && post.imageUrl && (
+      {(post.media?.length ?? 0) > 1 ? (
+        // più foto o video (dalla 2.18.0)
+        <span className="absolute top-1.5 right-1.5 grid size-7 place-items-center rounded-full bg-black/45 text-white">
+          <GalleryIcon className="size-4" />
+        </span>
+      ) : post.mediaType === "video" && post.imageUrl && (
         <span className="absolute top-1.5 right-1.5 grid size-7 place-items-center rounded-full bg-black/45 text-white">
           <VideoIcon className="size-4" />
         </span>

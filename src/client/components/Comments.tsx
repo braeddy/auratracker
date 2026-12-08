@@ -1,6 +1,9 @@
-import { useState, type FormEvent } from "react";
+import { useMemo, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
+import { Link } from "react-router";
+import { mentionAtCaret, splitMentions } from "../../shared/mentions";
 import { LIMITS } from "../../shared/schemas";
-import type { Post } from "../../shared/types";
+import type { Comment, Post, UserPublic } from "../../shared/types";
+import { useFriends } from "../api/friends";
 import { useAddComment, useComments, useDeleteComment } from "../api/social";
 import { useCurrentUser } from "../lib/currentUser";
 import { timeAgo, useNow } from "../lib/time";
@@ -9,6 +12,50 @@ import { Avatar } from "./Avatar";
 import { ArrowUpIcon, FlagIcon, TrashIcon } from "./icons";
 import { ReportSheet } from "./ReportSheet";
 import { ErrorBox, Section, Spinner, cx, inputClass, noAutofill } from "./ui";
+
+/** Testo del commento con le «@username» toccabili, se la persona esiste (dalla 2.18.0). Sempre testo: niente HTML. */
+function CommentBody({ comment }: { comment: Comment }) {
+  const byName = new Map((comment.mentions ?? []).map((u) => [u.username.toLowerCase(), u]));
+  if (byName.size === 0) return <>{comment.body}</>;
+  return (
+    <>
+      {splitMentions(comment.body).map((part, i) => {
+        const user = "mention" in part ? byName.get(part.mention) : undefined;
+        return user ? (
+          <Link key={i} to={`/u/${user.id}`} className="font-semibold text-brand-ink" aria-label={`${part.text}, ${user.displayName}`}>
+            {part.text}
+          </Link>
+        ) : (
+          <span key={i}>{part.text}</span>
+        );
+      })}
+    </>
+  );
+}
+
+/** Chi si può citare: le persone del post, l'autore, chi ha commentato e i tuoi amici (tranne te). */
+function useMentionCandidates(post: Post, comments: Comment[] | undefined, meId: string): UserPublic[] {
+  const friends = useFriends();
+  return useMemo(() => {
+    const all = new Map<string, UserPublic>();
+    const add = (u: UserPublic | null | undefined) => {
+      if (u && u.id !== meId && !all.has(u.id)) all.set(u.id, u);
+    };
+    (post.people ?? [post.target]).forEach(add);
+    add(post.author);
+    comments?.forEach((c) => add(c.author));
+    friends.data?.friends.forEach(add);
+    return [...all.values()];
+  }, [post, comments, friends.data, meId]);
+}
+
+/** Chi corrisponde a quello che si sta scrivendo dopo la «@»: username o una parola del nome che inizia così. */
+function matchCandidates(all: UserPublic[], query: string): UserPublic[] {
+  const q = query.toLowerCase();
+  const starts = (u: UserPublic) => u.username.toLowerCase().startsWith(q);
+  const nameStarts = (u: UserPublic) => u.displayName.toLowerCase().split(/\s+/).some((w) => w.startsWith(q));
+  return all.filter((u) => !q || starts(u) || nameStarts(u)).sort((a, b) => Number(starts(b)) - Number(starts(a))).slice(0, 5);
+}
 
 /** canModerate: chi ha scritto il post può togliere anche i commenti degli altri. */
 export function Comments({ post, canModerate }: { post: Post; canModerate: boolean }) {
@@ -23,11 +70,54 @@ export function Comments({ post, canModerate }: { post: Post; canModerate: boole
   const [reporting, setReporting] = useState<{ id: string; name: string } | null>(null);
   const now = useNow();
 
+  // «@» mentre si scrive: suggerimenti sopra il campo (dalla 2.18.0)
+  const input = useRef<HTMLTextAreaElement>(null);
+  const [caret, setCaret] = useState(0);
+  const [active, setActive] = useState(0);
+  const [closedAt, setClosedAt] = useState<number | null>(null);
+  const candidates = useMentionCandidates(post, comments.data, me.id);
+  const typing = mentionAtCaret(text, caret);
+  const suggestions = typing && typing.start !== closedAt ? matchCandidates(candidates, typing.query) : [];
+
+  function pick(u: UserPublic) {
+    if (!typing) return;
+    const before = text.slice(0, typing.start);
+    const after = text.slice(caret).replace(/^[a-zA-Z0-9_.]*/, "");
+    const insert = `@${u.username} `;
+    const next = (before + insert + after.replace(/^ /, "")).slice(0, LIMITS.commentMax);
+    setText(next);
+    const pos = Math.min(before.length + insert.length, next.length);
+    setCaret(pos);
+    setActive(0);
+    requestAnimationFrame(() => {
+      input.current?.focus();
+      input.current?.setSelectionRange(pos, pos);
+    });
+  }
+
+  function onKeyDown(e: KeyboardEvent<HTMLTextAreaElement>) {
+    if (suggestions.length === 0) return;
+    if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+      e.preventDefault();
+      setActive((a) => (a + (e.key === "ArrowDown" ? 1 : suggestions.length - 1)) % suggestions.length);
+    } else if (e.key === "Enter" || e.key === "Tab") {
+      e.preventDefault();
+      pick(suggestions[Math.min(active, suggestions.length - 1)]!);
+    } else if (e.key === "Escape") {
+      setClosedAt(typing?.start ?? null);
+    }
+  }
+
   function onSubmit(e: FormEvent) {
     e.preventDefault();
     const body = text.trim();
     if (!body) return;
-    add.mutate(body, { onSuccess: () => setText("") });
+    add.mutate(body, {
+      onSuccess: () => {
+        setText("");
+        setCaret(0);
+      },
+    });
   }
 
   /** Niente conferma: il commento sparisce subito e per qualche secondo si può annullare. */
@@ -66,7 +156,9 @@ export function Comments({ post, canModerate }: { post: Post; canModerate: boole
                     <span className="font-semibold">{c.author.displayName}</span> <span className="text-muted">· {timeAgo(c.createdAt, now)}</span>
                   </p>
                   {/* Testo sempre come testo: React fa l'escape. */}
-                  <p className="text-base leading-snug whitespace-pre-wrap [overflow-wrap:anywhere]">{c.body}</p>
+                  <p className="text-base leading-snug whitespace-pre-wrap [overflow-wrap:anywhere]">
+                    <CommentBody comment={c} />
+                  </p>
                 </div>
                 {(c.author.id === me.id || canModerate) && (
                   <button aria-label="Elimina commento" className="-mt-1 -mr-2 grid size-11 shrink-0 place-items-center rounded-full text-muted hover:bg-fill" onClick={() => onDelete(c.id)}>
@@ -86,6 +178,26 @@ export function Comments({ post, canModerate }: { post: Post; canModerate: boole
             ))}
           </ul>
         )}
+        {suggestions.length > 0 && (
+          <ul id="mention-suggestions" role="listbox" aria-label="Persone da citare" className="mb-2 overflow-hidden rounded-2xl bg-fill/70">
+            {suggestions.map((u, i) => (
+              <li key={u.id} role="option" aria-selected={i === active}>
+                <button
+                  type="button"
+                  // il mousedown non deve togliere il fuoco al campo
+                  onMouseDown={(e) => e.preventDefault()}
+                  onClick={() => pick(u)}
+                  className={cx("flex min-h-12 w-full items-center gap-3 px-3 py-1.5 text-left hover:bg-fill", i === active && "bg-fill")}
+                >
+                  <Avatar user={u} size={32} />
+                  <span className="min-w-0 flex-1 truncate">
+                    <span className="font-semibold">{u.displayName}</span> <span className="text-muted">@{u.username}</span>
+                  </span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
         <form onSubmit={onSubmit} autoComplete="off" className="flex items-end gap-2">
           <label className="sr-only" htmlFor="new-comment">
             Scrivi un commento
@@ -93,11 +205,23 @@ export function Comments({ post, canModerate }: { post: Post; canModerate: boole
           <textarea
             id="new-comment"
             {...noAutofill}
+            ref={input}
             value={text}
-            onChange={(e) => setText(e.target.value)}
+            onChange={(e) => {
+              setText(e.target.value);
+              setCaret(e.target.selectionStart ?? e.target.value.length);
+              setClosedAt(null);
+              setActive(0);
+            }}
+            onSelect={(e) => setCaret(e.currentTarget.selectionStart ?? 0)}
+            onKeyDown={onKeyDown}
+            onBlur={() => setTimeout(() => setClosedAt(mentionAtCaret(input.current?.value ?? "", input.current?.selectionStart ?? 0)?.start ?? null), 150)}
+            onFocus={() => setClosedAt(null)}
+            aria-autocomplete="list"
+            aria-controls={suggestions.length > 0 ? "mention-suggestions" : undefined}
             maxLength={LIMITS.commentMax}
             rows={1}
-            placeholder="Scrivi un commento…"
+            placeholder="Scrivi un commento… (@ per citare)"
             className={cx(inputClass, "field-sizing-content block h-auto max-h-32 min-h-12 flex-1 resize-none rounded-3xl py-2.5")}
           />
           <button

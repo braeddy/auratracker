@@ -62,6 +62,11 @@ export interface ReactionCount {
   mine: boolean;
 }
 
+export interface PostMediaItem {
+  url: string;
+  type: "image" | "video";
+}
+
 export interface Post {
   id: string;
   author: UserPublic;
@@ -75,6 +80,12 @@ export interface Post {
   imageUrl: string | null;
   /** Tipo del file allegato (foto o video), se presente. */
   mediaType: "image" | "video" | null;
+  /**
+   * Tutte le foto e i video, in ordine (dalla 2.18.0; il primo è uguale a imageUrl/mediaType).
+   * Facoltativo per i dati scritti a mano (landing, tutorial) e per chi legge risposte vecchie: in quel caso
+   * vale il solo imageUrl.
+   */
+  media?: PostMediaItem[];
   /**
    * "open" = gli amici della persona possono dare aura (per sempre).
    * "closed" / "invalid" = post nati con le vecchie votazioni: risultato fisso in `result`.
@@ -113,6 +124,8 @@ export interface Comment {
   author: UserPublic;
   body: string;
   createdAt: number;
+  /** Le persone citate con «@username» che esistono (dalla 2.18.0), per rendere i nomi toccabili. */
+  mentions?: UserPublic[];
 }
 
 export interface LeaderboardEntry {
@@ -163,7 +176,9 @@ export interface MeSummary {
 
 export type PostNotificationType = "post_about_you" | "vote_closed" | "vote_needed";
 export type FriendNotificationType = "friend_request" | "friend_accepted";
-export type NotificationType = PostNotificationType | FriendNotificationType;
+/** «@username» in un commento (dalla 2.18.0, tabella mention_notifications). */
+export type CommentNotificationType = "comment_mention";
+export type NotificationType = PostNotificationType | FriendNotificationType | CommentNotificationType;
 
 export interface AppNotification {
   id: string;

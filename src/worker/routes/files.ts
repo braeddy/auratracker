@@ -41,9 +41,15 @@ fileRoutes.get("/*", async (c) => {
   if (m[1] === "posts") {
     const me = c.get("user").id;
     // Chi l'ha caricata (anteprima prima di pubblicare) oppure chi può vedere il post che la contiene.
+    // Dalla 2.18.0 un post ha anche foto oltre la prima (feed_post_media).
     const ok =
       (await c.env.DB.prepare("SELECT 1 FROM uploads WHERE key = ? AND user_id = ?").bind(key, me).first()) ||
-      (await c.env.DB.prepare(`SELECT 1 FROM feed_posts p WHERE p.image_key = ?2 AND ${VISIBLE_SQL}`).bind(me, key).first());
+      (await c.env.DB.prepare(`SELECT 1 FROM feed_posts p WHERE p.image_key = ?2 AND ${VISIBLE_SQL}`).bind(me, key).first()) ||
+      (await c.env.DB.prepare(
+        `SELECT 1 FROM feed_post_media m JOIN feed_posts p ON p.id = m.post_id WHERE m.media_key = ?2 AND ${VISIBLE_SQL}`,
+      )
+        .bind(me, key)
+        .first());
     if (!ok) throw new ApiError("FORBIDDEN", "Non puoi vedere questo file.");
   }
   // Supporto alle richieste parziali (Range): Safari su iPhone le richiede per riprodurre i video.

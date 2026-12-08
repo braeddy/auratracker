@@ -62,6 +62,8 @@ interface PendingRow {
   target_name: string | null;
   /** Quante altre persone riguarda il post (dalla 1.7.0). */
   others?: number | null;
+  /** Testo del commento in cui si è citati (solo comment_mention, dalla 2.18.0). */
+  comment_body?: string | null;
 }
 
 export interface PushPayload {
@@ -71,7 +73,13 @@ export interface PushPayload {
   tag: string;
 }
 
-export function pushContent(n: Pick<PendingRow, "type" | "post_id" | "actor_name" | "target_name" | "others">): PushPayload {
+/** Inizio di un commento per il testo della push. */
+function excerpt(text: string, max = 90): string {
+  const t = text.replace(/\s+/g, " ").trim();
+  return t.length > max ? `${t.slice(0, max - 1).trimEnd()}…` : t;
+}
+
+export function pushContent(n: Pick<PendingRow, "type" | "post_id" | "actor_name" | "target_name" | "others" | "comment_body">): PushPayload {
   const who = n.actor_name ?? "Qualcuno";
   // un post nuovo si apre nella Home, sul post (dalla 2.7.0; prima la pagina del post)
   const url = n.post_id ? `/?post=${n.post_id}` : "/notifiche";
@@ -87,6 +95,14 @@ export function pushContent(n: Pick<PendingRow, "type" | "post_id" | "actor_name
       return { title: "🤝 Richiesta di amicizia", body: `${who} vuole essere tuo amico su AuraTracker.`, url: "/amici", tag: "amici" };
     case "friend_accepted":
       return { title: "🎉 Nuovo amico", body: `${who} ha accettato la tua richiesta: ora vedi i post che lo riguardano.`, url: "/amici", tag: "amici" };
+    case "comment_mention":
+      // la menzione sta nei commenti, quindi si apre la pagina del post (dalla 2.18.0)
+      return {
+        title: `💬 ${who} ti ha citato`,
+        body: n.comment_body ? `«${excerpt(n.comment_body)}»` : `${who} ti ha citato in un commento.`,
+        url: n.post_id ? `/p/${n.post_id}` : "/notifiche",
+        tag: n.post_id ? `m${n.post_id}` : "aura",
+      };
   }
 }
 
@@ -122,34 +138,23 @@ export async function sendToUser(env: Env, userId: string, payload: PushPayload)
 }
 
 /** Preferenza che controlla un tipo di notifica (le amicizie hanno un interruttore solo). */
-const prefKey = (t: NotificationType): keyof UserSettings["push"] => (t === "friend_request" || t === "friend_accepted" ? "friends" : t);
+const prefKey = (t: NotificationType): keyof UserSettings["push"] =>
+  t === "friend_request" || t === "friend_accepted" ? "friends" : t === "comment_mention" ? "mentions" : t;
 
 /** Inoltra come push le notifiche non ancora inviate (ognuna una volta sola: reclamate in modo atomico). */
 export async function flushPush(env: Env, now = Date.now()): Promise<number> {
   if (!privateKey(env)) return 0;
-  const { results: claimed } = await env.DB.prepare(
-    `UPDATE user_notifications SET pushed_at = ?1
-      WHERE id IN (SELECT id FROM user_notifications WHERE pushed_at IS NULL ORDER BY created_at LIMIT 100)
-      RETURNING id`,
-  )
-    .bind(now)
-    .all<{ id: string }>();
-  if (claimed.length === 0) return 0;
-
-  const ids = claimed.map((r) => r.id);
-  const { results: rows } = await env.DB.prepare(
-    `SELECT n.id, n.user_id, n.type, n.post_id, n.created_at, a.display_name AS actor_name,
-            CASE WHEN p.target_user_id = n.user_id THEN NULL ELSE t.display_name END AS target_name,
-            (SELECT COUNT(*) FROM feed_post_people pp WHERE pp.post_id = p.id) AS others
-       FROM user_notifications n
-       LEFT JOIN users a ON a.id = n.actor_id
-       LEFT JOIN feed_posts p ON p.id = n.post_id
-       LEFT JOIN users t ON t.id = p.target_user_id
-      WHERE n.id IN (${ids.map((_, i) => `?${i + 1}`).join(",")})
-        AND EXISTS (SELECT 1 FROM push_subscriptions s WHERE s.user_id = n.user_id)`,
-  )
-    .bind(...ids)
-    .all<PendingRow>();
+  const claim = (table: string) =>
+    env.DB.prepare(
+      `UPDATE ${table} SET pushed_at = ?1
+        WHERE id IN (SELECT id FROM ${table} WHERE pushed_at IS NULL ORDER BY created_at LIMIT 100)
+        RETURNING id`,
+    )
+      .bind(now)
+      .all<{ id: string }>();
+  const [claimed, claimedMentions] = await Promise.all([claim("user_notifications"), claim("mention_notifications")]);
+  const rows = [...(await loadPending(env, claimed.results.map((r) => r.id))), ...(await loadMentions(env, claimedMentions.results.map((r) => r.id)))];
+  if (rows.length === 0) return 0;
 
   const users = [...new Set(rows.map((r) => r.user_id))];
   const settings = new Map<string, UserSettings>();
@@ -167,4 +172,39 @@ export async function flushPush(env: Env, now = Date.now()): Promise<number> {
     sent += await sendToUser(env, n.user_id, pushContent(n));
   }
   return sent;
+}
+
+/** Le menzioni appena reclamate, con il testo del commento (dalla 2.18.0). */
+async function loadMentions(env: Env, ids: string[]): Promise<PendingRow[]> {
+  if (ids.length === 0) return [];
+  const { results } = await env.DB.prepare(
+    `SELECT n.id, n.user_id, 'comment_mention' AS type, n.post_id, n.created_at, a.display_name AS actor_name,
+            NULL AS target_name, 0 AS others, c.body AS comment_body
+       FROM mention_notifications n
+       LEFT JOIN users a ON a.id = n.actor_id
+       LEFT JOIN feed_comments c ON c.id = n.comment_id
+      WHERE n.id IN (${ids.map((_, i) => `?${i + 1}`).join(",")})
+        AND EXISTS (SELECT 1 FROM push_subscriptions s WHERE s.user_id = n.user_id)`,
+  )
+    .bind(...ids)
+    .all<PendingRow>();
+  return results;
+}
+
+async function loadPending(env: Env, ids: string[]): Promise<PendingRow[]> {
+  if (ids.length === 0) return [];
+  const { results: rows } = await env.DB.prepare(
+    `SELECT n.id, n.user_id, n.type, n.post_id, n.created_at, a.display_name AS actor_name,
+            CASE WHEN p.target_user_id = n.user_id THEN NULL ELSE t.display_name END AS target_name,
+            (SELECT COUNT(*) FROM feed_post_people pp WHERE pp.post_id = p.id) AS others
+       FROM user_notifications n
+       LEFT JOIN users a ON a.id = n.actor_id
+       LEFT JOIN feed_posts p ON p.id = n.post_id
+       LEFT JOIN users t ON t.id = p.target_user_id
+      WHERE n.id IN (${ids.map((_, i) => `?${i + 1}`).join(",")})
+        AND EXISTS (SELECT 1 FROM push_subscriptions s WHERE s.user_id = n.user_id)`,
+  )
+    .bind(...ids)
+    .all<PendingRow>();
+  return rows;
 }

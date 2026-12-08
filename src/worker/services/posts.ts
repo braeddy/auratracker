@@ -105,7 +105,7 @@ interface ExtraPerson {
   isFriend: boolean;
 }
 
-function serialize(r: PostRow, reactions: ReactionCount[], extra: ExtraPerson[]): Post {
+function serialize(r: PostRow, reactions: ReactionCount[], extra: ExtraPerson[], extraMedia: string[]): Post {
   const open = r.status === "open";
   const target = toUserPublic({ id: r.t_id, username: r.t_username, display_name: r.t_display_name, avatar_key: r.t_avatar_key });
   // A chi va la mia aura: le persone del post di cui sono amico (nessuna se ci sono anch'io).
@@ -119,6 +119,7 @@ function serialize(r: PostRow, reactions: ReactionCount[], extra: ExtraPerson[])
     body: r.body,
     imageUrl: r.image_key ? `/api/files/${r.image_key}` : null,
     mediaType: mediaTypeOfKey(r.image_key),
+    media: [r.image_key, ...extraMedia].filter((k): k is string => !!k).map((k) => ({ url: `/api/files/${k}`, type: mediaTypeOfKey(k)! })),
     status: r.status,
     createdAt: r.created_at,
     // Post nuovi: somma delle aggiunte. Post vecchi: il risultato della votazione (0 se non valida).
@@ -177,12 +178,30 @@ async function loadExtraPeople(db: D1Database, postIds: string[], meId: string) 
   return map;
 }
 
+/** Foto e video oltre il primo di ogni post, in ordine (dalla 2.18.0). */
+async function loadExtraMedia(db: D1Database, postIds: string[]) {
+  const map = new Map<string, string[]>();
+  if (postIds.length === 0) return map;
+  const { results } = await db
+    .prepare(`SELECT post_id, media_key FROM feed_post_media WHERE post_id IN (${postIds.map((_, i) => `?${i + 1}`).join(",")}) ORDER BY post_id, position`)
+    .bind(...postIds)
+    .all<{ post_id: string; media_key: string }>();
+  for (const r of results) map.set(r.post_id, [...(map.get(r.post_id) ?? []), r.media_key]);
+  return map;
+}
+
+/** Tutte le chiavi dei media di un post: la prima (image_key) e le altre (dalla 2.18.0). */
+export async function postMediaKeys(db: D1Database, postId: string, imageKey: string | null): Promise<string[]> {
+  const { results } = await db.prepare("SELECT media_key FROM feed_post_media WHERE post_id = ? ORDER BY position").bind(postId).all<{ media_key: string }>();
+  return [...(imageKey ? [imageKey] : []), ...results.map((r) => r.media_key)];
+}
+
 /** Post che soddisfano `where` (parametri da ?2 in poi) e che `meId` può vedere, già serializzati. */
 export async function queryPosts(db: D1Database, meId: string, where: string, binds: unknown[], tail = ""): Promise<Post[]> {
   const { results } = await db.prepare(`${POST_SELECT} WHERE ${VISIBLE_SQL} AND (${where}) ${tail}`).bind(meId, ...binds).all<PostRow>();
   const ids = results.map((r) => r.id);
-  const [reactions, extra] = await Promise.all([loadReactions(db, ids, meId), loadExtraPeople(db, ids, meId)]);
-  return results.map((r) => serialize(r, reactions.get(r.id) ?? [], extra.get(r.id) ?? []));
+  const [reactions, extra, media] = await Promise.all([loadReactions(db, ids, meId), loadExtraPeople(db, ids, meId), loadExtraMedia(db, ids)]);
+  return results.map((r) => serialize(r, reactions.get(r.id) ?? [], extra.get(r.id) ?? [], media.get(r.id) ?? []));
 }
 
 export async function getPost(db: D1Database, meId: string, postId: string): Promise<Post | null> {

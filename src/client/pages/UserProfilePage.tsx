@@ -192,7 +192,7 @@ function ProfileHero({ p, first, onTab }: { p: UserProfile; first: string; onTab
         ) : (
           <Avatar user={p.user} size={84} className="ring-4 ring-white/15" />
         )}
-        {photoOpen && p.user.avatarUrl && <MediaViewer src={p.user.avatarUrl} alt={`Foto di ${p.user.displayName}`} onClose={() => setPhotoOpen(false)} />}
+        {photoOpen && p.user.avatarUrl && <MediaViewer items={[{ src: p.user.avatarUrl, alt: `Foto di ${p.user.displayName}` }]} onClose={() => setPhotoOpen(false)} />}
         <div className="min-w-0">
           <h2 className="text-[1.5rem] leading-tight font-extrabold tracking-[-0.02em] break-words">{p.user.displayName}</h2>
           <p className="text-base text-white/75">

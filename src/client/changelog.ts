@@ -1,6 +1,15 @@
 /** Novità dell'app, dalla più recente. Aggiornare insieme alla "version" in package.json. */
 export const CHANGELOG: Array<{ version: string; date: string; items: string[] }> = [
   {
+    version: "2.18.0",
+    date: "2026-12-08",
+    items: [
+      "🖼️ Più foto e video in un post, fino a 10: nel feed si scorrono col dito, e a tutto schermo si passa dall'una all'altra.",
+      "💬 Nei commenti puoi citare qualcuno con @: scrivendo la @ compaiono i suggerimenti, e chi citi riceve una notifica (si può spegnere in Impostazioni → Notifiche).",
+      "📝 Il nuovo post si salva da solo come bozza: se esci senza pubblicare, lo ritrovi com'era la prossima volta (con «Scarta» per ricominciare).",
+    ],
+  },
+  {
     version: "2.17.1",
     date: "2026-12-08",
     items: ["Classifica: sotto l'aura restano solo le frecce di chi è salito o sceso rispetto a 7 giorni fa."],

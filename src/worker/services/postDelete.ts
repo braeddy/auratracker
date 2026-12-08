@@ -1,7 +1,7 @@
 import { auraSortKey } from "../../shared/aura";
 import { ApiError } from "../lib/errors";
 import { guard, isGuardFailure } from "./contributions";
-import { postPeopleIds } from "./posts";
+import { postMediaKeys, postPeopleIds } from "./posts";
 import { seasonStart } from "./season";
 
 /**
@@ -14,6 +14,8 @@ export async function deletePost(env: Env, postId: string, waitUntil: (p: Promis
   const db = env.DB;
   const post = await db.prepare("SELECT target_user_id, image_key FROM feed_posts WHERE id = ?").bind(postId).first<{ target_user_id: string; image_key: string | null }>();
   if (!post) return false;
+  // Tutte le foto e i video (dalla 2.18.0 anche più di uno): via da R2 e dal registro dei caricamenti.
+  const mediaKeys = await postMediaKeys(db, postId, post.image_key);
   // Tutte le persone del post: a ciascuna si toglie l'aura che le ha portato.
   const people = await postPeopleIds(db, postId, post.target_user_id);
   // Contano solo i movimenti dall'ultimo azzeramento: un post di prima non cambia più l'aura.
@@ -56,10 +58,10 @@ export async function deletePost(env: Env, postId: string, waitUntil: (p: Promis
     stmts.push(db.prepare("DELETE FROM feed_posts WHERE id = ?").bind(postId));
     // Se era un post copiato dai gruppi, via anche la copia vecchia.
     stmts.push(db.prepare("DELETE FROM posts WHERE id = ?").bind(postId));
-    if (post.image_key) stmts.push(db.prepare("DELETE FROM uploads WHERE key = ?").bind(post.image_key));
+    for (const key of mediaKeys) stmts.push(db.prepare("DELETE FROM uploads WHERE key = ?").bind(key));
     try {
       await db.batch(stmts);
-      if (post.image_key) waitUntil(env.BUCKET.delete(post.image_key));
+      if (mediaKeys.length > 0) waitUntil(env.BUCKET.delete(mediaKeys));
       return true;
     } catch (err) {
       if (!isGuardFailure(err)) throw err;

@@ -1,7 +1,7 @@
 import { joinNames } from "../../shared/people";
 import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router";
-import { useMarkPostSeen } from "../api/notifications";
+import { useMarkMentionsSeen, useMarkPostSeen } from "../api/notifications";
 import { useDeletePost, useGivers, usePost } from "../api/posts";
 import { AuraNumber } from "../components/AuraNumber";
 import { Avatar } from "../components/Avatar";
@@ -29,6 +29,7 @@ export function PostPage() {
   useEffect(() => {
     if (loaded) markSeen(postId);
   }, [loaded, postId, markSeen]);
+  useMarkMentionsSeen(loaded ? postId : undefined);
 
   if (post.isPending) return <FullScreenSpinner />;
   if (post.isError)

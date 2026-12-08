@@ -76,6 +76,23 @@ export function useMarkPostSeen() {
   );
 }
 
+/**
+ * Menzioni lette (dalla 2.18.0): aprendo la pagina di un post, le notifiche «ti ha citato in un commento» di quel
+ * post diventano lette (i commenti si vedono solo lì). Una volta per post e per visita.
+ */
+const mentionsSent = new Set<string>();
+export function useMarkMentionsSeen(postId: string | undefined) {
+  const qc = useQueryClient();
+  useEffect(() => {
+    if (!postId || mentionsSent.has(postId)) return;
+    mentionsSent.add(postId);
+    closeSystemNotifications([`m${postId}`]);
+    post("/notifications/read", { mentionPostIds: [postId] })
+      .then(() => qc.invalidateQueries({ queryKey: notifKeys.list }))
+      .catch(() => mentionsSent.delete(postId));
+  }, [postId, qc]);
+}
+
 /** Quanto deve restare visibile un post nel feed per contare come visto. */
 const SEEN_AFTER_MS = 1000;
 

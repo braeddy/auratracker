@@ -133,6 +133,7 @@ const TYPE_LABELS: Record<(typeof NOTIFY_TYPES)[number], { label: string; hint: 
   vote_needed: { label: "Post sui tuoi amici", hint: "Quando qualcuno scrive un post su un tuo amico e puoi dargli aura." },
   vote_closed: { label: "Risultati", hint: "" },
   friends: { label: "Amicizie", hint: "Quando qualcuno ti chiede l'amicizia o accetta la tua richiesta." },
+  mentions: { label: "Menzioni", hint: "Quando qualcuno ti cita con @ in un commento." },
 };
 
 function NotificationsTab() {

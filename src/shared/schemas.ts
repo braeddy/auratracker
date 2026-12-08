@@ -14,6 +14,10 @@ export const LIMITS = {
   commentMax: 300,
   /** Persone in un post (dalla 1.7.0). */
   postPeopleMax: 10,
+  /** Foto e video in un post (dalla 2.18.0). */
+  postMediaMax: 10,
+  /** Persone avvisate per le «@» di un commento (dalla 2.18.0): le altre restano testo. */
+  mentionsMax: 10,
 } as const;
 
 export const REACTIONS = ["🔥", "💀", "😂", "👑", "🤡"] as const;
@@ -116,10 +120,12 @@ export const createPostSchema = z
   /** L'aura che dà l'autore (la sua aggiunta). Non serve se il post è su di sé. */
   proposedValue: voteValueSchema.optional(),
   imageKey: z.string().max(200).optional(),
+  /** Più foto o video, in ordine (dalla 2.18.0; il primo è la copertina). Se c'è, vale al posto di imageKey. */
+  imageKeys: z.array(z.string().max(200)).max(LIMITS.postMediaMax, { error: `Al massimo ${LIMITS.postMediaMax} foto o video.` }).optional(),
   /** Solo per le app ferme alla 2.10–2.11: «close» (amici stretti, tolti nella 2.12.0) viene rifiutato. */
   audience: z.enum(["friends", "close"]).optional(),
 })
-  .refine((p) => p.body.length > 0 || !!p.imageKey, { path: ["body"], error: "Scrivi cosa è successo o aggiungi una foto o un video." });
+  .refine((p) => p.body.length > 0 || !!p.imageKey || (p.imageKeys?.length ?? 0) > 0, { path: ["body"], error: "Scrivi cosa è successo o aggiungi una foto o un video." });
 
 export const voteSchema = z.object({
   value: voteValueSchema,
@@ -133,7 +139,7 @@ export const reactionSchema = z.enum(REACTIONS, { error: "Reazione non valida." 
 
 /** Impostazioni salvate sul server (valgono su tutti i dispositivi). */
 /** Le preferenze push: una per tipo di notifica dei post, più una per le amicizie (richieste e accettazioni). */
-export const NOTIFY_TYPES = ["post_about_you", "vote_needed", "vote_closed", "friends"] as const;
+export const NOTIFY_TYPES = ["post_about_you", "vote_needed", "vote_closed", "friends", "mentions"] as const;
 export const userSettingsSchema = z.object({
   push: z.object({
     post_about_you: z.boolean(),
@@ -141,10 +147,12 @@ export const userSettingsSchema = z.object({
     vote_closed: z.boolean(),
     // aggiunta dopo: le impostazioni già salvate non ce l'hanno, quindi è attiva di partenza
     friends: z.boolean().default(true),
+    // menzioni nei commenti (dalla 2.18.0): attiva anche per chi ha già salvato le impostazioni
+    mentions: z.boolean().default(true),
   }),
 });
 export type UserSettings = z.infer<typeof userSettingsSchema>;
-export const DEFAULT_SETTINGS: UserSettings = { push: { post_about_you: true, vote_needed: true, vote_closed: true, friends: true } };
+export const DEFAULT_SETTINGS: UserSettings = { push: { post_about_you: true, vote_needed: true, vote_closed: true, friends: true, mentions: true } };
 
 /** Abbonamento push come lo restituisce PushSubscription.toJSON() nel browser. */
 export const pushSubscriptionSchema = z.object({
@@ -156,6 +164,8 @@ export const markReadSchema = z.object({
   ids: z.array(z.string().max(64)).max(200).optional(),
   /** Dalla 2.1.0: le notifiche di questi post (visti scorrendo il feed o aperti). */
   postIds: z.array(z.string().max(64)).max(100).optional(),
+  /** Dalla 2.18.0: le menzioni nei commenti di questi post (post aperti). `postIds` le lascia stare: nel feed i commenti non si vedono. */
+  mentionPostIds: z.array(z.string().max(64)).max(100).optional(),
 });
 
 // ---------------------------------------------------------------------------
