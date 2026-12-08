@@ -1,5 +1,5 @@
 import { useCallback, useRef, useState } from "react";
-import { RefreshControl } from "react-native";
+import { RefreshControl, type NativeScrollEvent, type NativeSyntheticEvent } from "react-native";
 import { brand, useColors } from "@/theme/colors";
 
 /**
@@ -9,6 +9,12 @@ import { brand, useColors } from "@/theme/colors";
  * così si vede sempre il giro intero, e la pagina torna su con la sua animazione (come i 0,6 s della webapp).
  */
 export const REFRESH_MIN_MS = 900;
+/**
+ * Di quanto tirare oltre il bordo alto perché parta l'aggiornamento (dalla 0.8.0, richiesta dell'utente: «lo scroll
+ * necessario per l'aggiornamento è troppo, accorcialo»). La soglia di iOS non si può cambiare ed è circa il doppio:
+ * qui si guarda lo scroll mentre il dito tira e si fa partire `refresh()` da soli, una volta per trascinamento.
+ */
+export const PULL_TRIGGER = 60;
 /** Oltre questo la rotellina si chiude comunque (rete appesa); i dati arrivano poi da soli. */
 const REFRESH_MAX_MS = 15_000;
 
@@ -43,6 +49,28 @@ export function usePullRefresh(task: () => Promise<unknown>, offset: number) {
     }
   }, []);
 
+  // il dito è giù e non ha ancora fatto partire un aggiornamento in questo trascinamento
+  const armed = useRef(false);
+  type ScrollEvent = NativeSyntheticEvent<NativeScrollEvent>;
+  /** Le prop di scorrimento per la lista: `onScroll` e `onBeginDrag` della pagina restano. */
+  const scrollProps = (onScroll?: (e: ScrollEvent) => void, onBeginDrag?: () => void) => ({
+    onScrollBeginDrag: () => {
+      armed.current = true;
+      onBeginDrag?.();
+    },
+    onScrollEndDrag: () => {
+      armed.current = false;
+    },
+    onScroll: (e: ScrollEvent) => {
+      onScroll?.(e);
+      const { contentOffset, contentInset } = e.nativeEvent;
+      if (armed.current && contentOffset.y + (contentInset?.top ?? 0) < -PULL_TRIGGER) {
+        armed.current = false;
+        void refresh();
+      }
+    },
+  });
+
   const refreshControl = <RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={c.brandInk} colors={[brand.hex]} progressViewOffset={offset} />;
-  return { refreshing, refresh, refreshControl };
+  return { refreshing, refresh, refreshControl, scrollProps };
 }

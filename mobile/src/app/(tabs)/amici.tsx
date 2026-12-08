@@ -40,14 +40,14 @@ export default function FriendsScreen() {
 
   const top = insets.top + TOP_BAR_HEIGHT;
   // tirando giù: amici, richieste, suggeriti e ricerche (friendKeys.all), con la rotellina per almeno REFRESH_MIN_MS
-  const { refreshControl } = usePullRefresh(() => qc.refetchQueries({ queryKey: friendKeys.all, type: "active" }), top);
+  const { refreshControl, scrollProps } = usePullRefresh(() => qc.refetchQueries({ queryKey: friendKeys.all, type: "active" }), top);
   return (
     <View style={{ flex: 1 }}>
       <ScrollView
         contentContainerStyle={{ paddingTop: top + 8, paddingHorizontal: 16, paddingBottom: tabBarSpace }}
         scrollIndicatorInsets={{ top: TOP_BAR_HEIGHT, bottom: tabBarSpace }}
         refreshControl={refreshControl}
-        onScroll={(e) => setScrolled(e.nativeEvent.contentOffset.y > 2)}
+        {...scrollProps((e) => setScrolled(e.nativeEvent.contentOffset.y > 2))}
         scrollEventThrottle={32}
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="on-drag"

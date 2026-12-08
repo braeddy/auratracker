@@ -8,7 +8,8 @@ import { Comments } from "@/components/comments";
 import { AuraNumber, GiveArea, PostHeader, PostMedia, ReactionBar } from "@/components/post-card";
 import { Avatar, Button, ErrorBox, heroSurface, Section, Spinner, TOP_BAR_HEIGHT, TopBar, Txt } from "@/components/ui";
 import { useCurrentUser } from "@/lib/auth";
-import { markPostSeen, useDeletePost, useGivers, usePost } from "@/lib/feed";
+import { useDeletePost, useGivers, usePost } from "@/lib/feed";
+import { markPostSeen } from "@/lib/notifications";
 import { useOpenProfile } from "@/lib/profile-link";
 import { commentsKey } from "@/lib/social";
 import { usePullRefresh } from "@/lib/use-pull-refresh";
@@ -51,7 +52,7 @@ export default function PostScreen() {
 
   const top = insets.top + TOP_BAR_HEIGHT;
   // tirando giù: il post, chi ha dato aura e i commenti
-  const { refreshControl } = usePullRefresh(() => Promise.all([post.refetch(), givers.refetch(), qc.refetchQueries({ queryKey: commentsKey(id) })]), top);
+  const { refreshControl, scrollProps } = usePullRefresh(() => Promise.all([post.refetch(), givers.refetch(), qc.refetchQueries({ queryKey: commentsKey(id) })]), top);
   const p = post.data;
 
   function confirmDelete() {
@@ -83,7 +84,7 @@ export default function PostScreen() {
         automaticallyAdjustKeyboardInsets
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="interactive"
-        onScroll={(e) => setScrolled(e.nativeEvent.contentOffset.y > 2)}
+        {...scrollProps((e) => setScrolled(e.nativeEvent.contentOffset.y > 2))}
         scrollEventThrottle={32}
       >
         {post.isPending ? (

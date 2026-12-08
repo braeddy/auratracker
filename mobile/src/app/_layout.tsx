@@ -47,6 +47,8 @@ function RootStack() {
           <Stack.Screen name="p/[id]" />
           {/* il profilo di un'altra persona, anche lui sopra le schede */}
           <Stack.Screen name="u/[id]" />
+          {/* le notifiche, dalla campanella */}
+          <Stack.Screen name="notifiche" />
           {/* il nuovo post, senza la barra in basso (come nella webapp) */}
           <Stack.Screen name="nuovo" />
           {/* la fotocamera dell'app, a tutto schermo sopra il nuovo post */}

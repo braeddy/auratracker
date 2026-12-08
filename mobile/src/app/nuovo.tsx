@@ -32,7 +32,7 @@ export default function NewPostScreen() {
   const me = useCurrentUser();
   const friends = useFriends();
   // tirando giù si ricaricano gli amici (qualcuno ha appena accettato la richiesta)
-  const { refreshControl } = usePullRefresh(() => friends.refetch(), insets.top + TOP_BAR_HEIGHT);
+  const { refreshControl, scrollProps } = usePullRefresh(() => friends.refetch(), insets.top + TOP_BAR_HEIGHT);
   const create = useCreatePost();
   const { persona } = useLocalSearchParams<{ persona?: string }>();
   // Le persone del post, nell'ordine in cui le hai toccate (la prima è quella principale).
@@ -116,7 +116,7 @@ export default function NewPostScreen() {
           refreshControl={refreshControl}
           keyboardShouldPersistTaps="handled"
           keyboardDismissMode="interactive"
-          onScroll={(e) => setScrolled(e.nativeEvent.contentOffset.y > 2)}
+          {...scrollProps((e) => setScrolled(e.nativeEvent.contentOffset.y > 2))}
           scrollEventThrottle={32}
         >
           {/* 1. Chi e quanta aura */}

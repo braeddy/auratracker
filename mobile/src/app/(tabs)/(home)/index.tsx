@@ -1,12 +1,16 @@
+import type { Post } from "@shared/types";
+import { useQueryClient } from "@tanstack/react-query";
 import { useScrollToTop } from "expo-router";
 import { useEffect, useRef, useState } from "react";
-import { FlatList, View } from "react-native";
+import { FlatList, View, type ListViewToken } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { PostCard } from "@/components/post-card";
 import { EmptyState, ErrorBox, Spinner, TOP_BAR_HEIGHT, TopBar, Txt, Wordmark, useTabBarSpace } from "@/components/ui";
 import { useCurrentUser } from "@/lib/auth";
 import { useFeed } from "@/lib/feed";
 import { onHomeRefresh } from "@/lib/home-refresh";
+import { markPostSeen, SEEN_AFTER_MS } from "@/lib/notifications";
+import { useScrollToPost } from "@/lib/use-scroll-to-post";
 import { usePullRefresh } from "@/lib/use-pull-refresh";
 import { useColors } from "@/theme/colors";
 
@@ -21,14 +25,29 @@ export default function HomeScreen() {
   const tabBarSpace = useTabBarSpace();
   const feed = useFeed();
   const [scrolled, setScrolled] = useState(false);
-  const list = useRef<FlatList>(null);
+  const qc = useQueryClient();
+  const list = useRef<FlatList<Post>>(null);
+  const heights = useRef(new Map<string, number>());
+  const touched = useRef(false);
   const posts = feed.data?.pages.flatMap((p) => p.items) ?? [];
   useScrollToTop(list);
 
   // Tocco su «Home» quando sei già qui: torna in cima (useScrollToTop) e aggiorna.
   const top = insets.top + TOP_BAR_HEIGHT;
-  const { refresh, refreshControl } = usePullRefresh(() => feed.refetch(), top);
+  const { refresh, refreshControl, scrollProps } = usePullRefresh(() => feed.refetch(), top);
   useEffect(() => onHomeRefresh(() => void refresh()), [refresh]);
+
+  // Da una notifica (`/?post=<id>`): la Home scorre fino al post e lo evidenzia.
+  const flash = useScrollToPost({ list, feed, heights, top, bottom: tabBarSpace, touched });
+
+  // Un post visto per 1 s (metà della scheda, o metà dello schermo se è più alta) segna lette le sue notifiche.
+  const seen = useRef([
+    { viewabilityConfig: { itemVisiblePercentThreshold: 50, minimumViewTime: SEEN_AFTER_MS }, onViewableItemsChanged: onSeen },
+    { viewabilityConfig: { viewAreaCoveragePercentThreshold: 50, minimumViewTime: SEEN_AFTER_MS }, onViewableItemsChanged: onSeen },
+  ]).current;
+  function onSeen({ changed }: { changed: ListViewToken[] }) {
+    for (const t of changed) if (t.isViewable && t.item) markPostSeen(qc, (t.item as Post).id);
+  }
 
   return (
     <View style={{ flex: 1 }}>
@@ -40,10 +59,18 @@ export default function HomeScreen() {
         automaticallyAdjustKeyboardInsets
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="on-drag"
-        renderItem={({ item }) => <PostCard post={item} />}
+        renderItem={({ item }) => (
+          <View onLayout={(e) => heights.current.set(item.id, e.nativeEvent.layout.height)}>
+            <PostCard post={item} highlight={flash === item.id} />
+          </View>
+        )}
+        // senza, la lista non ridisegna le schede quando si accende o spegne l'anello
+        extraData={flash}
+        viewabilityConfigCallbackPairs={seen}
+        onScrollToIndexFailed={(info) => list.current?.scrollToOffset({ offset: info.averageItemLength * info.index, animated: false })}
         contentContainerStyle={{ paddingTop: top, paddingHorizontal: 16, paddingBottom: tabBarSpace + 16, gap: 12 }}
         scrollIndicatorInsets={{ top: TOP_BAR_HEIGHT, bottom: tabBarSpace }}
-        onScroll={(e) => setScrolled(e.nativeEvent.contentOffset.y > 2)}
+        {...scrollProps((e) => setScrolled(e.nativeEvent.contentOffset.y > 2), () => (touched.current = true))}
         scrollEventThrottle={32}
         refreshControl={refreshControl}
         onEndReachedThreshold={0.6}

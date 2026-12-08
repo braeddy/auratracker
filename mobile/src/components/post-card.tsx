@@ -327,14 +327,15 @@ function ReactionsRow({ post }: { post: Post }) {
   );
 }
 
-export function PostCard({ post }: { post: Post }) {
+/** `highlight`: l'anello viola attorno al post raggiunto da una notifica (come nella webapp). */
+export function PostCard({ post, highlight = false }: { post: Post; highlight?: boolean }) {
   const c = useColors();
   const canStillGive = post.canGive && post.myAura === null;
   return (
     <Pressable
       onPress={() => router.push(`/p/${post.id}`)}
       accessibilityHint="Apre il post"
-      style={({ pressed }) => ({ borderRadius: 24, backgroundColor: c.card, padding: 16, opacity: pressed ? 0.96 : 1 })}
+      style={({ pressed }) => ({ borderRadius: 24, backgroundColor: c.card, padding: 16, opacity: pressed ? 0.96 : 1, boxShadow: highlight ? `0 0 0 3px ${c.brand}` : undefined })}
     >
       <View style={{ flexDirection: "row", alignItems: "flex-start", gap: 8 }}>
         <View style={{ flex: 1, minWidth: 0 }}>

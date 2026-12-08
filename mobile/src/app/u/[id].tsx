@@ -23,7 +23,7 @@ export default function UserProfileScreen() {
   const profile = useProfile(id);
   const [scrolled, setScrolled] = useState(false);
   const top = insets.top + TOP_BAR_HEIGHT;
-  const { refreshControl } = usePullRefresh(() => Promise.all([qc.refetchQueries({ queryKey: ["profile", id] }), qc.refetchQueries({ queryKey: ["feed", "user", id] })]), top);
+  const { refreshControl, scrollProps } = usePullRefresh(() => Promise.all([qc.refetchQueries({ queryKey: ["profile", id] }), qc.refetchQueries({ queryKey: ["feed", "user", id] })]), top);
 
   if (id === me.id) return <Redirect href="/profilo" />;
 
@@ -33,7 +33,7 @@ export default function UserProfileScreen() {
         contentContainerStyle={{ paddingTop: top + 8, paddingHorizontal: 16, paddingBottom: insets.bottom + 24 }}
         scrollIndicatorInsets={{ top: TOP_BAR_HEIGHT }}
         refreshControl={refreshControl}
-        onScroll={(e) => setScrolled(e.nativeEvent.contentOffset.y > 2)}
+        {...scrollProps((e) => setScrolled(e.nativeEvent.contentOffset.y > 2))}
         scrollEventThrottle={32}
       >
         {profile.isPending ? (

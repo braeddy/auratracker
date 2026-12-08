@@ -24,7 +24,7 @@ export default function ProfileScreen() {
   const profile = useProfile(me.id);
   const [scrolled, setScrolled] = useState(false);
   const top = insets.top + TOP_BAR_HEIGHT;
-  const { refreshControl } = usePullRefresh(() => Promise.all([qc.refetchQueries({ queryKey: ["profile", me.id] }), qc.refetchQueries({ queryKey: ["feed"], type: "active" })]), top);
+  const { refreshControl, scrollProps } = usePullRefresh(() => Promise.all([qc.refetchQueries({ queryKey: ["profile", me.id] }), qc.refetchQueries({ queryKey: ["feed"], type: "active" })]), top);
 
   function settings() {
     const out = () => void logout();
@@ -41,7 +41,7 @@ export default function ProfileScreen() {
         contentContainerStyle={{ paddingTop: top + 8, paddingHorizontal: 16, paddingBottom: tabBarSpace + 16 }}
         scrollIndicatorInsets={{ top: TOP_BAR_HEIGHT, bottom: tabBarSpace }}
         refreshControl={refreshControl}
-        onScroll={(e) => setScrolled(e.nativeEvent.contentOffset.y > 2)}
+        {...scrollProps((e) => setScrolled(e.nativeEvent.contentOffset.y > 2))}
         scrollEventThrottle={32}
       >
         {profile.isPending ? (

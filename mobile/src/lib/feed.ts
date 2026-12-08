@@ -1,6 +1,6 @@
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient, type InfiniteData, type QueryClient } from "@tanstack/react-query";
 import type { Page, Post, UserProfile, VoteEntry } from "@shared/types";
-import { del, get, post as postJson, put } from "./api";
+import { del, get, put } from "./api";
 
 /** Aggiornamento leggero di post e commenti aperti (FEED_POLL_MS della webapp). */
 export const POLL_MS = 25_000;
@@ -83,17 +83,6 @@ export function useDeletePost() {
       void qc.invalidateQueries({ queryKey: ["leaderboard"] });
     },
   });
-}
-
-const seenPosts = new Set<string>();
-
-/** Aperto il post, le sue notifiche sono lette (POST /api/notifications/read, una volta per apertura dell'app). */
-export function markPostSeen(qc: QueryClient, postId: string) {
-  if (seenPosts.has(postId)) return;
-  seenPosts.add(postId);
-  postJson("/notifications/read", { postIds: [postId] })
-    .then(() => qc.invalidateQueries({ queryKey: ["notifications"] }))
-    .catch(() => seenPosts.delete(postId)); // riproverà la prossima volta
 }
 
 /** Dai, cambia (value) o togli (null) la tua aura su un post: PUT o DELETE /api/posts/:id/aura, come useGiveAura della webapp. */

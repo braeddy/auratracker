@@ -128,7 +128,7 @@ export default function GalleryScreen() {
 
   const top = insets.top + 60;
   // tirando giù si rilegge la galleria (foto appena scattate o condivise)
-  const { refreshControl } = usePullRefresh(() => reload(filter), top);
+  const { refreshControl, scrollProps } = usePullRefresh(() => reload(filter), top);
   const bottom = Math.max(12, insets.bottom - 8);
   const ok = access === "granted" || access === "limited";
 
@@ -191,7 +191,7 @@ export default function GalleryScreen() {
           refreshControl={refreshControl}
           onEndReached={() => void more()}
           onEndReachedThreshold={1.5}
-          onScroll={(e) => setScrolled(e.nativeEvent.contentOffset.y > 4)}
+          {...scrollProps((e) => setScrolled(e.nativeEvent.contentOffset.y > 4))}
           scrollEventThrottle={32}
           initialNumToRender={24}
           windowSize={7}

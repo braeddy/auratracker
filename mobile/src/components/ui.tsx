@@ -1,4 +1,3 @@
-import { useQuery } from "@tanstack/react-query";
 import { BlurView } from "expo-blur";
 import { Image } from "expo-image";
 import type { UserPublic } from "@shared/types";
@@ -17,12 +16,12 @@ import {
   type ViewStyle,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { get } from "@/lib/api";
 import { fileUrl } from "@/lib/config";
 import { getToken } from "@/lib/token";
 import { font, hero, useColors } from "@/theme/colors";
 import { router } from "expo-router";
 import { BackIcon, BellIcon, LoaderIcon } from "./icons";
+import { useUnreadCount } from "@/lib/notifications";
 
 /**
  * Componenti di base, copiati dalla webapp (src/client/components/ui.tsx e STILE-AURA.md):
@@ -258,17 +257,13 @@ export function RoundButton({ label, onPress, children }: { label: string; onPre
   );
 }
 
-/** Campanella con il numero rosso delle notifiche non lette (la pagina Notifiche arriva più avanti). */
+/** Campanella con il numero rosso delle notifiche non lette: apre la pagina Notifiche. */
 export function NotificationBell() {
   const c = useColors();
-  const unread = useQuery({
-    queryKey: ["notifications", "unread"],
-    queryFn: ({ signal }) => get<{ count: number }>("/notifications/unread-count", signal).then((r) => r.count),
-    refetchInterval: 60_000,
-  }).data;
+  const unread = useUnreadCount().data;
   return (
     <View accessibilityLabel={unread ? `Notifiche, ${unread} non lette` : "Notifiche"}>
-      <RoundButton label="Notifiche">
+      <RoundButton label="Notifiche" onPress={() => router.push("/notifiche")}>
         <BellIcon size={20} color={c.ink} />
       </RoundButton>
       {unread ? (
