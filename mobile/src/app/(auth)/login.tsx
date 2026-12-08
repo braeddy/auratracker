@@ -1,9 +1,7 @@
 import { Image } from "expo-image";
 import { router } from "expo-router";
-import type { ReactNode } from "react";
-import { Alert, Platform, Pressable, View } from "react-native";
+import { Pressable, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { AppleLogo, GoogleLogo } from "@/components/icons";
 import { Avatar, glassTint, Txt, Wordmark } from "@/components/ui";
 import { useColors } from "@/theme/colors";
 
@@ -14,17 +12,14 @@ const SAMPLES = [
 ] as const;
 
 /**
- * La prima schermata di chi non ha fatto l'accesso: nome, frase, due post di esempio e i modi per entrare.
- * «Continua con Apple» (solo su iPhone) e «Continua con Google» ci sono già, ma per ora dicono che arrivano più avanti;
- * «Accedi con username» apre il modulo (`/accedi`), «Registrati» la registrazione.
+ * La prima schermata di chi non ha fatto l'accesso: nome, frase, due post di esempio e i modi per entrare:
+ * «Accedi» apre il modulo (`/accedi`), «Registrati» la registrazione.
+ * «Continua con Apple» e «Continua con Google» c'erano dalla 0.4.2 ma non facevano nulla: tolti nella 0.12.2 (Apple scarta
+ * le app con pulsanti che non funzionano). `AppleLogo` e `GoogleLogo` restano in `icons.tsx` per quando si faranno davvero.
  */
 export default function WelcomeScreen() {
   const c = useColors();
   const insets = useSafeAreaInsets();
-  const rule = c.scheme === "dark" ? "rgba(255, 255, 255, 0.16)" : "rgba(29, 24, 45, 0.14)";
-
-  const soon = (who: string) =>
-    Alert.alert(`Accesso con ${who} in arrivo`, `Potrai entrare con il tuo account ${who} in uno dei prossimi aggiornamenti. Per ora accedi con username e password.`);
 
   return (
     <View style={{ flex: 1, paddingTop: insets.top + 16, paddingBottom: Math.max(16, insets.bottom), paddingHorizontal: 20 }}>
@@ -71,24 +66,12 @@ export default function WelcomeScreen() {
 
       {/* i modi per entrare */}
       <View style={{ gap: 10 }}>
-        {Platform.OS === "ios" ? (
-          // Apple vuole il suo pulsante nero (bianco nel tema scuro), con il logo e «Continua con Apple»
-          <AuthButton label="Continua con Apple" onPress={() => soon("Apple")} background={c.scheme === "dark" ? "#fff" : "#000"} color={c.scheme === "dark" ? "#000" : "#fff"} icon={<AppleLogo size={20} color={c.scheme === "dark" ? "#000" : "#fff"} />} />
-        ) : null}
-        <AuthButton label="Continua con Google" onPress={() => soon("Google")} background={c.card} color={c.ink} border={c.line} icon={<GoogleLogo size={19} />} />
-
-        <View style={{ flexDirection: "row", alignItems: "center", gap: 12, marginVertical: 2 }} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-          <View style={{ flex: 1, height: 1, backgroundColor: rule }} />
-          <Txt style={{ fontSize: 13, color: c.muted }}>oppure</Txt>
-          <View style={{ flex: 1, height: 1, backgroundColor: rule }} />
-        </View>
-
         <Pressable
           onPress={() => router.push("/accedi")}
           accessibilityRole="button"
           style={({ pressed }) => [{ height: 54, borderRadius: 27, alignItems: "center", justifyContent: "center" }, glassTint, { transform: [{ scale: pressed ? 0.97 : 1 }] }]}
         >
-          <Txt style={{ color: "#fff", fontSize: 17, fontWeight: "600" }}>Accedi con username</Txt>
+          <Txt style={{ color: "#fff", fontSize: 17, fontWeight: "600" }}>Accedi</Txt>
         </Pressable>
         <Pressable onPress={() => router.push("/register")} accessibilityRole="button" hitSlop={8} style={({ pressed }) => ({ alignSelf: "center", paddingVertical: 8, opacity: pressed ? 0.6 : 1 })}>
           <Txt style={{ fontSize: 16, color: c.muted }}>
@@ -97,30 +80,5 @@ export default function WelcomeScreen() {
         </Pressable>
       </View>
     </View>
-  );
-}
-
-function AuthButton({ label, onPress, background, color, border, icon }: { label: string; onPress: () => void; background: string; color: string; border?: string; icon: ReactNode }) {
-  return (
-    <Pressable
-      onPress={onPress}
-      accessibilityRole="button"
-      accessibilityLabel={label}
-      style={({ pressed }) => ({
-        height: 54,
-        borderRadius: 27,
-        flexDirection: "row",
-        alignItems: "center",
-        justifyContent: "center",
-        gap: 10,
-        backgroundColor: background,
-        borderWidth: border ? 1 : 0,
-        borderColor: border,
-        transform: [{ scale: pressed ? 0.97 : 1 }],
-      })}
-    >
-      {icon}
-      <Txt style={{ color, fontSize: 17, fontWeight: "600" }}>{label}</Txt>
-    </Pressable>
   );
 }
