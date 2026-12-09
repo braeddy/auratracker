@@ -6,7 +6,7 @@ import { LIMITS } from "@shared/schemas";
 import { Alert, AppState, Linking, Pressable, ScrollView, View } from "react-native";
 import type { PickedMedia } from "@/lib/capture";
 import { MAX_VIDEO_MB, type UploadedMedia } from "@/lib/compose";
-import { askGalleryAccess, fmtDuration, galleryAccess, galleryItemToMedia, loadGallery, type GalleryItem } from "@/lib/gallery";
+import { askGalleryAccess, fmtDuration, galleryAccess, galleryItemToMedia, loadGallery, pickFromSystem, SYSTEM_PICKER, type GalleryItem } from "@/lib/gallery";
 import { useColors } from "@/theme/colors";
 import { CameraIcon, CheckIcon, CloseIcon, ImageIcon, VideoIcon } from "./icons";
 import { authSource, Spinner, Txt } from "./ui";
@@ -22,6 +22,8 @@ function useRecentMedia() {
   const [items, setItems] = useState<GalleryItem[]>([]);
 
   const load = useCallback(async () => {
+    // su Android niente accesso al rullino: c'è solo il selettore di sistema
+    if (SYSTEM_PICKER) return;
     const a = await galleryAccess();
     if (a !== "granted" && a !== "limited") {
       setAccess(a);
@@ -108,6 +110,19 @@ export function MediaStrip({
   const openGallery = () =>
     router.push({ pathname: "/galleria", params: { scelte: [...chosenIds].join(","), max: String(LIMITS.postMediaMax - attached.length) } });
 
+  // su Android il selettore di sistema, senza permessi (dalla 0.13.5)
+  async function openSystemPicker() {
+    if (opening || full) return;
+    setOpening("system");
+    try {
+      (await pickFromSystem({ max: LIMITS.postMediaMax - attached.length })).forEach(onPick);
+    } catch (err) {
+      Alert.alert("Non è stato possibile aprire la galleria", (err as Error).message);
+    } finally {
+      setOpening(null);
+    }
+  }
+
   const tile = { flex: 1, aspectRatio: 1, borderRadius: 18, overflow: "hidden" as const };
   const press = ({ pressed }: { pressed: boolean }) => ({ transform: [{ scale: pressed ? 0.95 : 1 }] });
   const recent = items.slice(0, 2);
@@ -144,7 +159,18 @@ export function MediaStrip({
           <Txt style={{ fontSize: 12, fontWeight: "700", color: "#fff" }}>Scatta</Txt>
         </Pressable>
 
-        {access === "granted" ? (
+        {SYSTEM_PICKER ? (
+          <Pressable
+            onPress={() => void openSystemPicker()}
+            disabled={full || opening !== null}
+            accessibilityRole="button"
+            accessibilityLabel="Scegli foto o video dalla galleria"
+            style={(s) => [press(s), { flex: 3, borderRadius: 18, backgroundColor: c.fill, alignItems: "center", justifyContent: "center", gap: 4, opacity: full ? 0.5 : 1 }]}
+          >
+            {opening === "system" ? <Spinner size={22} color={c.brandInk} /> : <ImageIcon size={26} color={c.brandInk} />}
+            <Txt style={{ fontSize: 12, fontWeight: "700", color: c.brandInk }}>Galleria</Txt>
+          </Pressable>
+        ) : access === "granted" ? (
           Array.from({ length: 2 }, (_, i) => {
             const r = recent[i];
             if (!r) return <View key={i} style={[tile, { backgroundColor: c.fill }]} />;
@@ -192,7 +218,8 @@ export function MediaStrip({
           </Pressable>
         )}
 
-        {/* tutta la galleria, nella nostra schermata */}
+        {/* tutta la galleria, nella nostra schermata (su Android c'è già il selettore di sistema) */}
+        {SYSTEM_PICKER ? null : (
         <Pressable
           onPress={openGallery}
           disabled={full}
@@ -211,6 +238,7 @@ export function MediaStrip({
             <Txt style={{ fontSize: 12, fontWeight: "700", color: access === "granted" && behindAll ? "#fff" : c.brandInk }}>Galleria</Txt>
           </View>
         </Pressable>
+        )}
       </View>
 
       {/* quelli aggiunti, nell'ordine del post: la × li toglie */}

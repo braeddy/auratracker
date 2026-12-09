@@ -5,9 +5,17 @@ export const APP_VERSION: string = appJson.expo.version;
 
 /**
  * Le novità dell'app (Impostazioni → Info), come `src/client/changelog.ts` della webapp ma con i numeri dell'app,
- * che ha versioni sue (0.x in beta). La prima voce è la versione attuale: va aggiunta a ogni rilascio.
+ * che ha versioni sue (0.x). La prima voce è la versione attuale: va aggiunta a ogni rilascio.
  */
 export const APP_CHANGELOG: Array<{ version: string; date: string; items: string[] }> = [
+  {
+    version: "0.13.5",
+    date: "2026-12-09",
+    items: [
+      "🖼️ Su Android foto e video si scelgono con la galleria del telefono, senza dare all'app l'accesso a tutto il rullino.",
+      "🔒 L'app chiede solo i permessi che usa davvero e dichiara ad Apple quali dati raccoglie.",
+    ],
+  },
   {
     version: "0.13.4",
     date: "2026-12-09",

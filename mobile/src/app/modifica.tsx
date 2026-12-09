@@ -12,6 +12,7 @@ import { Avatar, Button, ErrorBox, Field, Section, Spinner, TOP_BAR_HEIGHT, TopB
 import { useIsAdmin, useRemoveAvatar, useUpdateName, useUploadAvatar } from "@/lib/account";
 import { useAuth, useCurrentUser } from "@/lib/auth";
 import { useCaptureListener } from "@/lib/capture";
+import { pickFromSystem, SYSTEM_PICKER } from "@/lib/gallery";
 import { APP_VERSION } from "@/lib/changelog";
 import { openTutorial } from "@/lib/tutorial";
 import { useColors } from "@/theme/colors";
@@ -43,7 +44,11 @@ export default function EditProfileScreen() {
   function pickPhoto() {
     if (upload.isPending) return;
     const camera = () => router.push("/fotocamera?solo=foto");
-    const gallery = () => router.push("/galleria?solo=foto");
+    // su Android il selettore di sistema, senza permessi (dalla 0.13.5); su iPhone la nostra galleria
+    const gallery = () =>
+      SYSTEM_PICKER
+        ? void pickFromSystem({ max: 1, onlyPhotos: true }).then(([m]) => m && upload.mutate(m, { onSuccess: () => showToast({ message: "Foto aggiornata" }) }))
+        : router.push("/galleria?solo=foto");
     const drop = () => remove.mutate(undefined, { onSuccess: () => showToast({ message: "Foto rimossa" }) });
     const options = ["Scatta una foto", "Scegli dalla galleria", ...(me.avatarUrl ? ["Rimuovi foto"] : []), "Annulla"];
     if (Platform.OS === "ios") {

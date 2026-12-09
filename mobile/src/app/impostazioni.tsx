@@ -195,7 +195,7 @@ function InfoTab() {
           <Wordmark size={24} />
         </View>
         <Txt style={{ marginTop: 4, fontSize: 14, color: c.muted, fontVariant: ["tabular-nums"] }}>
-          Versione {APP_VERSION} (beta) · {fmtDate(APP_CHANGELOG[0]!.date, "long")}
+          Versione {APP_VERSION} · {fmtDate(APP_CHANGELOG[0]!.date, "long")}
         </Txt>
       </View>
 

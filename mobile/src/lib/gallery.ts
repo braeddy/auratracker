@@ -1,4 +1,5 @@
 import { AssetField, MediaType, PermissionStatus, Query, getPermissionsAsync, requestPermissionsAsync, type Asset } from "expo-media-library";
+import { launchImageLibraryAsync } from "expo-image-picker";
 import { Platform } from "react-native";
 import type { PickedMedia } from "./capture";
 
@@ -63,6 +64,33 @@ export async function galleryItemToMedia(item: GalleryItem): Promise<PickedMedia
     thumb: item.thumb,
     assetId: item.asset.id,
   };
+}
+
+/**
+ * Su Android (dalla 0.13.5) niente nostra galleria: Google Play concede `READ_MEDIA_IMAGES`/`READ_MEDIA_VIDEO` solo alle
+ * app che devono leggere sempre tutto il rullino, quindi foto e video si scelgono col selettore di sistema (Photo Picker),
+ * che non chiede permessi. Su iPhone resta la nostra galleria (`/galleria`) con le foto recenti nella scheda.
+ */
+export const SYSTEM_PICKER = Platform.OS === "android";
+
+/** Il selettore di sistema: fino a `max` foto (e video, se non è `onlyPhotos`). Vuoto se si annulla. */
+export async function pickFromSystem({ max, onlyPhotos = false }: { max: number; onlyPhotos?: boolean }): Promise<PickedMedia[]> {
+  const res = await launchImageLibraryAsync({
+    mediaTypes: onlyPhotos ? ["images"] : ["images", "videos"],
+    allowsMultipleSelection: max > 1,
+    selectionLimit: max,
+    orderedSelection: true,
+    quality: 1,
+  });
+  if (res.canceled) return [];
+  return res.assets.slice(0, max).map((a) => ({
+    uri: a.uri,
+    type: a.type === "video" ? "video" : "image",
+    width: a.width,
+    height: a.height,
+    mimeType: a.mimeType ?? undefined,
+    fileSize: a.fileSize ?? undefined,
+  }));
 }
 
 /** `getDuration()` dà i millisecondi, sia su iPhone sia su Android (la documentazione dice secondi, il codice nativo no). */
