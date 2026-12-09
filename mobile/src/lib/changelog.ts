@@ -9,6 +9,15 @@ export const APP_VERSION: string = appJson.expo.version;
  */
 export const APP_CHANGELOG: Array<{ version: string; date: string; items: string[] }> = [
   {
+    version: "0.13.4",
+    date: "2026-12-09",
+    items: [
+      "🖼️ Nei profili i riquadri dei video mostrano un'anteprima del video invece di un quadrato nero.",
+      "🎞️ Nel feed i video si caricano solo quando ci arrivi vicino: non restano più neri con il ▶ sbarrato, e se uno non si apre si riprova da solo (o con «Tocca per riprovare»).",
+      "💬 L'icona dei commenti nel feed apre il post direttamente sui commenti, non più in cima.",
+    ],
+  },
+  {
     version: "0.13.3",
     date: "2026-12-08",
     items: ["↕️ Classifica: i tre peggiori sono nell'ordine di tutta la classifica, con l'ultimo 💀 in fondo."],

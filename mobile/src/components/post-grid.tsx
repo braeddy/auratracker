@@ -5,6 +5,7 @@ import { Image } from "expo-image";
 import { router } from "expo-router";
 import { Pressable, Text, View } from "react-native";
 import { formatCompact } from "@/lib/format";
+import { useVideoThumb } from "@/lib/video-thumbs";
 import { font, useColors } from "@/theme/colors";
 import { GalleryIcon, VideoIcon } from "./icons";
 import { authSource, Txt } from "./ui";
@@ -46,7 +47,7 @@ function PostTile({ post, by }: { post: Post; by: "about" | "author" }) {
       {post.imageUrl && post.mediaType !== "video" ? (
         <Image source={authSource(post.imageUrl)} style={{ flex: 1 }} contentFit="cover" transition={150} />
       ) : post.imageUrl ? (
-        <View style={{ flex: 1, backgroundColor: "#000" }} />
+        <VideoTile url={post.imageUrl} />
       ) : (
         <View style={{ flex: 1, backgroundColor: c.card, padding: 10, paddingBottom: 36 }}>
           <Txt numberOfLines={1} style={{ fontSize: 12, fontWeight: "600", color: c.muted }}>
@@ -73,6 +74,16 @@ function PostTile({ post, by }: { post: Post; by: "about" | "author" }) {
           {formatCompact(total, true)}
         </Text>
       </View>
+    </View>
+  );
+}
+
+/** Riquadro di un video (dalla 0.13.4): un fotogramma del video, prima era nero. */
+function VideoTile({ url }: { url: string }) {
+  const thumb = useVideoThumb(url);
+  return (
+    <View style={{ flex: 1, backgroundColor: "#000" }}>
+      {thumb ? <Image source={thumb} style={{ flex: 1 }} contentFit="cover" transition={150} /> : null}
     </View>
   );
 }

@@ -15,6 +15,7 @@ import { useToggleReaction } from "@/lib/social";
 import { formatCompact } from "@/lib/format";
 import { usePrefs } from "@/lib/prefs";
 import { setVideoSound, useOnScreen, useVideoSound } from "@/lib/video-autoplay";
+import { cachedVideoThumb } from "@/lib/video-thumbs";
 import { timeAgo } from "@/lib/time";
 import { font, hero, useColors } from "@/theme/colors";
 import { CommentIcon, PlayIcon, SparkIcon, VolumeIcon, VolumeOffIcon } from "./icons";
@@ -123,15 +124,60 @@ function useMediaSize(url: string) {
 
 function PostVideo({ url, style, onSize }: { url: string; style?: object; onSize?: (w: number, h: number) => void }) {
   const { size, remember } = useMediaSize(url);
-  const sound = useVideoSound();
   const box = useRef<ViewInstance>(null);
-  const onScreen = useOnScreen(box);
+  // Dalla 0.13.4 il player esiste solo quando il video è vicino allo schermo (`near`): con tutti i video del feed
+  // aperti insieme iPhone ne lasciava alcuni neri con il ▶ sbarrato. Lontano resta il riquadro con l'anteprima.
+  const { onScreen, near } = useOnScreen(box);
   // fermato col tocco: non riparte da solo finché non esce dallo schermo e ci torna
   const [paused, setPaused] = useState(false);
+  useEffect(() => {
+    if (!onScreen) setPaused(false);
+  }, [onScreen]);
+  const learn = (w: number, h: number) => {
+    remember(w, h);
+    onSize?.(w, h);
+  };
+  return (
+    <View ref={box} style={style ?? [size, { alignSelf: "center", marginTop: 12, borderRadius: 16, overflow: "hidden", backgroundColor: "#000" }]}>
+      {near ? (
+        <LoadedVideo url={url} playing={onScreen && !paused} paused={paused} onToggle={() => setPaused(onScreen && !paused)} onSize={learn} />
+      ) : (
+        <VideoPoster url={url} />
+      )}
+    </View>
+  );
+}
+
+/** Il fotogramma d'anteprima (se c'è già), sopra il nero, finché il video non disegna il suo. */
+function VideoPoster({ url }: { url: string }) {
+  const thumb = cachedVideoThumb(url);
+  return thumb ? <Image source={thumb} style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0 }} contentFit="contain" /> : null;
+}
+
+/** Quante volte si riprova a caricare un video che non si apre (rete, troppi video insieme) prima di dirlo. */
+const VIDEO_RETRIES = 2;
+
+function LoadedVideo({
+  url,
+  playing,
+  paused,
+  onToggle,
+  onSize,
+}: {
+  url: string;
+  playing: boolean;
+  paused: boolean;
+  onToggle: () => void;
+  onSize: (w: number, h: number) => void;
+}) {
+  const sound = useVideoSound();
   const player = useVideoPlayer(authSource(url), (p) => {
     p.loop = true;
     p.muted = true;
   });
+  const [firstFrame, setFirstFrame] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const retries = useRef(0);
   const measured = useRef(false);
   // Le misure della traccia (videoTrack.size) non tengono conto della rotazione: i video verticali dell'iPhone
   // risultano 1920×1080 e finivano in un riquadro orizzontale con le bande nere. Un fotogramma invece è già ruotato.
@@ -142,44 +188,88 @@ function PostVideo({ url, style, onSize }: { url: string; style?: object; onSize
       .generateThumbnailsAsync([0], { maxWidth: 160 })
       .then(([frame]) => {
         if (!frame?.width || !frame.height) throw new Error("senza misure");
-        remember(frame.width, frame.height);
-        onSize?.(frame.width, frame.height);
+        onSize(frame.width, frame.height);
       })
       .catch(() => {
         const track = player.videoTrack;
-        if (!track) return;
-        remember(track.size.width, track.size.height);
-        onSize?.(track.size.width, track.size.height);
+        if (track) onSize(track.size.width, track.size.height);
       });
   };
+  const reload = () => {
+    setFailed(false);
+    void player.replaceAsync(authSource(url)).catch(() => setFailed(true));
+  };
+  const retry = () => {
+    retries.current = 0;
+    reload();
+  };
   useEffect(() => {
-    const sub = player.addListener("sourceLoad", measure);
-    return () => sub.remove();
+    const load = player.addListener("sourceLoad", measure);
+    // Un video che non si apre (rete, troppi video aperti): si riprova da soli due volte, poi «Riprova».
+    const status = player.addListener("statusChange", ({ status: st }) => {
+      if (st === "readyToPlay") setFailed(false);
+      if (st !== "error") return;
+      if (retries.current < VIDEO_RETRIES) {
+        retries.current++;
+        setTimeout(reload, 800 * retries.current);
+      } else setFailed(true);
+    });
+    return () => {
+      load.remove();
+      status.remove();
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [player]);
+  // Un video che dopo 12 s sullo schermo non ha ancora disegnato niente (fermo in «loading», o un formato che
+  // iPhone non sa leggere) si ricarica, e dopo due tentativi mostra «Tocca per riprovare» invece del nero.
+  useEffect(() => {
+    if (!playing || failed || firstFrame) return;
+    const timer = setTimeout(() => {
+      if (retries.current < VIDEO_RETRIES) {
+        retries.current++;
+        reload();
+      } else setFailed(true);
+    }, 12_000);
+    return () => clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [player, playing, failed, firstFrame]);
   useEffect(() => {
     player.muted = !sound;
   }, [player, sound]);
   useEffect(() => {
-    if (!onScreen) setPaused(false);
-  }, [onScreen]);
-  const playing = onScreen && !paused;
-  useEffect(() => {
-    if (playing) player.play();
+    if (playing && !failed) player.play();
     else player.pause();
-  }, [player, playing]);
+  }, [player, playing, failed]);
 
   return (
-    <View ref={box} style={style ?? [size, { alignSelf: "center", marginTop: 12, borderRadius: 16, overflow: "hidden", backgroundColor: "#000" }]}>
+    <>
       {/* il tocco sul video lo ferma o lo fa ripartire (e non apre il post) */}
       <Pressable
-        onPress={() => setPaused(playing)}
+        onPress={failed ? retry : onToggle}
         accessibilityRole="button"
-        accessibilityLabel={playing ? "Video del post, tocca per metterlo in pausa" : "Video del post, tocca per riprodurlo"}
+        accessibilityLabel={failed ? "Video non caricato, tocca per riprovare" : playing ? "Video del post, tocca per metterlo in pausa" : "Video del post, tocca per riprodurlo"}
         style={{ flex: 1 }}
       >
-        <VideoView player={player} style={{ flex: 1 }} contentFit="contain" nativeControls={false} allowsPictureInPicture={false} onFirstFrameRender={measure} pointerEvents="none" />
-        {paused ? (
+        <VideoView
+          player={player}
+          // in errore iOS disegna il ▶ sbarrato: la vista si nasconde e resta il nostro «Tocca per riprovare»
+          style={{ flex: 1, opacity: failed ? 0 : 1 }}
+          contentFit="contain"
+          nativeControls={false}
+          allowsPictureInPicture={false}
+          onFirstFrameRender={() => {
+            setFirstFrame(true);
+            measure();
+          }}
+          pointerEvents="none"
+        />
+        {!firstFrame || failed ? <VideoPoster url={url} /> : null}
+        {failed ? (
+          <View pointerEvents="none" style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0, alignItems: "center", justifyContent: "center", backgroundColor: "rgba(0, 0, 0, 0.55)" }}>
+            <Text style={[font, { color: "#fff", fontSize: 15, fontWeight: "700" }]}>Video non caricato</Text>
+            <Text style={[font, { color: "rgba(255, 255, 255, 0.8)", fontSize: 13, fontWeight: "600", marginTop: 4 }]}>Tocca per riprovare</Text>
+          </View>
+        ) : paused ? (
           <View pointerEvents="none" style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0, alignItems: "center", justifyContent: "center" }}>
             <View style={{ width: 56, height: 56, borderRadius: 28, backgroundColor: "rgba(0, 0, 0, 0.5)", alignItems: "center", justifyContent: "center" }}>
               <PlayIcon size={26} color="#fff" />
@@ -187,16 +277,18 @@ function PostVideo({ url, style, onSize }: { url: string; style?: object; onSize
           </View>
         ) : null}
       </Pressable>
-      <Pressable
-        onPress={() => setVideoSound(!sound)}
-        hitSlop={10}
-        accessibilityRole="button"
-        accessibilityLabel={sound ? "Togli l'audio" : "Metti l'audio"}
-        style={{ position: "absolute", right: 10, bottom: 10, width: 34, height: 34, borderRadius: 17, backgroundColor: "rgba(0, 0, 0, 0.55)", alignItems: "center", justifyContent: "center" }}
-      >
-        {sound ? <VolumeIcon size={18} color="#fff" strokeWidth={2.4} /> : <VolumeOffIcon size={18} color="#fff" strokeWidth={2.4} />}
-      </Pressable>
-    </View>
+      {failed ? null : (
+        <Pressable
+          onPress={() => setVideoSound(!sound)}
+          hitSlop={10}
+          accessibilityRole="button"
+          accessibilityLabel={sound ? "Togli l'audio" : "Metti l'audio"}
+          style={{ position: "absolute", right: 10, bottom: 10, width: 34, height: 34, borderRadius: 17, backgroundColor: "rgba(0, 0, 0, 0.55)", alignItems: "center", justifyContent: "center" }}
+        >
+          {sound ? <VolumeIcon size={18} color="#fff" strokeWidth={2.4} /> : <VolumeOffIcon size={18} color="#fff" strokeWidth={2.4} />}
+        </Pressable>
+      )}
+    </>
   );
 }
 
@@ -451,14 +543,14 @@ export function ReactionBar({ post }: { post: Post }) {
   );
 }
 
-/** Reazioni e, a destra, i commenti (un tocco apre il post). */
+/** Reazioni e, a destra, i commenti (un tocco apre il post già sui commenti, dalla 0.13.4). */
 function ReactionsRow({ post }: { post: Post }) {
   const c = useColors();
   return (
     <View style={{ marginTop: 12, paddingTop: 12, borderTopWidth: 1, borderTopColor: c.line, flexDirection: "row", alignItems: "center" }}>
       <ReactionBar post={post} />
       <Pressable
-        onPress={() => router.push(`/p/${post.id}`)}
+        onPress={() => router.push(`/p/${post.id}?commenti=1`)}
         accessibilityRole="button"
         accessibilityLabel={post.commentCount > 0 ? `${post.commentCount} commenti` : "Commenti"}
         style={({ pressed }) => ({ marginLeft: "auto", minHeight: 44, minWidth: 44, borderRadius: 22, paddingHorizontal: 8, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 4, transform: [{ scale: pressed ? 0.9 : 1 }] })}

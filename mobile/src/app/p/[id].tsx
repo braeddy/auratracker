@@ -23,14 +23,14 @@ import { hero, useColors, useWall } from "@/theme/colors";
  * per chi l'ha scritto, «Elimina post». Si apre sopra le schede, senza la barra in basso.
  */
 export default function PostScreen() {
-  const { id = "" } = useLocalSearchParams<{ id: string }>();
+  const { id = "", commenti } = useLocalSearchParams<{ id: string; commenti?: string }>();
   const c = useColors();
   const wall = useWall();
   const me = useCurrentUser();
   const openProfile = useOpenProfile();
   const qc = useQueryClient();
   const insets = useSafeAreaInsets();
-  const { width } = useWindowDimensions();
+  const { width, height } = useWindowDimensions();
   const post = usePost(id);
   const givers = useGivers(id);
   const remove = useDeletePost();
@@ -46,6 +46,28 @@ export default function PostScreen() {
       if (commentFocused.current) scroll.current?.scrollToEnd({ animated: true });
     });
     return () => sub.remove();
+  }, []);
+
+  // Dall'icona dei commenti del feed (`?commenti=1`, dalla 0.13.4) la pagina si apre già sui commenti, subito sotto
+  // la barra. Post, «Chi ha dato aura», foto e commenti arrivano in momenti diversi e spostano o allungano la pagina:
+  // la posizione si rimette a ogni cambio di misura, finché le misure restano ferme per 1,5 s (al massimo 8 s)
+  // o finché non si trascina col dito.
+  const commentsY = useRef<number | null>(null);
+  const followComments = useRef(commenti === "1");
+  const settle = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const jumpToComments = () => {
+    if (!followComments.current || commentsY.current === null) return;
+    scroll.current?.scrollTo({ y: Math.max(0, commentsY.current - insets.top - TOP_BAR_HEIGHT - 8), animated: false });
+    if (settle.current) clearTimeout(settle.current);
+    settle.current = setTimeout(() => (followComments.current = false), 1500);
+  };
+  useEffect(() => {
+    if (!followComments.current) return;
+    const cap = setTimeout(() => (followComments.current = false), 8000);
+    return () => {
+      clearTimeout(cap);
+      if (settle.current) clearTimeout(settle.current);
+    };
   }, []);
 
   // aperto il post, le sue notifiche sono lette
@@ -91,7 +113,11 @@ export default function PostScreen() {
         automaticallyAdjustKeyboardInsets
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="interactive"
-        {...scrollProps((e) => setScrolled(e.nativeEvent.contentOffset.y > 2))}
+        {...scrollProps(
+          (e) => setScrolled(e.nativeEvent.contentOffset.y > 2),
+          () => (followComments.current = false),
+        )}
+        onContentSizeChange={jumpToComments}
         scrollEventThrottle={32}
       >
         {post.isPending ? (
@@ -178,12 +204,22 @@ export default function PostScreen() {
               ) : null}
             </Section>
 
-            <Comments
-              post={p}
-              canModerate={p.author.id === me.id}
-              onInputFocus={() => (commentFocused.current = true)}
-              onInputBlur={() => (commentFocused.current = false)}
-            />
+            <View
+              // arrivando dall'icona dei commenti, con pochi commenti la pagina finirebbe prima: i commenti non
+              // potrebbero salire fin sotto la barra
+              style={commenti === "1" ? { minHeight: height - insets.top - TOP_BAR_HEIGHT - insets.bottom - 32 } : undefined}
+              onLayout={(e) => {
+                commentsY.current = e.nativeEvent.layout.y;
+                jumpToComments();
+              }}
+            >
+              <Comments
+                post={p}
+                canModerate={p.author.id === me.id}
+                onInputFocus={() => (commentFocused.current = true)}
+                onInputBlur={() => (commentFocused.current = false)}
+              />
+            </View>
 
             {p.author.id === me.id ? (
               <Section>
