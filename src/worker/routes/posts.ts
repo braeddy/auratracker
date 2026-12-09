@@ -1,5 +1,5 @@
 import { Hono } from "hono";
-import { createPostSchema, voteSchema } from "../../shared/schemas";
+import { archivePostSchema, createPostSchema, voteSchema } from "../../shared/schemas";
 import type { Page, Post, VoteEntry } from "../../shared/types";
 import { ApiError } from "../lib/errors";
 import { readJson } from "../lib/validate";
@@ -13,6 +13,7 @@ import {
   FRIEND_OF_A_PERSON_SQL,
   getPost,
   MAX_POST_PEOPLE,
+  NOT_HIDDEN_SQL,
   personSql,
   postPeopleIds,
   queryPosts,
@@ -38,8 +39,10 @@ feedRoutes.get("/", async (c) => {
   if (cursorParam && !cursor) throw new ApiError("BAD_REQUEST", "Cursore di paginazione non valido.");
   const userFilter = c.req.query("user");
   const authorFilter = c.req.query("author");
+  // «Archiviati» (dalla 2.19.0): i tuoi post archiviati, che vedi solo tu
+  const archivedOnly = c.req.query("archiviati") === "1";
 
-  const where = ["1"];
+  const where = [archivedOnly ? "p.author_id = ?1 AND p.hidden_at IS NOT NULL" : NOT_HIDDEN_SQL];
   const binds: unknown[] = [];
   if (cursor) {
     where.push(`(p.created_at < ?${binds.length + 2} OR (p.created_at = ?${binds.length + 2} AND p.id < ?${binds.length + 3}))`);
@@ -194,6 +197,7 @@ async function requireGiver(db: D1Database, meId: string, postId: string) {
   }
   if (post.status !== "open") throw new ApiError("CONFLICT", "Questo post è di prima della versione 1.0: la votazione è conclusa.");
   if (post.archived_at !== null) throw new ApiError("CONFLICT", "Questo post è di prima dell'azzeramento dell'aura: è solo un ricordo.");
+  if (post.hidden_at !== null) throw new ApiError("CONFLICT", "Il post è archiviato: rimettilo nel profilo per dare aura.");
   let recipients: string[];
   if (multi) {
     const { results } = await db.prepare(FRIEND_IDS_SQL).bind(meId).all<Record<string, string>>();
@@ -277,6 +281,22 @@ postRoutes.get("/:postId/aura", async (c) => {
   return c.json({ votes });
 });
 
+/**
+ * Archivia (o rimette com'era) un post: solo chi l'ha scritto (dalla 2.19.0). Archiviato lo vede solo l'autore,
+ * nel profilo sotto «Archiviati»; l'aura che ha portato resta, ma nessuno ne può dare o cambiare.
+ */
+postRoutes.put("/:postId/archivio", async (c) => {
+  const me = c.get("user");
+  const postId = c.req.param("postId");
+  const { archived } = await readJson(c, archivePostSchema);
+  const visible = await requireVisiblePost(c.env.DB, me.id, postId);
+  if (visible.author_id !== me.id) throw new ApiError("FORBIDDEN", "Puoi archiviare solo i post che hai scritto tu.");
+  await c.env.DB.prepare("UPDATE feed_posts SET hidden_at = ? WHERE id = ?")
+    .bind(archived ? Date.now() : null, postId)
+    .run();
+  return c.json({ post: await getPost(c.env.DB, me.id, postId) });
+});
+
 /** Elimina un post: solo chi l'ha scritto (aura e storico ricalcolati in `deletePost`). */
 postRoutes.delete("/:postId", async (c) => {
   const me = c.get("user");
@@ -292,7 +312,7 @@ export async function pendingVotesCount(db: D1Database, meId: string, now = Date
   const row = await db
     .prepare(
       `SELECT COUNT(*) AS n FROM feed_posts p
-        WHERE p.status = 'open' AND p.archived_at IS NULL AND p.audience <> 'close' AND p.created_at > ?2 AND NOT ${personSql("?1")}
+        WHERE p.status = 'open' AND p.archived_at IS NULL AND p.hidden_at IS NULL AND p.audience <> 'close' AND p.created_at > ?2 AND NOT ${personSql("?1")}
           AND ${FRIEND_OF_A_PERSON_SQL}
           AND NOT EXISTS (SELECT 1 FROM feed_votes v WHERE v.post_id = p.id AND v.user_id = ?1)`,
     )

@@ -1,6 +1,15 @@
 /** Novità dell'app, dalla più recente. Aggiornare insieme alla "version" in package.json. */
 export const CHANGELOG: Array<{ version: string; date: string; items: string[] }> = [
   {
+    version: "2.19.0",
+    date: "2026-12-09",
+    items: [
+      "🗂️ Puoi archiviare un post invece di eliminarlo: sparisce per gli altri ma lo vedi tu, l'aura resta, e lo rimetti nel profilo quando vuoi (Profilo → Post archiviati).",
+      "🚩 Puoi segnalare l'aura data da qualcuno quando sembra strana (per dispetto, gonfiata o esagerata): la bandierina è accanto al suo nome nell'elenco di chi ha dato aura.",
+      "✍️ Nel profilo la scheda «Scritti» ora si chiama «Fatti da te».",
+    ],
+  },
+  {
     version: "2.18.1",
     date: "2026-12-08",
     items: ["↕️ Classifica: i tre peggiori sono nell'ordine di tutta la classifica, con l'ultimo 💀 in fondo."],

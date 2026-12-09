@@ -25,7 +25,7 @@ export function PostGrid({ posts, by }: { posts: Post[]; by: "about" | "author" 
 }
 
 function PostTile({ post, by }: { post: Post; by: "about" | "author" }) {
-  // Nella scheda «Scritti» conta su chi è il post, in «Su …» chi l'ha scritto.
+  // Nella scheda «Fatti da te» conta su chi è il post, in «Su …» chi l'ha scritto.
   const first = (name: string) => name.split(" ")[0]!;
   const authorIn = post.people.some((u) => u.id === post.author.id);
   const otherLabel =

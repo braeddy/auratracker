@@ -7,6 +7,7 @@ import { ChangeUsernamePage } from "./pages/ChangeUsernamePage";
 import { DeleteAccountPage } from "./pages/DeleteAccountPage";
 import { PrivacyPage } from "./pages/PrivacyPage";
 import { TermsPage } from "./pages/TermsPage";
+import { ArchivedPage } from "./pages/ArchivedPage";
 import { BlockedPage } from "./pages/BlockedPage";
 import { FriendsPage } from "./pages/FriendsPage";
 import { HomePage } from "./pages/HomePage";
@@ -74,6 +75,7 @@ export const router = createBrowserRouter([
               { path: "profilo/username", element: <ChangeUsernamePage /> },
               { path: "profilo/elimina", element: <DeleteAccountPage /> },
               { path: "profilo/bloccati", element: <BlockedPage /> },
+              { path: "profilo/archiviati", element: <ArchivedPage /> },
               { path: "impostazioni", element: <SettingsPage /> },
               { path: "classifica", element: <LeaderboardPage /> },
               // Dashboard admin (dalla 2.8.0): per chi non è admin è «Pagina non trovata».

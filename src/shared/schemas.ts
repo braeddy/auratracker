@@ -131,6 +131,11 @@ export const voteSchema = z.object({
   value: voteValueSchema,
 });
 
+/** Archivia (true) o rimette nel profilo (false) un tuo post (dalla 2.19.0). */
+export const archivePostSchema = z.object({
+  archived: z.boolean({ error: "Archiviare o no?" }),
+});
+
 export const commentSchema = z.object({
   body: trimmed(LIMITS.commentMax, "Commento"),
 });
@@ -169,7 +174,8 @@ export const markReadSchema = z.object({
 });
 
 // ---------------------------------------------------------------------------
-// Segnalazioni (dalla 2.16.0): post, commenti e persone. Il team le modera dalla dashboard admin.
+// Segnalazioni (dalla 2.16.0): post, commenti e persone; dalla 2.19.0 anche l'aura data da qualcuno su un post.
+// Il team le modera dalla dashboard admin.
 // ---------------------------------------------------------------------------
 
 export const REPORT_REASONS = {
@@ -180,18 +186,37 @@ export const REPORT_REASONS = {
   violenza: "Violenza o minacce",
   privacy: "Foto o dati personali senza permesso",
   spam: "Spam o account falso",
+  // per l'aura data (dalla 2.19.0)
+  dispetto: "Aura tolta per dispetto o vendetta",
+  gonfiata: "Aura gonfiata per un accordo tra amici",
+  esagerata: "Quantità esagerata per quello che è successo",
   altro: "Altro",
 } as const;
 export type ReportReason = keyof typeof REPORT_REASONS;
-export const REPORT_KINDS = ["post", "comment", "user"] as const;
+/** «vote» (dalla 2.19.0): l'aura che una persona (`targetId`) ha dato sul post `postId`. */
+export const REPORT_KINDS = ["post", "comment", "user", "vote"] as const;
 export type ReportKind = (typeof REPORT_KINDS)[number];
 
-export const reportSchema = z.object({
-  kind: z.enum(REPORT_KINDS, { error: "Cosa vuoi segnalare?" }),
-  targetId: z.string().min(1).max(64),
-  reason: z.enum(Object.keys(REPORT_REASONS) as [ReportReason, ...ReportReason[]], { error: "Scegli un motivo." }),
-  note: z.string().trim().max(500, { error: "Massimo 500 caratteri." }).optional().default(""),
-});
+/** I motivi che si possono scegliere per ogni cosa segnalata (in quest'ordine). */
+const CONTENT_REASONS: ReportReason[] = ["bullismo", "offensivo", "odio", "nudita", "violenza", "privacy", "spam", "altro"];
+export const REPORT_REASONS_BY_KIND: Record<ReportKind, ReportReason[]> = {
+  post: CONTENT_REASONS,
+  comment: CONTENT_REASONS,
+  user: CONTENT_REASONS,
+  vote: ["dispetto", "gonfiata", "esagerata", "bullismo", "spam", "altro"],
+};
+
+export const reportSchema = z
+  .object({
+    kind: z.enum(REPORT_KINDS, { error: "Cosa vuoi segnalare?" }),
+    targetId: z.string().min(1).max(64),
+    /** Solo per «vote»: il post su cui è stata data l'aura. */
+    postId: z.string().min(1).max(64).optional(),
+    reason: z.enum(Object.keys(REPORT_REASONS) as [ReportReason, ...ReportReason[]], { error: "Scegli un motivo." }),
+    note: z.string().trim().max(500, { error: "Massimo 500 caratteri." }).optional().default(""),
+  })
+  .refine((r) => r.kind !== "vote" || !!r.postId, { path: ["postId"], error: "Su quale post?" })
+  .refine((r) => REPORT_REASONS_BY_KIND[r.kind].includes(r.reason), { path: ["reason"], error: "Scegli un motivo." });
 export type ReportInput = z.input<typeof reportSchema>;
 
 /** Decisione del team su una segnalazione: togliere il contenuto, eliminare l'account o lasciare tutto com'è. */

@@ -97,6 +97,7 @@ export function ProfileSettingsPage() {
         <Section title="Account">
           <RowList>
             <RowLink to="/profilo/username" icon="🪪" title="Username" value={`@${me.username}`} />
+            <RowLink to="/profilo/archiviati" icon="🗂️" title="Post archiviati" detail="Li vedi solo tu" />
             <RowLink to="/profilo/bloccati" icon="🚫" title="Persone bloccate" />
             <RowButton onClick={() => logout.mutate()} disabled={logout.isPending} danger icon="🚪" title={logout.isPending ? "Uscita…" : "Esci"} />
             <RowButton onClick={() => navigate("/profilo/elimina")} danger icon="🗑️" title="Elimina account" />

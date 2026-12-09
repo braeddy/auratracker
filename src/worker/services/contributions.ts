@@ -176,3 +176,23 @@ export async function applyPendingContributions(db: D1Database, limit = 300) {
   for (const r of shares) await applyShares(db, r.post_id, r.user_id, Date.now());
   return results.length + shares.length;
 }
+
+/**
+ * Toglie l'aggiunta di `userId` sul post, come se la togliesse lui (dalla 2.19.0: la usa la moderazione quando
+ * una segnalazione dell'aura data viene accolta). Restituisce false se non c'era nessuna aggiunta.
+ */
+export async function removeContribution(db: D1Database, postId: string, userId: string, now = Date.now()): Promise<boolean> {
+  const vote = await db.prepare("SELECT value FROM feed_votes WHERE post_id = ? AND user_id = ?").bind(postId, userId).first<{ value: string }>();
+  if (!vote || vote.value === "0") return false;
+  const others = (await db.prepare("SELECT COUNT(*) AS n FROM feed_post_people WHERE post_id = ?").bind(postId).first<number>("n")) ?? 0;
+  if (others === 0) {
+    await db.prepare("UPDATE feed_votes SET value = '0', updated_at = ? WHERE post_id = ? AND user_id = ?").bind(now, postId, userId).run();
+  } else {
+    await db.batch([
+      db.prepare("DELETE FROM feed_votes WHERE post_id = ? AND user_id = ?").bind(postId, userId),
+      db.prepare("UPDATE feed_vote_shares SET value = '0', updated_at = ? WHERE post_id = ? AND voter_id = ?").bind(now, postId, userId),
+    ]);
+  }
+  await applyContribution(db, postId, userId, now);
+  return true;
+}

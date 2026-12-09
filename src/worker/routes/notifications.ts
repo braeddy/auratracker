@@ -34,7 +34,7 @@ notificationRoutes.get("/", async (c) => {
        LEFT JOIN users a ON a.id = n.actor_id
        LEFT JOIN feed_posts p ON p.id = n.post_id
        LEFT JOIN users t ON t.id = p.target_user_id
-      WHERE n.user_id = ?1 AND (n.post_id IS NULL OR (p.archived_at IS NULL AND p.audience <> 'close'))
+      WHERE n.user_id = ?1 AND (n.post_id IS NULL OR (p.archived_at IS NULL AND p.audience <> 'close' AND (p.hidden_at IS NULL OR p.author_id = ?1)))
         AND (n.actor_id IS NULL OR NOT ${blockedBetweenSql("n.actor_id", "?1")}) ${cursor ? "AND (n.created_at < ?2 OR (n.created_at = ?2 AND n.id < ?3))" : ""}
       ORDER BY n.created_at DESC, n.id DESC
       LIMIT ${PAGE_SIZE + 1}`,
@@ -77,7 +77,7 @@ notificationRoutes.get("/unread-count", async (c) => {
   // le notifiche dei post di prima dell'azzeramento non si vedono più (dalla 2.2.0), quindi non contano
   const row = await c.env.DB.prepare(
     `SELECT COUNT(*) AS n FROM ${ALL_NOTIFICATIONS} n LEFT JOIN feed_posts p ON p.id = n.post_id
-      WHERE n.user_id = ?1 AND n.read_at IS NULL AND (n.post_id IS NULL OR (p.archived_at IS NULL AND p.audience <> 'close'))
+      WHERE n.user_id = ?1 AND n.read_at IS NULL AND (n.post_id IS NULL OR (p.archived_at IS NULL AND p.audience <> 'close' AND (p.hidden_at IS NULL OR p.author_id = ?1)))
         AND (n.actor_id IS NULL OR NOT ${blockedBetweenSql("n.actor_id", "?1")})`,
   )
     .bind(c.get("user").id)

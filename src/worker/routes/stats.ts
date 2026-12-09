@@ -115,7 +115,7 @@ userProfileRoutes.get("/:userId/profile", async (c) => {
     const counts = await db
       .prepare(
         `SELECT (SELECT COUNT(*) FROM (${friendIdsSql("?1")})) AS friends,
-                (SELECT COUNT(*) FROM feed_posts p WHERE ${personSql("?1")} AND p.archived_at IS NULL AND p.audience <> 'close') AS about`,
+                (SELECT COUNT(*) FROM feed_posts p WHERE ${personSql("?1")} AND p.archived_at IS NULL AND p.hidden_at IS NULL AND p.audience <> 'close') AS about`,
       )
       .bind(userId)
       .first<{ friends: number; about: number }>();
@@ -157,8 +157,8 @@ userProfileRoutes.get("/:userId/profile", async (c) => {
   const counts = await db
     .prepare(
       `SELECT (SELECT COUNT(*) FROM (${friendIdsSql("?2")})) AS friends,
-              (SELECT COUNT(*) FROM feed_posts p WHERE ${personSql("?2")} AND ${VISIBLE_SQL}) AS about,
-              (SELECT COUNT(*) FROM feed_posts p WHERE ?2 = ?1 AND p.archived_at IS NULL AND p.author_id = ?2 AND NOT ${personSql("?2")}) AS written`,
+              (SELECT COUNT(*) FROM feed_posts p WHERE ${personSql("?2")} AND ${VISIBLE_SQL} AND p.hidden_at IS NULL) AS about,
+              (SELECT COUNT(*) FROM feed_posts p WHERE ?2 = ?1 AND p.archived_at IS NULL AND p.hidden_at IS NULL AND p.author_id = ?2 AND NOT ${personSql("?2")}) AS written`,
     )
     .bind(me.id, userId)
     .first<{ friends: number; about: number; written: number }>();

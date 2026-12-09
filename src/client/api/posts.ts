@@ -9,8 +9,10 @@ export const FEED_POLL_MS = 25_000;
 export const postKeys = {
   /** Feed della Home (tutti) o dei post su una persona (profilo). */
   feed: (user?: string) => ["feed", user ?? "all"] as const,
-  /** Post scritti da una persona (profilo, scheda «Scritti»). */
+  /** Post scritti da una persona (profilo, scheda «Fatti da te»). */
   written: (user: string) => ["feed", "author", user] as const,
+  /** I tuoi post archiviati (dalla 2.19.0). */
+  archived: ["feed", "archiviati"] as const,
   detail: (postId: string) => ["post", postId] as const,
   votes: (postId: string) => ["post", postId, "votes"] as const,
 };
@@ -31,6 +33,34 @@ export function useFeed(user?: string, by: "about" | "author" = "about", enabled
     initialPageParam: null as string | null,
     getNextPageParam: (last) => last.nextCursor,
     refetchInterval: user ? false : FEED_POLL_MS,
+  });
+}
+
+/** I tuoi post archiviati, che vedi solo tu (dalla 2.19.0). */
+export function useArchivedPosts() {
+  return useInfiniteQuery({
+    queryKey: postKeys.archived,
+    queryFn: ({ pageParam, signal }) => {
+      const qs = new URLSearchParams({ archiviati: "1" });
+      if (pageParam) qs.set("cursor", pageParam);
+      return get<Page<Post>>(`/feed?${qs}`, signal);
+    },
+    initialPageParam: null as string | null,
+    getNextPageParam: (last) => last.nextCursor,
+  });
+}
+
+/** Archivia un tuo post o lo rimette nel profilo: l'aura resta com'è. */
+export function useArchivePost() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ postId, archived }: { postId: string; archived: boolean }) => put<{ post: Post }>(`/posts/${postId}/archivio`, { archived }).then((r) => r.post),
+    onSuccess: (updated) => {
+      qc.setQueryData(postKeys.detail(updated.id), updated);
+      void qc.invalidateQueries({ queryKey: ["feed"] });
+      void qc.invalidateQueries({ queryKey: ["profile"] });
+      void qc.invalidateQueries({ queryKey: ["notifications"] });
+    },
   });
 }
 

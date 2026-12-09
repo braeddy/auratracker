@@ -102,6 +102,8 @@ export interface Post {
   canGive: boolean;
   /** Post di prima dell'azzeramento dell'aura: un ricordo, non conta più e non si dà più aura. */
   archived: boolean;
+  /** Archiviato dall'autore (dalla 2.19.0): lo vede solo lui, l'aura resta. Assente nei worker vecchi. */
+  hidden?: boolean;
   /** Solo per i post vecchi a votazione chiusa. */
   result: PostResult | null;
   reactions: ReactionCount[];
@@ -282,11 +284,12 @@ export interface AdminOverview {
 /** Una segnalazione nella dashboard admin (dalla 2.16.0). */
 export interface AdminReport {
   id: string;
-  kind: "post" | "comment" | "user";
+  /** «vote» (dalla 2.19.0): l'aura data da `targetUser` sul post `postId`. */
+  kind: "post" | "comment" | "user" | "vote";
   targetId: string;
   /** Il post da aprire: per un post è targetId, per un commento il post sotto cui sta. Null se non c'è più. */
   postId: string | null;
-  /** Il contenuto c'è ancora (post o commento non eliminato, persona ancora iscritta). */
+  /** Il contenuto c'è ancora (post o commento non eliminato, persona ancora iscritta, aura ancora data). */
   exists: boolean;
   reason: string;
   reasonLabel: string;

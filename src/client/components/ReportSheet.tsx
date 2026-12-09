@@ -1,19 +1,20 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { createPortal } from "react-dom";
 import { Link } from "react-router";
-import { REPORT_REASONS, type ReportKind, type ReportReason } from "../../shared/schemas";
+import { REPORT_REASONS, REPORT_REASONS_BY_KIND, type ReportKind, type ReportReason } from "../../shared/schemas";
 import { useReport } from "../api/reports";
 import { useToast } from "../lib/toast";
 import { CloseIcon } from "./icons";
 import { Button, ErrorBox, TextArea, cx } from "./ui";
 
-const WHAT: Record<ReportKind, string> = { post: "il post", comment: "il commento", user: "la persona" };
+const WHAT: Record<ReportKind, string> = { post: "il post", comment: "il commento", user: "la persona", vote: "l'aura" };
 
 /**
  * Foglio «Segnala» (dalla 2.16.0): motivo, nota facoltativa e invio. Il team la controlla entro 24 ore
  * dalla dashboard admin (lo dicono anche i Termini d'uso).
+ * Dalla 2.19.0 anche l'aura data da qualcuno (`kind="vote"`, `targetId` = chi l'ha data, `postId` = il post), con i suoi motivi.
  */
-export function ReportSheet({ kind, targetId, name, onClose }: { kind: ReportKind; targetId: string; name?: string; onClose: () => void }) {
+export function ReportSheet({ kind, targetId, postId, name, onClose }: { kind: ReportKind; targetId: string; postId?: string; name?: string; onClose: () => void }) {
   const [reason, setReason] = useState<ReportReason | null>(null);
   const [note, setNote] = useState("");
   const report = useReport();
@@ -29,7 +30,7 @@ export function ReportSheet({ kind, targetId, name, onClose }: { kind: ReportKin
     e.preventDefault();
     if (!reason) return;
     report.mutate(
-      { kind, targetId, reason, note: note.trim() },
+      { kind, targetId, ...(postId ? { postId } : {}), reason, note: note.trim() },
       {
         onSuccess: (r) => {
           toast({ message: r.created ? "Grazie: la controlliamo entro 24 ore." : "L'avevi già segnalato: la stiamo controllando." });
@@ -55,15 +56,19 @@ export function ReportSheet({ kind, targetId, name, onClose }: { kind: ReportKin
             <CloseIcon className="size-5" />
           </button>
         </div>
-        <p className="mb-4 text-base text-muted">Chi è segnalato non saprà che sei tu. Il team controlla entro 24 ore e toglie quello che va contro i Termini d'uso.</p>
+        <p className="mb-4 text-base text-muted">
+          {kind === "vote"
+            ? "Chi è segnalato non saprà che sei tu. Il team controlla entro 24 ore e, se l'aura non è giusta, la toglie."
+            : "Chi è segnalato non saprà che sei tu. Il team controlla entro 24 ore e toglie quello che va contro i Termini d'uso."}
+        </p>
 
         <fieldset>
           <legend className="mb-2 text-base font-semibold">Perché?</legend>
           <div className="overflow-hidden rounded-2xl bg-card">
-            {(Object.entries(REPORT_REASONS) as [ReportReason, string][]).map(([key, label], i) => (
+            {REPORT_REASONS_BY_KIND[kind].map((key, i) => (
               <label key={key} className={cx("flex min-h-12 cursor-pointer items-center gap-3 px-4 py-1.5 text-base", i > 0 && "border-t border-line")}>
                 <input type="radio" name="reason" value={key} checked={reason === key} onChange={() => setReason(key)} className="size-5 accent-brand" />
-                {label}
+                {REPORT_REASONS[key]}
               </label>
             ))}
           </div>

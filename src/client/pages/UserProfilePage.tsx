@@ -10,7 +10,7 @@ import { AuraChart } from "../components/AuraChart";
 import { AuraNumber } from "../components/AuraNumber";
 import { Avatar } from "../components/Avatar";
 import { HeroLabel, heroNumberClass } from "../components/Hero";
-import { BlockIcon, ChevronRightIcon, FlagIcon, SettingsIcon } from "../components/icons";
+import { ArchiveIcon, BlockIcon, ChevronRightIcon, FlagIcon, SettingsIcon } from "../components/icons";
 import { ReportSheet } from "../components/ReportSheet";
 import { useToast } from "../lib/toast";
 import { LoadMore } from "../components/InfiniteList";
@@ -39,7 +39,7 @@ export function MyProfilePage() {
 }
 
 /**
- * Profilo come in un social: foto, nome, aura e i numeri (post, amici e, solo nel tuo, scritti) nel riquadro scuro,
+ * Profilo come in un social: foto, nome, aura e i numeri (post, amici e, solo nel tuo, fatti da te) nel riquadro scuro,
  * poi i post che riguardano la persona, quelli che hai scritto tu (solo nel tuo profilo) e l'andamento dell'aura.
  * Chi non è amico (dalla 2.14.0) vede solo il riquadro scuro e «Profilo privato».
  */
@@ -71,7 +71,7 @@ function ProfileView({ userId }: { userId: string }) {
   const p = profile.data;
   const isMe = p.friendship === "self";
   const first = p.user.displayName.split(" ")[0]!;
-  // «Scritti» c'è solo nel tuo profilo (dalla 2.1.0): i post scritti dagli altri restano loro
+  // «Fatti da te» (prima «Scritti») c'è solo nel tuo profilo (dalla 2.1.0): i post scritti dagli altri restano loro
   const shown: Tab = !isMe && tab === "scritti" ? "su" : tab;
 
   return (
@@ -104,7 +104,8 @@ function ProfileView({ userId }: { userId: string }) {
                 onChange={setTab}
                 options={[
                   { value: "su", label: isMe ? "Su di te" : `Su ${first}` },
-                  ...(isMe ? [{ value: "scritti" as const, label: "Scritti" }] : []),
+                  // «Fatti da te» (dalla 2.19.0, prima «Scritti»); ?vista=scritti resta per i link vecchi
+                  ...(isMe ? [{ value: "scritti" as const, label: "Fatti da te" }] : []),
                   { value: "aura", label: "Aura" },
                 ]}
               />
@@ -118,7 +119,7 @@ function ProfileView({ userId }: { userId: string }) {
                 by={shown === "scritti" ? "author" : "about"}
                 empty={
                   shown === "scritti"
-                    ? { emoji: "✍️", title: "Non hai ancora scritto post", text: "Tocca + e racconta cosa ha combinato un tuo amico." }
+                    ? { emoji: "✍️", title: "Non hai ancora fatto post", text: "Tocca + e racconta cosa ha combinato un tuo amico." }
                     : isMe
                       ? { emoji: "🫙", title: "Ancora nessun post su di te", text: "Quando un amico scrive su di te, lo trovi qui." }
                       : {
@@ -128,6 +129,13 @@ function ProfileView({ userId }: { userId: string }) {
                         }
                 }
               />
+            )}
+            {shown === "scritti" && (
+              <Link to="/profilo/archiviati" className="mt-4 flex min-h-12 items-center gap-3 rounded-2xl bg-card px-4 py-2 font-semibold hover:bg-fill/60 active:bg-fill">
+                <ArchiveIcon className="size-5 text-muted" />
+                <span className="flex-1">Archiviati</span>
+                <ChevronRightIcon className="size-5 text-muted" />
+              </Link>
             )}
           </>
         )}
@@ -225,8 +233,8 @@ function ProfileHero({ p, first, onTab }: { p: UserProfile; first: string; onTab
           <div className={cx(tile, "hover:bg-white/10 active:scale-100")}>{stat(p.friendsCount, p.friendsCount === 1 ? "amico" : "amici")}</div>
         )}
         {isMe && (
-          <button type="button" className={tile} onClick={() => onTab("scritti")} aria-label={`${p.postsWrittenCount} post scritti`}>
-            {stat(p.postsWrittenCount, p.postsWrittenCount === 1 ? "scritto" : "scritti")}
+          <button type="button" className={tile} onClick={() => onTab("scritti")} aria-label={`${p.postsWrittenCount} post fatti da te`}>
+            {stat(p.postsWrittenCount, "fatti da te")}
           </button>
         )}
       </div>
@@ -310,7 +318,7 @@ function PostsTab({ userId, by, empty }: { userId: string; by: "about" | "author
   const posts = useFeed(userId, by);
   const list = posts.data?.pages.flatMap((pg) => pg.items) ?? [];
   return (
-    <section aria-label={by === "author" ? "Post scritti" : "Post che lo riguardano"}>
+    <section aria-label={by === "author" ? "Post fatti da te" : "Post che lo riguardano"}>
       {posts.isPending && (
         <div className="grid place-items-center py-10">
           <Spinner className="text-brand-ink" />

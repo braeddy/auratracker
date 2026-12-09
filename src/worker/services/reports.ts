@@ -1,8 +1,10 @@
+import { formatFull } from "../../shared/aura";
 import { REPORT_REASONS, type ReportInput, type ReportReason } from "../../shared/schemas";
 import type { AdminReport } from "../../shared/types";
 import { ApiError } from "../lib/errors";
 import { toUserPublic, type UserRow } from "../types";
 import { deleteAccount } from "./accountDelete";
+import { removeContribution } from "./contributions";
 import { blockDirection } from "./friends";
 import { deletePost } from "./postDelete";
 import { requireVisiblePost } from "./posts";
@@ -12,6 +14,8 @@ import { escapeHtml, sendTelegram } from "./telegram";
  * Segnalazioni (dalla 2.16.0; le chiedono Apple, regola 1.2, e Google per i contenuti degli utenti).
  * Chiunque può segnalare un post o un commento che vede, o una persona. Il team riceve subito un avviso su Telegram
  * e decide dalla dashboard admin: togliere il contenuto, eliminare l'account o lasciare tutto com'è.
+ * Dalla 2.19.0 si segnala anche l'aura data da qualcuno su un post («vote»): nel database è una segnalazione della
+ * persona (kind 'user', il CHECK della 0017 non si cambia) con `vote_post_id`; «Togli» le toglie quell'aura.
  */
 
 const SNAPSHOT_MAX = 600;
@@ -21,15 +25,34 @@ const clip = (s: string) => (s.length > SNAPSHOT_MAX ? `${s.slice(0, SNAPSHOT_MA
 export async function createReport(
   env: Env,
   meId: string,
-  input: Required<Pick<ReportInput, "kind" | "targetId" | "reason">> & { note: string },
+  input: Required<Pick<ReportInput, "kind" | "targetId" | "reason">> & { note: string; postId?: string },
   waitUntil: (p: Promise<unknown>) => void,
 ): Promise<boolean> {
   const db = env.DB;
   let targetUserId: string;
   let snapshot: string;
   let what: string;
+  let votePostId: string | null = null;
 
-  if (input.kind === "post") {
+  if (input.kind === "vote") {
+    if (!input.postId) throw new ApiError("VALIDATION", "Su quale post?");
+    if (input.targetId === meId) throw new ApiError("VALIDATION", "Non puoi segnalare la tua aura.");
+    const post = await requireVisiblePost(db, meId, input.postId);
+    const row = await db
+      .prepare(
+        `SELECT v.value, u.display_name, u.username, p.body, t.display_name AS t_name
+           FROM feed_votes v JOIN users u ON u.id = v.user_id JOIN feed_posts p ON p.id = v.post_id JOIN users t ON t.id = p.target_user_id
+          WHERE v.post_id = ? AND v.user_id = ?`,
+      )
+      .bind(post.id, input.targetId)
+      .first<{ value: string; display_name: string; username: string; body: string; t_name: string }>();
+    if (!row || row.value === "0") throw new ApiError("NOT_FOUND", "Quest'aura non c'è più.");
+    if ((await blockDirection(db, meId, input.targetId)) === "theirs") throw new ApiError("NOT_FOUND", "Utente non trovato.");
+    targetUserId = input.targetId;
+    votePostId = post.id;
+    snapshot = clip(`${formatFull(row.value, true)} aura sul post su ${row.t_name}${row.body ? `: «${row.body}»` : ""}`);
+    what = `l'aura data da ${row.display_name} (@${row.username}): ${formatFull(row.value, true)}`;
+  } else if (input.kind === "post") {
     const post = await requireVisiblePost(db, meId, input.targetId);
     const row = await db
       .prepare("SELECT p.body, p.image_key, u.display_name, u.username FROM feed_posts p JOIN users u ON u.id = p.author_id WHERE p.id = ?")
@@ -59,19 +82,20 @@ export async function createReport(
     what = `il profilo di ${row.display_name} (@${row.username})`;
   }
 
+  const kind = input.kind === "vote" ? "user" : input.kind;
   const already = await db
-    .prepare("SELECT 1 FROM reports WHERE reporter_id = ? AND kind = ? AND target_id = ? AND status = 'open'")
-    .bind(meId, input.kind, input.targetId)
+    .prepare("SELECT 1 FROM reports WHERE reporter_id = ? AND kind = ? AND target_id = ? AND vote_post_id IS ? AND status = 'open'")
+    .bind(meId, kind, input.targetId, votePostId)
     .first();
   if (already) return false;
 
   const now = Date.now();
   await db
     .prepare(
-      `INSERT INTO reports (id, reporter_id, kind, target_id, target_user_id, reason, note, snapshot, created_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      `INSERT INTO reports (id, reporter_id, kind, target_id, target_user_id, reason, note, snapshot, created_at, vote_post_id)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     )
-    .bind(crypto.randomUUID(), meId, input.kind, input.targetId, targetUserId, input.reason, input.note, snapshot, now)
+    .bind(crypto.randomUUID(), meId, kind, input.targetId, targetUserId, input.reason, input.note, snapshot, now, votePostId)
     .run();
 
   // Avviso al team (se il bot è configurato): va guardata entro 24 ore, come dicono i termini d'uso.
@@ -87,7 +111,9 @@ export async function createReport(
 
 interface ReportRow {
   id: string;
-  kind: AdminReport["kind"];
+  kind: "post" | "comment" | "user";
+  vote_post_id: string | null;
+  vote_exists: number;
   target_id: string;
   reason: string;
   note: string;
@@ -112,14 +138,16 @@ interface ReportRow {
 export async function listReports(db: D1Database, open: boolean): Promise<AdminReport[]> {
   const { results } = await db
     .prepare(
-      `SELECT r.id, r.kind, r.target_id, r.reason, r.note, r.snapshot, r.status, r.created_at, r.resolved_at, r.resolved_by,
+      `SELECT r.id, r.kind, r.vote_post_id, r.target_id, r.reason, r.note, r.snapshot, r.status, r.created_at, r.resolved_at, r.resolved_by,
               ru.id AS r_id, ru.username AS r_username, ru.display_name AS r_display_name, ru.avatar_key AS r_avatar_key,
               tu.id AS t_id, tu.username AS t_username, tu.display_name AS t_display_name, tu.avatar_key AS t_avatar_key,
               CASE r.kind
                 WHEN 'post' THEN (SELECT p.id FROM feed_posts p WHERE p.id = r.target_id)
                 WHEN 'comment' THEN (SELECT c.post_id FROM feed_comments c WHERE c.id = r.target_id)
+                ELSE (SELECT p.id FROM feed_posts p WHERE p.id = r.vote_post_id)
               END AS post_id,
-              (SELECT COUNT(*) FROM reports o WHERE o.kind = r.kind AND o.target_id = r.target_id AND o.status = 'open') AS same_target
+              EXISTS (SELECT 1 FROM feed_votes v WHERE v.post_id = r.vote_post_id AND v.user_id = r.target_id AND v.value <> '0') AS vote_exists,
+              (SELECT COUNT(*) FROM reports o WHERE o.kind = r.kind AND o.target_id = r.target_id AND o.vote_post_id IS r.vote_post_id AND o.status = 'open') AS same_target
          FROM reports r
          LEFT JOIN users ru ON ru.id = r.reporter_id
          LEFT JOIN users tu ON tu.id = r.target_user_id
@@ -132,10 +160,10 @@ export async function listReports(db: D1Database, open: boolean): Promise<AdminR
     id ? toUserPublic({ id, username: username!, display_name: name!, avatar_key: avatar } satisfies UserRow) : null;
   return results.map((r) => ({
     id: r.id,
-    kind: r.kind,
+    kind: r.vote_post_id ? "vote" : r.kind,
     targetId: r.target_id,
     postId: r.post_id,
-    exists: r.kind === "user" ? r.t_id !== null : r.post_id !== null,
+    exists: r.vote_post_id ? r.vote_exists === 1 : r.kind === "user" ? r.t_id !== null : r.post_id !== null,
     reason: r.reason,
     reasonLabel: REPORT_REASONS[r.reason as ReportReason] ?? r.reason,
     note: r.note,
@@ -168,14 +196,16 @@ export async function resolveReport(
 ) {
   const db = env.DB;
   const report = await db
-    .prepare("SELECT id, kind, target_id, target_user_id, status FROM reports WHERE id = ?")
+    .prepare("SELECT id, kind, target_id, target_user_id, vote_post_id, status FROM reports WHERE id = ?")
     .bind(reportId)
-    .first<{ id: string; kind: AdminReport["kind"]; target_id: string; target_user_id: string | null; status: string }>();
+    .first<{ id: string; kind: "post" | "comment" | "user"; target_id: string; target_user_id: string | null; vote_post_id: string | null; status: string }>();
   if (!report) throw new ApiError("NOT_FOUND", "Segnalazione non trovata.");
   const now = Date.now();
 
   if (action === "remove") {
-    if (report.kind === "post") await deletePost(env, report.target_id, waitUntil);
+    // l'aura data (dalla 2.19.0): si toglie come se la togliesse lui; se non c'è più, resta solo da chiudere
+    if (report.vote_post_id) await removeContribution(db, report.vote_post_id, report.target_id, now);
+    else if (report.kind === "post") await deletePost(env, report.target_id, waitUntil);
     else if (report.kind === "comment") await db.prepare("DELETE FROM feed_comments WHERE id = ?").bind(report.target_id).run();
     else throw new ApiError("VALIDATION", "Una persona non si toglie: puoi eliminare il suo account o ignorare.");
   } else if (action === "delete_account") {
@@ -188,8 +218,8 @@ export async function resolveReport(
   await db
     .prepare(
       `UPDATE reports SET status = ?1, resolved_at = ?2, resolved_by = ?3
-        WHERE status = 'open' AND (id = ?4 OR (kind = ?5 AND target_id = ?6) ${action === "delete_account" ? "OR target_user_id = ?7" : ""})`,
+        WHERE status = 'open' AND (id = ?4 OR (kind = ?5 AND target_id = ?6 AND vote_post_id IS ?7) ${action === "delete_account" ? "OR target_user_id = ?8" : ""})`,
     )
-    .bind(status, now, admin.displayName, report.id, report.kind, report.target_id, ...(action === "delete_account" ? [report.target_user_id] : []))
+    .bind(status, now, admin.displayName, report.id, report.kind, report.target_id, report.vote_post_id, ...(action === "delete_account" ? [report.target_user_id] : []))
     .run();
 }

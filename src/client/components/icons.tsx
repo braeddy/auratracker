@@ -55,4 +55,6 @@ export const SearchIcon = (p: P) => (<svg {...base} {...p}><circle cx="11" cy="1
 export const StarIcon = (p: P) => (<svg {...base} {...p}><path d="M12 3.2l2.75 5.6 6.15.9-4.45 4.35 1.05 6.15L12 17.3l-5.5 2.9 1.05-6.15L3.1 9.7l6.15-.9z" /></svg>);
 export const SparkIcon = (p: P) => (<svg {...base} {...p}><path d="M12 3l1.9 5.6L19.5 10l-5.6 1.9L12 17.5l-1.9-5.6L4.5 10l5.6-1.4z" /><path d="M19 15v4M17 17h4" /></svg>);
 export const FlagIcon = (p: P) => (<svg {...base} {...p}><path d="M5 21V4M5 4h11l-2 4 2 4H5" /></svg>);
+/** Scatola dell'archivio: archiviare un post e «Archiviati» (dalla 2.19.0). */
+export const ArchiveIcon = (p: P) => (<svg {...base} {...p}><rect x="2.5" y="3.5" width="19" height="5" rx="1.5" /><path d="M4.5 8.5V19a1.5 1.5 0 0 0 1.5 1.5h12a1.5 1.5 0 0 0 1.5-1.5V8.5M10 12.5h4" /></svg>);
 export const BlockIcon = (p: P) => (<svg {...base} {...p}><circle cx="12" cy="12" r="9" /><path d="m5.7 5.7 12.6 12.6" /></svg>);

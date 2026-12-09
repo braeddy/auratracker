@@ -2,7 +2,7 @@ import { joinNames } from "../../shared/people";
 import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router";
 import { useMarkMentionsSeen, useMarkPostSeen } from "../api/notifications";
-import { useDeletePost, useGivers, usePost } from "../api/posts";
+import { useArchivePost, useDeletePost, useGivers, usePost } from "../api/posts";
 import { AuraNumber } from "../components/AuraNumber";
 import { Avatar } from "../components/Avatar";
 import { Comments } from "../components/Comments";
@@ -11,9 +11,10 @@ import { AuraSummary, GiveArea, PostHeader } from "../components/PostCard";
 import { PostMedia } from "../components/PostMedia";
 import { ReactionBar } from "../components/ReactionBar";
 import { ReportSheet } from "../components/ReportSheet";
-import { FlagIcon } from "../components/icons";
+import { ArchiveIcon, FlagIcon } from "../components/icons";
 import { Button, ErrorBox, FullScreenSpinner, Page, Section, Spinner, TopBar, cx } from "../components/ui";
 import { useCurrentUser } from "../lib/currentUser";
+import { useToast } from "../lib/toast";
 
 export function PostPage() {
   const { postId = "" } = useParams();
@@ -22,7 +23,11 @@ export function PostPage() {
   const me = useCurrentUser();
   const remove = useDeletePost();
   const navigate = useNavigate();
+  const archive = useArchivePost();
+  const toast = useToast();
   const [reporting, setReporting] = useState(false);
+  // segnalare l'aura data da qualcuno (dalla 2.19.0)
+  const [reportingVote, setReportingVote] = useState<{ id: string; name: string } | null>(null);
   // aperto il post, le sue notifiche sono lette anche senza passare dalla campanella
   const markSeen = useMarkPostSeen();
   const loaded = post.isSuccess;
@@ -44,11 +49,29 @@ export function PostPage() {
 
   const p = post.data;
   const total = BigInt(p.auraTotal);
+  const isAuthor = p.author.id === me.id;
+  const setArchived = (archived: boolean) =>
+    archive.mutate(
+      { postId: p.id, archived },
+      {
+        onSuccess: () =>
+          toast({ message: archived ? "Post archiviato: ora lo vedi solo tu, nel profilo sotto «Archiviati»." : "Post rimesso nel profilo: lo vedono di nuovo tutti." }),
+      },
+    );
 
   return (
     <>
       <TopBar title="Post" back="/" />
       <Page>
+        {p.hidden && (
+          <div role="status" className="mb-4 flex items-start gap-3 rounded-2xl bg-card p-4">
+            <ArchiveIcon className="mt-0.5 size-5 shrink-0 text-muted" />
+            <div className="min-w-0 flex-1">
+              <p className="font-semibold">Post archiviato</p>
+              <p className="text-base text-muted">Lo vedi solo tu. L'aura che ha portato resta, ma nessuno può darne altra.</p>
+            </div>
+          </div>
+        )}
         <Hero>
           <PostHeader post={p} onDark />
           <div className="mt-5">
@@ -103,27 +126,48 @@ export function PostPage() {
             {votes.data?.length === 0 && <p className="px-1 text-base text-muted">Ancora nessuno.</p>}
             {votes.data && votes.data.length > 0 && (
               <div className="divide-y divide-line overflow-hidden rounded-2xl bg-card">
-                {votes.data.map((v) => (
-                  <Link key={v.user.id} to={`/u/${v.user.id}`} className="flex min-h-14 items-center gap-3 px-4 py-3 hover:bg-fill/60 active:bg-fill">
-                    <Avatar user={v.user} size={36} />
-                    <span className="min-w-0 flex-1 font-semibold break-words">{v.user.displayName}</span>
-                    <AuraNumber value={v.value} signed colored className="max-w-[55%] text-right text-lg" />
-                  </Link>
-                ))}
+                {votes.data.map((v) => {
+                  // l'aura degli altri si può segnalare (dalla 2.19.0): dispetti, accordi, quantità esagerate
+                  const canReport = v.user.id !== me.id && v.value !== "0" && p.status === "open";
+                  return (
+                    <div key={v.user.id} className="flex items-center">
+                      <Link to={`/u/${v.user.id}`} className={cx("flex min-h-14 min-w-0 flex-1 items-center gap-3 py-3 pl-4 hover:bg-fill/60 active:bg-fill", canReport ? "pr-1" : "pr-4")}>
+                        <Avatar user={v.user} size={36} />
+                        <span className="min-w-0 flex-1 font-semibold break-words">{v.user.displayName}</span>
+                        <AuraNumber value={v.value} signed colored className="max-w-[55%] text-right text-lg" />
+                      </Link>
+                      {canReport && (
+                        <button
+                          type="button"
+                          aria-label={`Segnala l'aura data da ${v.user.displayName}`}
+                          className="mr-1 grid size-11 shrink-0 place-items-center rounded-full text-muted/70 hover:bg-fill"
+                          onClick={() => setReportingVote({ id: v.user.id, name: v.user.displayName })}
+                        >
+                          <FlagIcon className="size-[1.125rem]" />
+                        </button>
+                      )}
+                    </div>
+                  );
+                })}
               </div>
             )}
           </Section>
         )}
 
-        <Comments post={p} canModerate={p.author.id === me.id} />
+        <Comments post={p} canModerate={isAuthor} />
 
-        {p.author.id === me.id && (
+        {isAuthor && (
           <Section>
-            {remove.error && (
+            {(remove.error || archive.error) && (
               <div className="mb-2">
-                <ErrorBox error={remove.error} />
+                <ErrorBox error={remove.error ?? archive.error} />
               </div>
             )}
+            {/* archiviare invece di eliminare (dalla 2.19.0): il post sparisce per gli altri, l'aura resta */}
+            <Button variant="secondary" className="mb-2 w-full" loading={archive.isPending} onClick={() => setArchived(!p.hidden)}>
+              <ArchiveIcon className="size-5" />
+              {p.hidden ? "Rimetti nel profilo" : "Archivia post"}
+            </Button>
             <Button
               variant="danger"
               className="w-full"
@@ -131,8 +175,8 @@ export function PostPage() {
               onClick={() => {
                 const msg =
                   p.auraTotal !== "0"
-                    ? `Eliminare il post? L'aura che ha portato a ${joinNames(p.people.map((u) => u.displayName))} viene tolta, insieme a commenti e reazioni. Non si può annullare.`
-                    : "Eliminare il post? Spariscono anche commenti e reazioni. Non si può annullare.";
+                    ? `Eliminare il post? L'aura che ha portato a ${joinNames(p.people.map((u) => u.displayName))} viene tolta, insieme a commenti e reazioni. Non si può annullare.\n\nSe vuoi solo nasconderlo, archivialo: l'aura resta.`
+                    : "Eliminare il post? Spariscono anche commenti e reazioni. Non si può annullare.\n\nSe vuoi solo nasconderlo, archivialo.";
                 if (confirm(msg)) remove.mutate(p.id, { onSuccess: () => navigate("/", { replace: true }) });
               }}
             >
@@ -142,7 +186,7 @@ export function PostPage() {
         )}
 
         {/* segnalare un post (dalla 2.16.0): non il proprio */}
-        {p.author.id !== me.id && (
+        {!isAuthor && (
           <div className="mt-2 flex justify-center">
             <button type="button" onClick={() => setReporting(true)} className="inline-flex min-h-11 items-center gap-2 rounded-full px-4 text-base font-semibold text-muted hover:bg-fill">
               <FlagIcon className="size-5" />
@@ -151,6 +195,7 @@ export function PostPage() {
           </div>
         )}
         {reporting && <ReportSheet kind="post" targetId={p.id} name={p.author.displayName} onClose={() => setReporting(false)} />}
+        {reportingVote && <ReportSheet kind="vote" targetId={reportingVote.id} postId={p.id} name={reportingVote.name} onClose={() => setReportingVote(null)} />}
       </Page>
     </>
   );

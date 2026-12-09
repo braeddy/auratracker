@@ -43,9 +43,12 @@ const blockedWithPostSql = (viewer: string) =>
  * Dalla 2.1.0 non più gli amici di chi l'ha scritto: un post su Marco lo vedono gli amici di Marco.
  * In più chi era tra gli aventi diritto delle vecchie votazioni (post copiati dai gruppi).
  * Dalla 2.16.0 gli altri (amici delle persone) non lo vedono se hanno un blocco con l'autore o con una persona.
+ * Dalla 2.19.0 un post archiviato dall'autore (`hidden_at`) lo vede solo l'autore; feed e numeri lo escludono anche per lui
+ * (`NOT_HIDDEN_SQL`), tranne l'elenco «Archiviati».
  * SQL booleano sul post con alias `p`; ?1 = utente che guarda.
  */
-export const VISIBLE_SQL = `(p.archived_at IS NULL AND p.audience <> 'close' AND (p.author_id = ?1 OR ${personSql("?1")}
+export const NOT_HIDDEN_SQL = "p.hidden_at IS NULL";
+export const VISIBLE_SQL = `(p.archived_at IS NULL AND p.audience <> 'close' AND (p.hidden_at IS NULL OR p.author_id = ?1) AND (p.author_id = ?1 OR ${personSql("?1")}
    OR ((${FRIEND_OF_A_PERSON_SQL}
         OR EXISTS (SELECT 1 FROM feed_post_voters fv WHERE fv.post_id = p.id AND fv.user_id = ?1))
        AND NOT ${blockedWithPostSql("?1")})))`;
@@ -64,6 +67,7 @@ interface PostRow {
   status: PostStatus;
   created_at: number;
   archived_at: number | null;
+  hidden_at: number | null;
   result_avg: string | null;
   result_voters: number | null;
   result_min: string | null;
@@ -86,7 +90,7 @@ interface PostRow {
 
 /** SELECT dei post con tutto il necessario per la scheda. ?1 = id dell'utente corrente. */
 const POST_SELECT = `
-  SELECT p.id, p.body, p.image_key, p.proposed_value, p.status, p.created_at, p.archived_at,
+  SELECT p.id, p.body, p.image_key, p.proposed_value, p.status, p.created_at, p.archived_at, p.hidden_at,
          p.result_avg, p.result_voters, p.result_min, p.result_max,
          a.id AS a_id, a.username AS a_username, a.display_name AS a_display_name, a.avatar_key AS a_avatar_key,
          t.id AS t_id, t.username AS t_username, t.display_name AS t_display_name, t.avatar_key AS t_avatar_key,
@@ -126,8 +130,9 @@ function serialize(r: PostRow, reactions: ReactionCount[], extra: ExtraPerson[],
     auraTotal: open ? (r.given_total ?? "0") : (r.result_avg ?? "0"),
     giversCount: open ? r.givers_count : (r.result_voters ?? r.givers_count),
     myAura: r.my_vote,
-    canGive: open && r.archived_at === null && recipientIds.length > 0,
+    canGive: open && r.archived_at === null && r.hidden_at === null && recipientIds.length > 0,
     archived: r.archived_at !== null,
+    hidden: r.hidden_at !== null,
     result:
       r.status === "closed" && r.result_avg !== null
         ? { avg: r.result_avg, voters: r.result_voters ?? 0, min: r.result_min ?? "0", max: r.result_max ?? "0" }
@@ -212,9 +217,9 @@ export async function getPost(db: D1Database, meId: string, postId: string): Pro
 /** Il post esiste e l'utente può vederlo, altrimenti 404 (non diciamo se esiste). */
 export async function requireVisiblePost(db: D1Database, meId: string, postId: string) {
   const row = await db
-    .prepare(`SELECT p.id, p.author_id, p.target_user_id, p.status, p.archived_at FROM feed_posts p WHERE p.id = ?2 AND ${VISIBLE_SQL}`)
+    .prepare(`SELECT p.id, p.author_id, p.target_user_id, p.status, p.archived_at, p.hidden_at FROM feed_posts p WHERE p.id = ?2 AND ${VISIBLE_SQL}`)
     .bind(meId, postId)
-    .first<{ id: string; author_id: string; target_user_id: string; status: PostStatus; archived_at: number | null }>();
+    .first<{ id: string; author_id: string; target_user_id: string; status: PostStatus; archived_at: number | null; hidden_at: number | null }>();
   if (!row) throw new ApiError("NOT_FOUND", "Post non trovato.");
   return row;
 }
