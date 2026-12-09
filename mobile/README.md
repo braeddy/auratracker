@@ -1,6 +1,6 @@
 # AuraTracker per iPhone e Android
 
-App nativa di AuraTracker (Expo SDK 58, Expo Router, TypeScript). Le regole del progetto stanno in `../CLAUDE.md` (sezione «App mobile») e `../STILE-AURA.md`; il codice comune con il server è in `../src/shared` (alias `@shared/*`).
+App nativa di AuraTracker (Expo SDK 58, Expo Router, TypeScript). Le regole del progetto stanno in `../CLAUDE.md`, `../docs/app-mobile.md` e `../STILE-AURA.md`; il codice comune con il server è in `../src/shared` (alias `@shared/*`).
 
 ```bash
 npm install                 # la prima volta
