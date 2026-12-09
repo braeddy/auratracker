@@ -9,6 +9,15 @@ export const APP_VERSION: string = appJson.expo.version;
  */
 export const APP_CHANGELOG: Array<{ version: string; date: string; items: string[] }> = [
   {
+    version: "0.14.0",
+    date: "2026-12-09",
+    items: [
+      "🗂️ I tuoi post si possono archiviare invece di eliminarli: spariscono per gli altri, l'aura che hanno portato resta. Li ritrovi nel profilo sotto «Archiviati» e puoi rimetterli quando vuoi.",
+      "🚩 Se qualcuno dà un'aura che non ti torna (un dispetto, un accordo tra amici, una quantità esagerata) puoi segnalarla con la bandierina accanto al suo nome in «Chi ha dato aura».",
+      "✍️ Nel tuo profilo la scheda «Scritti» ora si chiama «Fatti da te».",
+    ],
+  },
+  {
     version: "0.13.5",
     date: "2026-12-09",
     items: [

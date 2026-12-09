@@ -429,6 +429,8 @@ export function GiveArea({ post, primary = false }: { post: Post; primary?: bool
   const [editing, setEditing] = useState(false);
   const give = useGiveAura(post.id);
   if (post.status !== "open") return null;
+  // archiviato (dalla 0.14.0): nessuno può dare aura, lo dice il riquadro in cima alla pagina
+  if (post.hidden) return null;
   if (!post.canGive) {
     const text = post.people.some((u) => u.id === me.id)
       ? post.people.length > 1

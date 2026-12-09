@@ -4,7 +4,7 @@ import { router } from "expo-router";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Alert, Animated, Pressable, View } from "react-native";
 import { AuraChart } from "./aura-chart";
-import { BlockIcon, ChevronRightIcon, FlagIcon } from "./icons";
+import { ArchiveIcon, BlockIcon, ChevronRightIcon, FlagIcon } from "./icons";
 import { QuietButton, ReportSheet } from "./report-sheet";
 import { MediaViewer } from "./media-viewer";
 import { AuraNumber } from "./post-card";
@@ -20,14 +20,14 @@ import { font, hero, useColors } from "@/theme/colors";
 export type ProfileTab = "su" | "scritti" | "aura";
 
 /**
- * Il contenuto del profilo, come ProfileView della webapp: il riquadro scuro, poi «Su …», «Scritti» (solo nel tuo)
+ * Il contenuto del profilo, come ProfileView della webapp: il riquadro scuro, poi «Su …», «Fatti da te» (solo nel tuo; era «Scritti» fino alla 0.13.5)
  * e «Aura» (grafico e record). Chi non è amico vede solo il riquadro e «Profilo privato» (dalla webapp 2.14.0).
  */
 export function ProfileBody({ p }: { p: UserProfile }) {
   const isMe = p.friendship === "self";
   const first = p.user.displayName.split(" ")[0]!;
   const [tab, setTab] = useState<ProfileTab>("su");
-  // «Scritti» c'è solo nel tuo profilo
+  // «Fatti da te» c'è solo nel tuo profilo
   const shown: ProfileTab = !isMe && tab === "scritti" ? "su" : tab;
 
   return (
@@ -43,7 +43,7 @@ export function ProfileBody({ p }: { p: UserProfile }) {
             onChange={setTab}
             options={[
               { value: "su", label: isMe ? "Su di te" : `Su ${first}` },
-              ...(isMe ? [{ value: "scritti" as const, label: "Scritti" }] : []),
+              ...(isMe ? [{ value: "scritti" as const, label: "Fatti da te" }] : []),
               { value: "aura", label: "Aura" },
             ]}
           />
@@ -123,7 +123,7 @@ function ProfileHero({ p, first, onTab }: { p: UserProfile; first: string; onTab
       <View style={{ marginTop: 20, flexDirection: "row", gap: 8 }}>
         {stat(p.postsAboutCount, "post", p.isPrivate ? undefined : () => onTab("su"))}
         {stat(p.friendsCount, p.friendsCount === 1 ? "amico" : "amici", isMe ? () => router.navigate("/amici") : undefined)}
-        {isMe ? stat(p.postsWrittenCount, p.postsWrittenCount === 1 ? "scritto" : "scritti", () => onTab("scritti")) : null}
+        {isMe ? stat(p.postsWrittenCount, "fatti da te", () => onTab("scritti")) : null}
       </View>
 
       {!isMe && !p.blockedByMe ? (
@@ -251,7 +251,7 @@ function Segmented({ value, onChange, options }: { value: ProfileTab; onChange: 
   );
 }
 
-/** I post su di lui (o scritti da te), a griglia. */
+/** I post su di lui (o fatti da te), a griglia; sotto i tuoi il link agli archiviati (dalla 0.14.0). */
 function PostsTab({ p, first, by }: { p: UserProfile; first: string; by: "about" | "author" }) {
   const isMe = p.friendship === "self";
   const feed = useFeed(by === "about" ? { user: p.user.id } : { author: p.user.id });
@@ -263,11 +263,16 @@ function PostsTab({ p, first, by }: { p: UserProfile; first: string; by: "about"
       </View>
     );
   if (feed.isError) return <ErrorBox message={feed.error.message} onRetry={() => void feed.refetch()} />;
+  // sotto «Fatti da te» la strada per i tuoi archiviati (dalla 0.14.0), anche se la lista è vuota
+  const archived = isMe && by === "author" ? <ArchivedLink /> : null;
   if (posts.length === 0)
     return by === "author" ? (
-      <EmptyState emoji="✍️" title="Non hai ancora scritto post">
-        Tocca + quando un amico fa qualcosa di epico (o di imbarazzante).
-      </EmptyState>
+      <>
+        <EmptyState emoji="✍️" title="Non hai ancora fatto post">
+          Tocca + quando un amico fa qualcosa di epico (o di imbarazzante).
+        </EmptyState>
+        {archived}
+      </>
     ) : isMe ? (
       <EmptyState emoji="🫥" title="Ancora nessun post su di te">
         Quando un amico scrive qualcosa su di te, lo trovi qui.
@@ -283,7 +288,34 @@ function PostsTab({ p, first, by }: { p: UserProfile; first: string; by: "about"
       {feed.hasNextPage ? (
         <Button variant="secondary" title="Mostra altri" loading={feed.isFetchingNextPage} onPress={() => void feed.fetchNextPage()} style={{ marginTop: 16 }} />
       ) : null}
+      {archived}
     </>
+  );
+}
+
+/** Riga «Archiviati» sotto i post fatti da te (dalla 0.14.0, come nella webapp): apre i post che vedi solo tu. */
+function ArchivedLink() {
+  const c = useColors();
+  return (
+    <Pressable
+      onPress={() => router.push("/archiviati")}
+      accessibilityRole="link"
+      style={({ pressed }) => ({
+        marginTop: 16,
+        minHeight: 48,
+        flexDirection: "row",
+        alignItems: "center",
+        gap: 12,
+        paddingHorizontal: 16,
+        paddingVertical: 8,
+        borderRadius: 16,
+        backgroundColor: pressed ? c.fill : c.card,
+      })}
+    >
+      <ArchiveIcon size={20} color={c.muted} />
+      <Txt style={{ flex: 1, fontWeight: "600" }}>Archiviati</Txt>
+      <ChevronRightIcon size={20} color={c.muted} />
+    </Pressable>
   );
 }
 

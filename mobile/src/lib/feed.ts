@@ -5,9 +5,18 @@ import { del, get, put } from "./api";
 /** Aggiornamento leggero di post e commenti aperti (FEED_POLL_MS della webapp). */
 export const POLL_MS = 25_000;
 
-/** Il feed: tutto (Home), i post su una persona (`user`) o scritti da lei (`author`). Stesse chiavi della PWA. */
-export function useFeed(filter: { user?: string; author?: string } = {}) {
-  const key = filter.user ? ["feed", "user", filter.user] : filter.author ? ["feed", "author", filter.author] : ["feed", "all"];
+/**
+ * Il feed: tutto (Home), i post su una persona (`user`), scritti da lei (`author`) o i tuoi archiviati
+ * (`archived`, dalla 0.14.0: GET /api/feed?archiviati=1). Stesse chiavi della PWA.
+ */
+export function useFeed(filter: { user?: string; author?: string; archived?: boolean } = {}) {
+  const key = filter.archived
+    ? ["feed", "archiviati"]
+    : filter.user
+      ? ["feed", "user", filter.user]
+      : filter.author
+        ? ["feed", "author", filter.author]
+        : ["feed", "all"];
   return useInfiniteQuery({
     queryKey: key,
     initialPageParam: null as string | null,
@@ -15,6 +24,7 @@ export function useFeed(filter: { user?: string; author?: string } = {}) {
       const qs = new URLSearchParams();
       if (filter.user) qs.set("user", filter.user);
       if (filter.author) qs.set("author", filter.author);
+      if (filter.archived) qs.set("archiviati", "1");
       if (pageParam) qs.set("cursor", pageParam);
       const q = qs.toString();
       return get<Page<Post>>(`/feed${q ? `?${q}` : ""}`, signal);
@@ -67,6 +77,24 @@ export function useGivers(postId: string) {
   return useQuery({
     queryKey: ["post", postId, "votes"],
     queryFn: ({ signal }) => get<{ votes: VoteEntry[] }>(`/posts/${postId}/aura`, signal).then((r) => r.votes),
+  });
+}
+
+/**
+ * Archivia il tuo post o rimettilo nel profilo (PUT /api/posts/:id/archivio, dalla 0.14.0, come useArchivePost
+ * della webapp). Archiviato lo vedi solo tu: l'aura che ha portato resta, ma nessuno può darne altra.
+ */
+export function useArchivePost() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ postId, archived }: { postId: string; archived: boolean }) => put<{ post: Post }>(`/posts/${postId}/archivio`, { archived }).then((r) => r.post),
+    onSuccess: (p) => {
+      upsertPostInCache(qc, p);
+      // il post entra o esce da feed, profili e archivio
+      void qc.invalidateQueries({ queryKey: ["feed"] });
+      void qc.invalidateQueries({ queryKey: ["profile"] });
+      void qc.invalidateQueries({ queryKey: ["notifications"] });
+    },
   });
 }
 

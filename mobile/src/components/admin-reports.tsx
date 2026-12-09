@@ -10,7 +10,13 @@ import { Segmented } from "./settings-ui";
 import { showToast } from "./toast";
 import { Avatar, Button, EmptyState, ErrorBox, Txt } from "./ui";
 
-const KIND_LABEL: Record<AdminReport["kind"], string> = { post: "Post", comment: "Commento", user: "Persona" };
+const KIND_LABEL: Record<AdminReport["kind"], string> = { post: "Post", comment: "Commento", user: "Persona", vote: "Aura data" };
+// cosa toglie «Togli» (per l'aura data, dalla 0.14.0, solo quell'aura: chi l'ha data resta)
+const REMOVE_WHAT: Record<Exclude<AdminReport["kind"], "user">, { label: string; done: string }> = {
+  post: { label: "il post", done: "Post tolto." },
+  comment: { label: "il commento", done: "Commento tolto." },
+  vote: { label: "l'aura", done: "Aura tolta: la persona del post torna com'era." },
+};
 
 /**
  * «Segnalazioni» della dashboard admin (dalla 0.11.0, come la scheda 🚩 della webapp 2.16.0): da controllare entro
@@ -52,7 +58,7 @@ function ReportCard({ r }: { r: AdminReport }) {
   const resolve = useResolveReport();
   const who = r.targetUser?.displayName ?? "account eliminato";
   const late = r.status === "open" && Date.now() - r.createdAt > 24 * 60 * 60_000;
-  const what = r.kind === "post" ? "il post" : "il commento";
+  const removeWhat = r.kind === "user" ? null : REMOVE_WHAT[r.kind];
 
   function act(action: "remove" | "delete_account" | "dismiss", done: string) {
     resolve.mutate({ id: r.id, action }, { onSuccess: () => showToast({ message: done }), onError: (e) => showToast({ message: e.message }) });
@@ -65,9 +71,10 @@ function ReportCard({ r }: { r: AdminReport }) {
   }
   const open = () => {
     if (r.kind === "user" && r.targetUser) router.push(`/u/${r.targetUser.id}`);
-    else if (r.postId && r.exists) router.push(`/p/${r.postId}`);
+    else if (r.postId) router.push(`/p/${r.postId}`);
   };
-  const canOpen = r.kind === "user" ? !!r.targetUser : !!r.postId && r.exists;
+  // l'aura data si apre sul post anche se quell'aura non c'è più
+  const canOpen = r.kind === "user" ? !!r.targetUser : !!r.postId && (r.exists || r.kind === "vote");
 
   return (
     <View style={{ borderRadius: 16, backgroundColor: c.card, padding: 16, gap: 12 }}>
@@ -100,7 +107,9 @@ function ReportCard({ r }: { r: AdminReport }) {
           <Txt selectable>{r.snapshot}</Txt>
         </View>
       ) : null}
-      {!r.exists && r.kind !== "user" ? <Txt style={{ fontSize: 14, color: c.muted }}>Il contenuto non c'è più.</Txt> : null}
+      {!r.exists && r.kind !== "user" ? (
+        <Txt style={{ fontSize: 14, color: c.muted }}>{r.kind === "vote" ? "Quest'aura non c'è più: è stata tolta o cambiata." : "Il contenuto non c'è più."}</Txt>
+      ) : null}
       {r.note ? (
         <Txt>
           <Txt style={{ color: c.muted }}>Nota: </Txt>
@@ -114,14 +123,14 @@ function ReportCard({ r }: { r: AdminReport }) {
 
       {r.status === "open" ? (
         <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
-          {r.kind !== "user" && r.exists ? (
+          {removeWhat && r.exists ? (
             <Button
-              title={`Togli ${what}`}
+              title={`Togli ${removeWhat.label}`}
               variant="danger"
               disabled={resolve.isPending}
               loading={resolve.isPending && resolve.variables?.action === "remove"}
               style={{ minHeight: 44, paddingHorizontal: 16 }}
-              onPress={() => ask(`Togliere ${what} di ${who}?`, "Non si può annullare.", "Togli", "remove", r.kind === "post" ? "Post tolto." : "Commento tolto.")}
+              onPress={() => ask(`Togliere ${removeWhat.label} di ${who}?`, "Non si può annullare.", "Togli", "remove", removeWhat.done)}
             />
           ) : null}
           {r.targetUser ? (

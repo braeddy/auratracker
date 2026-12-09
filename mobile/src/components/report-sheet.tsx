@@ -1,4 +1,4 @@
-import { REPORT_REASONS, type ReportKind, type ReportReason } from "@shared/schemas";
+import { REPORT_REASONS, REPORT_REASONS_BY_KIND, type ReportKind, type ReportReason } from "@shared/schemas";
 import { useState, type ReactNode } from "react";
 import { Pressable, TextInput, View } from "react-native";
 import { openTerms } from "@/lib/privacy";
@@ -8,13 +8,14 @@ import { Sheet } from "./admin-ui";
 import { showToast } from "./toast";
 import { Button, ErrorBox, Txt } from "./ui";
 
-const WHAT: Record<ReportKind, string> = { post: "il post", comment: "il commento", user: "la persona" };
+const WHAT: Record<ReportKind, string> = { post: "il post", comment: "il commento", user: "la persona", vote: "l'aura" };
 
 /**
  * Foglio «Segnala» (ReportSheet della webapp, dalla 0.11.0): motivo, nota facoltativa e invio.
  * Il team la controlla entro 24 ore dalla dashboard admin, come promettono i Termini d'uso.
+ * Dalla 0.14.0 anche l'aura data da qualcuno (`kind="vote"`, `id` = chi l'ha data, `postId` = il post), con i suoi motivi.
  */
-export function ReportSheet({ target, onClose }: { target: { kind: ReportKind; id: string; name?: string } | null; onClose: () => void }) {
+export function ReportSheet({ target, onClose }: { target: { kind: ReportKind; id: string; postId?: string; name?: string } | null; onClose: () => void }) {
   const c = useColors();
   const [reason, setReason] = useState<ReportReason | null>(null);
   const [note, setNote] = useState("");
@@ -30,7 +31,7 @@ export function ReportSheet({ target, onClose }: { target: { kind: ReportKind; i
   function send() {
     if (!target || !reason) return;
     report.mutate(
-      { kind: target.kind, targetId: target.id, reason, note: note.trim() },
+      { kind: target.kind, targetId: target.id, ...(target.postId ? { postId: target.postId } : {}), reason, note: note.trim() },
       {
         onSuccess: (r) => {
           close();
@@ -45,11 +46,14 @@ export function ReportSheet({ target, onClose }: { target: { kind: ReportKind; i
   return (
     <Sheet visible={target !== null} title={title} onClose={close}>
       <Txt style={{ color: c.muted, marginBottom: 16, lineHeight: 22 }}>
-        Chi è segnalato non saprà che sei tu. Il team controlla entro 24 ore e toglie quello che va contro i Termini d'uso.
+        {target?.kind === "vote"
+          ? "Chi è segnalato non saprà che sei tu. Il team controlla entro 24 ore e, se l'aura non è giusta, la toglie."
+          : "Chi è segnalato non saprà che sei tu. Il team controlla entro 24 ore e toglie quello che va contro i Termini d'uso."}
       </Txt>
       <Txt style={{ fontWeight: "600", marginBottom: 8 }}>Perché?</Txt>
       <View accessibilityRole="radiogroup" style={{ borderRadius: 16, backgroundColor: c.card, overflow: "hidden" }}>
-        {(Object.entries(REPORT_REASONS) as [ReportReason, string][]).map(([key, label], i) => {
+        {REPORT_REASONS_BY_KIND[target?.kind ?? "post"].map((key, i) => {
+          const label = REPORT_REASONS[key];
           const on = reason === key;
           return (
             <Pressable

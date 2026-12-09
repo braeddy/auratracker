@@ -106,6 +106,13 @@ export const SwitchCameraIcon = icon(
 );
 export const TrashIcon = icon(<Path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14" />);
 export const FlagIcon = icon(<Path d="M5 21V4M5 4h11l-2 4 2 4H5" />);
+/** Scatola dell'archivio: archiviare un post e «Archiviati» (dalla 0.14.0). */
+export const ArchiveIcon = icon(
+  <>
+    <Rect x="2.5" y="3.5" width="19" height="5" rx="1.5" />
+    <Path d="M4.5 8.5V19a1.5 1.5 0 0 0 1.5 1.5h12a1.5 1.5 0 0 0 1.5-1.5V8.5M10 12.5h4" />
+  </>,
+);
 export const BlockIcon = icon(
   <>
     <Circle cx="12" cy="12" r="9" />

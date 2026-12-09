@@ -5,12 +5,13 @@ import { useEffect, useRef, useState } from "react";
 import { Alert, Keyboard, Pressable, ScrollView, View, useWindowDimensions, type ScrollViewInstance } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Comments } from "@/components/comments";
-import { FlagIcon } from "@/components/icons";
+import { ArchiveIcon, FlagIcon } from "@/components/icons";
 import { QuietButton, ReportSheet } from "@/components/report-sheet";
+import { showToast } from "@/components/toast";
 import { AuraNumber, GiveArea, PostHeader, PostMedia, ReactionBar } from "@/components/post-card";
 import { Avatar, Button, ErrorBox, heroSurface, Section, Spinner, TOP_BAR_HEIGHT, TopBar, Txt } from "@/components/ui";
 import { useCurrentUser } from "@/lib/auth";
-import { useDeletePost, useGivers, usePost } from "@/lib/feed";
+import { useArchivePost, useDeletePost, useGivers, usePost } from "@/lib/feed";
 import { markMentionsSeen, markPostSeen } from "@/lib/notifications";
 import { useOpenProfile } from "@/lib/profile-link";
 import { commentsKey } from "@/lib/social";
@@ -20,7 +21,7 @@ import { hero, useColors, useWall } from "@/theme/colors";
 /**
  * Pagina del post (PostPage della webapp): nel riquadro scuro persone, autore e aura portata; sotto il testo,
  * la foto o il video, la tua aura (modulo già aperto), le reazioni; poi chi ha dato aura, i commenti e,
- * per chi l'ha scritto, «Elimina post». Si apre sopra le schede, senza la barra in basso.
+ * per chi l'ha scritto, «Archivia post» (dalla 0.14.0) e «Elimina post». Si apre sopra le schede, senza la barra in basso.
  */
 export default function PostScreen() {
   const { id = "", commenti } = useLocalSearchParams<{ id: string; commenti?: string }>();
@@ -34,9 +35,12 @@ export default function PostScreen() {
   const post = usePost(id);
   const givers = useGivers(id);
   const remove = useDeletePost();
+  const archive = useArchivePost();
   const [scrolled, setScrolled] = useState(false);
   // segnalare il post (dalla 0.11.0): non il proprio
   const [reporting, setReporting] = useState(false);
+  // segnalare l'aura data da qualcuno (dalla 0.14.0)
+  const [reportingVote, setReportingVote] = useState<{ id: string; name: string } | null>(null);
   const scroll = useRef<ScrollViewInstance>(null);
   const commentFocused = useRef(false);
 
@@ -88,8 +92,8 @@ export default function PostScreen() {
     if (!p) return;
     const msg =
       p.auraTotal !== "0"
-        ? `L'aura che ha portato a ${joinNames(p.people.map((u) => u.displayName))} viene tolta, insieme a commenti e reazioni. Non si può annullare.`
-        : "Spariscono anche commenti e reazioni. Non si può annullare.";
+        ? `L'aura che ha portato a ${joinNames(p.people.map((u) => u.displayName))} viene tolta, insieme a commenti e reazioni. Non si può annullare.\n\nSe vuoi solo nasconderlo, archivialo: l'aura resta.`
+        : "Spariscono anche commenti e reazioni. Non si può annullare.\n\nSe vuoi solo nasconderlo, archivialo.";
     Alert.alert("Eliminare il post?", msg, [
       { text: "Annulla", style: "cancel" },
       {
@@ -98,6 +102,18 @@ export default function PostScreen() {
         onPress: () => remove.mutate(p.id, { onSuccess: () => (router.canGoBack() ? router.back() : router.replace("/")) }),
       },
     ]);
+  }
+
+  // archiviare invece di eliminare (dalla 0.14.0): il post sparisce per gli altri, l'aura resta
+  function setArchived(archived: boolean) {
+    if (!p) return;
+    archive.mutate(
+      { postId: p.id, archived },
+      {
+        onSuccess: () =>
+          showToast({ message: archived ? "Post archiviato: ora lo vedi solo tu, nel profilo sotto «Archiviati»." : "Post rimesso nel profilo: lo vedono di nuovo tutti." }),
+      },
+    );
   }
 
   const total = p ? BigInt(p.auraTotal) : 0n;
@@ -128,6 +144,17 @@ export default function PostScreen() {
           <ErrorBox message={post.error.message} onRetry={() => void post.refetch()} />
         ) : p ? (
           <>
+            {p.hidden ? (
+              <View accessibilityRole="summary" style={{ marginBottom: 16, flexDirection: "row", alignItems: "flex-start", gap: 12, borderRadius: 16, backgroundColor: c.card, padding: 16 }}>
+                <View style={{ marginTop: 2 }}>
+                  <ArchiveIcon size={20} color={c.muted} />
+                </View>
+                <View style={{ flex: 1, minWidth: 0 }}>
+                  <Txt style={{ fontWeight: "600" }}>Post archiviato</Txt>
+                  <Txt style={{ color: c.muted, lineHeight: 22 }}>Lo vedi solo tu. L'aura che ha portato resta, ma nessuno può darne altra.</Txt>
+                </View>
+              </View>
+            ) : null}
             <View style={[heroSurface, { marginBottom: 24 }]}>
               <PostHeader post={p} onDark linkNames />
               <View style={{ marginTop: 20 }}>
@@ -178,28 +205,52 @@ export default function PostScreen() {
               {givers.data?.length === 0 ? <Txt style={{ paddingHorizontal: 4, color: c.muted }}>Ancora nessuno.</Txt> : null}
               {givers.data && givers.data.length > 0 ? (
                 <View style={{ borderRadius: 16, backgroundColor: c.card, overflow: "hidden" }}>
-                  {givers.data.map((v, i) => (
-                    <Pressable
-                      key={v.user.id}
-                      onPress={() => openProfile(v.user.id)}
-                      accessibilityRole="link"
-                      style={({ pressed }) => ({
-                        minHeight: 56,
-                        paddingHorizontal: 16,
-                        paddingVertical: 12,
-                        flexDirection: "row",
-                        alignItems: "center",
-                        gap: 12,
-                        borderTopWidth: i ? 1 : 0,
-                        borderTopColor: c.line,
-                        backgroundColor: pressed ? c.fill : undefined,
-                      })}
-                    >
-                      <Avatar user={v.user} size={36} />
-                      <Txt style={{ flex: 1, minWidth: 0, fontWeight: "600" }}>{v.user.displayName}</Txt>
-                      <AuraNumber value={v.value} style={{ maxWidth: "55%", textAlign: "right", fontSize: 18 }} />
-                    </Pressable>
-                  ))}
+                  {givers.data.map((v, i) => {
+                    // l'aura degli altri si può segnalare (dalla 0.14.0): dispetti, accordi, quantità esagerate
+                    const canReport = v.user.id !== me.id && v.value !== "0" && p.status === "open";
+                    return (
+                      <View key={v.user.id} style={{ flexDirection: "row", alignItems: "center", borderTopWidth: i ? 1 : 0, borderTopColor: c.line }}>
+                        <Pressable
+                          onPress={() => openProfile(v.user.id)}
+                          accessibilityRole="link"
+                          style={({ pressed }) => ({
+                            flex: 1,
+                            minWidth: 0,
+                            minHeight: 56,
+                            paddingLeft: 16,
+                            paddingRight: canReport ? 4 : 16,
+                            paddingVertical: 12,
+                            flexDirection: "row",
+                            alignItems: "center",
+                            gap: 12,
+                            backgroundColor: pressed ? c.fill : undefined,
+                          })}
+                        >
+                          <Avatar user={v.user} size={36} />
+                          <Txt style={{ flex: 1, minWidth: 0, fontWeight: "600" }}>{v.user.displayName}</Txt>
+                          <AuraNumber value={v.value} style={{ maxWidth: "55%", textAlign: "right", fontSize: 18 }} />
+                        </Pressable>
+                        {canReport ? (
+                          <Pressable
+                            onPress={() => setReportingVote({ id: v.user.id, name: v.user.displayName })}
+                            accessibilityRole="button"
+                            accessibilityLabel={`Segnala l'aura data da ${v.user.displayName}`}
+                            style={({ pressed }) => ({
+                              width: 44,
+                              height: 44,
+                              marginRight: 4,
+                              borderRadius: 22,
+                              alignItems: "center",
+                              justifyContent: "center",
+                              backgroundColor: pressed ? c.fill : undefined,
+                            })}
+                          >
+                            <FlagIcon size={18} color={c.muted} />
+                          </Pressable>
+                        ) : null}
+                      </View>
+                    );
+                  })}
                 </View>
               ) : null}
             </Section>
@@ -223,11 +274,19 @@ export default function PostScreen() {
 
             {p.author.id === me.id ? (
               <Section>
-                {remove.error ? (
+                {remove.error || archive.error ? (
                   <View style={{ marginBottom: 8 }}>
-                    <ErrorBox message={remove.error.message} />
+                    <ErrorBox message={(remove.error ?? archive.error)?.message ?? ""} />
                   </View>
                 ) : null}
+                <Button
+                  variant="secondary"
+                  title={p.hidden ? "Rimetti nel profilo" : "Archivia post"}
+                  icon={<ArchiveIcon size={20} color={c.ink} />}
+                  loading={archive.isPending}
+                  onPress={() => setArchived(!p.hidden)}
+                  style={{ marginBottom: 8 }}
+                />
                 <Button variant="danger" title="Elimina post" loading={remove.isPending} onPress={confirmDelete} />
               </Section>
             ) : (
@@ -236,6 +295,10 @@ export default function PostScreen() {
               </View>
             )}
             <ReportSheet target={reporting ? { kind: "post", id: p.id, name: p.author.displayName } : null} onClose={() => setReporting(false)} />
+            <ReportSheet
+              target={reportingVote ? { kind: "vote", id: reportingVote.id, postId: p.id, name: reportingVote.name } : null}
+              onClose={() => setReportingVote(null)}
+            />
           </>
         ) : null}
       </ScrollView>
