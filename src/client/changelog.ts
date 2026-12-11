@@ -1,6 +1,11 @@
 /** Novità dell'app, dalla più recente. Aggiornare insieme alla "version" in package.json. */
 export const CHANGELOG: Array<{ version: string; date: string; items: string[] }> = [
   {
+    version: "2.20.0",
+    date: "2026-12-11",
+    items: ["✏️ Puoi modificare la descrizione dei tuoi post: apri il post e tocca «Modifica descrizione». Chi lo vede trova «modificato» accanto all'ora."],
+  },
+  {
     version: "2.19.0",
     date: "2026-12-09",
     items: [

@@ -1,7 +1,7 @@
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient, type InfiniteData, type QueryClient } from "@tanstack/react-query";
 import type { CreatePostInput } from "../../shared/schemas";
 import type { MeSummary, Page, Post, VoteEntry } from "../../shared/types";
-import { del, get, post, put } from "./client";
+import { del, get, patch, post, put } from "./client";
 
 /** Aggiornamento del feed con polling leggero (solo con la pagina visibile). */
 export const FEED_POLL_MS = 25_000;
@@ -61,6 +61,15 @@ export function useArchivePost() {
       void qc.invalidateQueries({ queryKey: ["profile"] });
       void qc.invalidateQueries({ queryKey: ["notifications"] });
     },
+  });
+}
+
+/** Cambia la descrizione di un tuo post (dalla 2.20.0): persone, foto e aura restano. */
+export function useEditPost() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ postId, body }: { postId: string; body: string }) => patch<{ post: Post }>(`/posts/${postId}`, { body }).then((r) => r.post),
+    onSuccess: (updated) => upsertPostInCache(qc, updated),
   });
 }
 

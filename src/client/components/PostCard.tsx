@@ -87,6 +87,8 @@ export function PostHeader({ post, onDark = false, linkNames = true }: { post: P
         <p className={cx("text-sm", onDark ? "text-white/75" : "text-muted")}>
           {sameUser ? "su sé stesso" : <>da {linkNames ? <Link to={profileLink(post.author.id)}>{post.author.displayName}</Link> : post.author.displayName}</>} ·{" "}
           {timeAgo(post.createdAt, now)}
+          {/* descrizione cambiata dall'autore (dalla 2.20.0) */}
+          {post.editedAt ? " · modificato" : null}
         </p>
       </div>
     </header>

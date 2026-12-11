@@ -11,7 +11,7 @@ Un solo Cloudflare Worker serve sia l'API (Hono, `basePath /api`) sia la SPA Rea
 | Condiviso client/server | `src/shared/` (aura BigInt, schemi Zod, tipi) |
 | Client | `src/client/` (React, React Router, TanStack Query, Tailwind); API in `src/client/api/`, pagine in `src/client/pages/` |
 | App mobile | `mobile/` (Expo, dalla 2.13.0; vedi «App mobile») |
-| Database | D1 `auratracker-db`, migrazioni in `migrations/` (0001…0019) |
+| Database | D1 `auratracker-db`, migrazioni in `migrations/` (0001…0020) |
 | File | R2 `auratracker-media` (foto, video, avatar), serviti da `/api/files/*` con controllo di visibilità |
 | Cron | ogni 5 minuti: somma le aggiunte rimaste indietro, pulisce sessioni e upload orfani, invia le push; alle 7:00 UTC il riepilogo del bot Telegram |
 

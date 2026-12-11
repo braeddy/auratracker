@@ -104,6 +104,8 @@ export interface Post {
   archived: boolean;
   /** Archiviato dall'autore (dalla 2.19.0): lo vede solo lui, l'aura resta. Assente nei worker vecchi. */
   hidden?: boolean;
+  /** Quando l'autore ha cambiato il testo l'ultima volta (dalla 2.20.0); null se mai. Assente nei worker vecchi. */
+  editedAt?: number | null;
   /** Solo per i post vecchi a votazione chiusa. */
   result: PostResult | null;
   reactions: ReactionCount[];

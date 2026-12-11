@@ -132,6 +132,15 @@ export const voteSchema = z.object({
 });
 
 /** Archivia (true) o rimette nel profilo (false) un tuo post (dalla 2.19.0). */
+/** Nuovo testo di un post (dalla 2.20.0): vuoto solo se il post ha una foto o un video, lo controlla il server. */
+export const editPostSchema = z.object({
+  body: z
+    .string()
+    .trim()
+    .max(LIMITS.postBodyMax, { error: `Testo: massimo ${LIMITS.postBodyMax} caratteri.` })
+    .default(""),
+});
+
 export const archivePostSchema = z.object({
   archived: z.boolean({ error: "Archiviare o no?" }),
 });

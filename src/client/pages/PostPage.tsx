@@ -1,8 +1,9 @@
 import { joinNames } from "../../shared/people";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { LIMITS } from "../../shared/schemas";
 import { Link, useNavigate, useParams } from "react-router";
 import { useMarkMentionsSeen, useMarkPostSeen } from "../api/notifications";
-import { useArchivePost, useDeletePost, useGivers, usePost } from "../api/posts";
+import { useArchivePost, useDeletePost, useEditPost, useGivers, usePost } from "../api/posts";
 import { AuraNumber } from "../components/AuraNumber";
 import { Avatar } from "../components/Avatar";
 import { Comments } from "../components/Comments";
@@ -11,8 +12,8 @@ import { AuraSummary, GiveArea, PostHeader } from "../components/PostCard";
 import { PostMedia } from "../components/PostMedia";
 import { ReactionBar } from "../components/ReactionBar";
 import { ReportSheet } from "../components/ReportSheet";
-import { ArchiveIcon, FlagIcon } from "../components/icons";
-import { Button, ErrorBox, FullScreenSpinner, Page, Section, Spinner, TopBar, cx } from "../components/ui";
+import { ArchiveIcon, FlagIcon, PencilIcon } from "../components/icons";
+import { Button, ErrorBox, FullScreenSpinner, Page, Section, Spinner, TopBar, cx, noAutofill } from "../components/ui";
 import { useCurrentUser } from "../lib/currentUser";
 import { useToast } from "../lib/toast";
 
@@ -26,6 +27,17 @@ export function PostPage() {
   const archive = useArchivePost();
   const toast = useToast();
   const [reporting, setReporting] = useState(false);
+  // modificare la descrizione (dalla 2.20.0): solo l'autore, nel riquadro del testo
+  const edit = useEditPost();
+  const [draft, setDraft] = useState<string | null>(null);
+  const editorRef = useRef<HTMLTextAreaElement>(null);
+  useEffect(() => {
+    if (draft === null) return;
+    const el = editorRef.current;
+    el?.scrollIntoView({ block: "center", behavior: "smooth" });
+    el?.focus({ preventScroll: true });
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- solo all'apertura
+  }, [draft === null]);
   // segnalare l'aura data da qualcuno (dalla 2.19.0)
   const [reportingVote, setReportingVote] = useState<{ id: string; name: string } | null>(null);
   // aperto il post, le sue notifiche sono lette anche senza passare dalla campanella
@@ -58,6 +70,19 @@ export function PostPage() {
           toast({ message: archived ? "Post archiviato: ora lo vedi solo tu, nel profilo sotto «Archiviati»." : "Post rimesso nel profilo: lo vedono di nuovo tutti." }),
       },
     );
+
+  const canEdit = isAuthor && p.status === "open" && !p.archived;
+  const hasMedia = !!p.imageUrl;
+  const draftEmpty = draft !== null && draft.trim() === "" && !hasMedia;
+  const saveDraft = () => {
+    if (draft === null || draftEmpty) return;
+    if (draft.trim() === p.body) return setDraft(null);
+    edit.mutate({ postId: p.id, body: draft }, { onSuccess: () => (setDraft(null), toast({ message: "Descrizione aggiornata." })) });
+  };
+  const cancelEdit = () => {
+    setDraft(null);
+    edit.reset();
+  };
 
   return (
     <>
@@ -109,7 +134,52 @@ export function PostPage() {
 
         <Section>
           <div className="space-y-4 rounded-2xl bg-card p-4">
-            {p.body && <p className="text-base leading-relaxed whitespace-pre-wrap [overflow-wrap:anywhere]">{p.body}</p>}
+            {draft !== null ? (
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  saveDraft();
+                }}
+              >
+                <div className={cx("relative rounded-2xl bg-fill transition-shadow focus-within:ring-2 focus-within:ring-brand/40", draftEmpty && "ring-2 ring-bad")}>
+                  <textarea
+                    {...noAutofill}
+                    ref={editorRef}
+                    aria-label="Descrizione del post"
+                    value={draft}
+                    onChange={(e) => setDraft(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === "Escape") cancelEdit();
+                      if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) saveDraft();
+                    }}
+                    maxLength={LIMITS.postBodyMax}
+                    placeholder={hasMedia ? "Aggiungi una descrizione (facoltativa)" : "Cosa è successo?"}
+                    rows={4}
+                    aria-invalid={draftEmpty}
+                    className="block min-h-[7rem] w-full resize-none bg-transparent px-4 pt-3 pb-6 text-base leading-relaxed text-ink outline-none [field-sizing:content] placeholder:text-muted"
+                  />
+                  <span className="pointer-events-none absolute right-3.5 bottom-2 text-xs text-muted tabular-nums">
+                    {draft.length}/{LIMITS.postBodyMax}
+                  </span>
+                </div>
+                {draftEmpty && <p className="mt-1.5 px-1 text-sm text-bad-ink">Scrivi cosa è successo: il post non ha foto né video.</p>}
+                {edit.error && (
+                  <div className="mt-2">
+                    <ErrorBox error={edit.error} />
+                  </div>
+                )}
+                <div className="mt-3 flex gap-2">
+                  <Button type="button" variant="secondary" size="sm" className="flex-1" onClick={cancelEdit}>
+                    Annulla
+                  </Button>
+                  <Button type="submit" size="sm" className="flex-1" loading={edit.isPending} disabled={draftEmpty}>
+                    Salva
+                  </Button>
+                </div>
+              </form>
+            ) : (
+              p.body && <p className="text-base leading-relaxed whitespace-pre-wrap [overflow-wrap:anywhere]">{p.body}</p>
+            )}
             <PostMedia post={p} />
             {p.status === "invalid" && <AuraSummary post={p} />}
             <GiveArea post={p} primary />
@@ -162,6 +232,13 @@ export function PostPage() {
               <div className="mb-2">
                 <ErrorBox error={remove.error ?? archive.error} />
               </div>
+            )}
+            {/* modificare la descrizione (dalla 2.20.0): persone, foto e aura restano */}
+            {canEdit && draft === null && (
+              <Button variant="secondary" className="mb-2 w-full" onClick={() => setDraft(p.body)}>
+                <PencilIcon className="size-5" />
+                {p.body ? "Modifica descrizione" : "Aggiungi una descrizione"}
+              </Button>
             )}
             {/* archiviare invece di eliminare (dalla 2.19.0): il post sparisce per gli altri, l'aura resta */}
             <Button variant="secondary" className="mb-2 w-full" loading={archive.isPending} onClick={() => setArchived(!p.hidden)}>

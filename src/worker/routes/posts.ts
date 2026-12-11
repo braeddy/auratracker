@@ -1,5 +1,5 @@
 import { Hono } from "hono";
-import { archivePostSchema, createPostSchema, voteSchema } from "../../shared/schemas";
+import { archivePostSchema, createPostSchema, editPostSchema, voteSchema } from "../../shared/schemas";
 import type { Page, Post, VoteEntry } from "../../shared/types";
 import { ApiError } from "../lib/errors";
 import { readJson } from "../lib/validate";
@@ -294,6 +294,24 @@ postRoutes.put("/:postId/archivio", async (c) => {
   await c.env.DB.prepare("UPDATE feed_posts SET hidden_at = ? WHERE id = ?")
     .bind(archived ? Date.now() : null, postId)
     .run();
+  return c.json({ post: await getPost(c.env.DB, me.id, postId) });
+});
+
+/**
+ * Cambia il testo di un post: solo chi l'ha scritto (dalla 2.20.0). Persone, foto e aura restano; il post mostra
+ * «modificato» (`edited_at`). Vuoto solo se c'è una foto o un video, come quando lo si pubblica.
+ */
+postRoutes.patch("/:postId", async (c) => {
+  const me = c.get("user");
+  const postId = c.req.param("postId");
+  const { body } = await readJson(c, editPostSchema);
+  const visible = await requireVisiblePost(c.env.DB, me.id, postId);
+  if (visible.author_id !== me.id) throw new ApiError("FORBIDDEN", "Puoi modificare solo i post che hai scritto tu.");
+  if (visible.archived_at !== null || visible.status !== "open") throw new ApiError("CONFLICT", "Questo post è di prima dell'azzeramento dell'aura: non si può più modificare.");
+  if (body === "" && visible.image_key === null) throw new ApiError("BAD_REQUEST", "Scrivi cosa è successo: il post non ha foto né video.", { body: "Scrivi cosa è successo." });
+  if (body !== visible.body) {
+    await c.env.DB.prepare("UPDATE feed_posts SET body = ?, edited_at = ? WHERE id = ?").bind(body, Date.now(), postId).run();
+  }
   return c.json({ post: await getPost(c.env.DB, me.id, postId) });
 });
 
