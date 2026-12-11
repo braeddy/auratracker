@@ -41,7 +41,8 @@ export default function RegisterScreen() {
 
   return (
     <AuthForm
-      subtitle="Crea il tuo account e inizia a farmare aura."
+      title="Crea il tuo account"
+      subtitle="Inizia a farmare aura con i tuoi amici."
       footer={
         <AuthFooter
           text="Hai già un account?"

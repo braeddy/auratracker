@@ -9,6 +9,11 @@ export const APP_VERSION: string = appJson.expo.version;
  */
 export const APP_CHANGELOG: Array<{ version: string; date: string; items: string[] }> = [
   {
+    version: "0.16.0",
+    date: "2026-12-11",
+    items: ["🎨 Accesso e registrazione hanno una grafica nuova: sfondo viola con le onde e una scheda arrotondata che sale dal basso."],
+  },
+  {
     version: "0.15.0",
     date: "2026-12-11",
     items: ["✏️ Puoi modificare la descrizione dei tuoi post: apri il post e tocca «Modifica descrizione». Chi lo vede trova «modificato» accanto all'ora."],

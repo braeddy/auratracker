@@ -36,7 +36,8 @@ export default function UsernameLoginScreen() {
 
   return (
     <AuthForm
-      subtitle="Bentornato! Accedi con username e password."
+      title="Bentornato!"
+      subtitle="Accedi con username e password."
       footer={
         <AuthFooter
           text="Non hai un account?"
