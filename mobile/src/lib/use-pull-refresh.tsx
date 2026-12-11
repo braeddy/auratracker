@@ -1,5 +1,6 @@
 import { useCallback, useRef, useState } from "react";
 import { RefreshControl, type NativeScrollEvent, type NativeSyntheticEvent } from "react-native";
+import { tickNow } from "@/lib/time";
 import { brand, useColors } from "@/theme/colors";
 
 /**
@@ -42,6 +43,8 @@ export function usePullRefresh(task: () => Promise<unknown>, offset: number) {
     } catch {
       // l'errore lo mostra la pagina (ErrorBox), qui conta solo chiudere l'animazione
     } finally {
+      // i post già visti non cambiano: senza questo il loro «tempo fa» resterebbe vecchio (dalla 0.16.1)
+      tickNow();
       const rest = REFRESH_MIN_MS - (Date.now() - started);
       if (rest > 0) await new Promise((r) => setTimeout(r, rest));
       busy.current = false;

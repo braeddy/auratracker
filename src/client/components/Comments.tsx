@@ -4,12 +4,12 @@ import { mentionAtCaret, splitMentions } from "../../shared/mentions";
 import { LIMITS } from "../../shared/schemas";
 import type { Comment, Post, UserPublic } from "../../shared/types";
 import { useFriends } from "../api/friends";
-import { useAddComment, useComments, useDeleteComment } from "../api/social";
+import { useAddComment, useComments, useDeleteComment, useToggleCommentLike } from "../api/social";
 import { useCurrentUser } from "../lib/currentUser";
 import { timeAgo, useNow } from "../lib/time";
 import { useToast } from "../lib/toast";
 import { Avatar } from "./Avatar";
-import { ArrowUpIcon, FlagIcon, TrashIcon } from "./icons";
+import { ArrowUpIcon, FlagIcon, HeartIcon, TrashIcon } from "./icons";
 import { ReportSheet } from "./ReportSheet";
 import { ErrorBox, Section, Spinner, cx, inputClass, noAutofill } from "./ui";
 
@@ -63,6 +63,7 @@ export function Comments({ post, canModerate }: { post: Post; canModerate: boole
   const comments = useComments(post.id);
   const add = useAddComment(post);
   const remove = useDeleteComment(post);
+  const like = useToggleCommentLike(post.id);
   const toast = useToast();
   const [text, setText] = useState("");
   const [hidden, setHidden] = useState<Set<string>>(new Set());
@@ -160,6 +161,19 @@ export function Comments({ post, canModerate }: { post: Post; canModerate: boole
                     <CommentBody comment={c} />
                   </p>
                 </div>
+                {/* «mi piace» (dalla 2.21.0): con un worker vecchio i campi mancano e il cuore non c'è */}
+                {c.likes !== undefined && (
+                  <button
+                    type="button"
+                    aria-pressed={!!c.liked}
+                    aria-label={`Mi piace${c.likes ? `, ${c.likes}` : ""}`}
+                    onClick={() => like.mutate(c)}
+                    className={cx("-mt-1 flex w-9 shrink-0 flex-col items-center pt-2 transition active:scale-90", c.liked ? "text-brand-ink" : "text-muted/70")}
+                  >
+                    <HeartIcon className="size-[1.125rem]" fill={c.liked ? "currentColor" : "none"} />
+                    <span className="h-4 text-xs font-semibold tabular-nums">{c.likes || ""}</span>
+                  </button>
+                )}
                 {(c.author.id === me.id || canModerate) && (
                   <button aria-label="Elimina commento" className="-mt-1 -mr-2 grid size-11 shrink-0 place-items-center rounded-full text-muted hover:bg-fill" onClick={() => onDelete(c.id)}>
                     <TrashIcon className="size-5" />

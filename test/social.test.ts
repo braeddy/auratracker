@@ -31,7 +31,7 @@ describe("commenti e reazioni", () => {
     expect((await c.delete(`/comments/${cc.id}`)).status).toBe(200);
   });
 
-  it("reazioni: attiva/disattiva, conteggi, solo emoji ammesse", async () => {
+  it("reazioni: attiva/disattiva, conteggi, solo emoji", async () => {
     const { a, b, post } = await setup();
     const fire = encodeURIComponent("🔥");
     let r = await a.put<{ reactions: ReactionCount[] }>(`/posts/${post.id}/reactions/${fire}`);
@@ -44,7 +44,9 @@ describe("commenti e reazioni", () => {
     ]);
     r = await a.put(`/posts/${post.id}/reactions/${fire}`); // toggle off
     expect(r.body.reactions[0]).toEqual({ emoji: "🔥", count: 1, mine: false });
-    expect((await a.put(`/posts/${post.id}/reactions/${encodeURIComponent("🍆")}`)).status).toBe(400);
+    // dalla 2.21.0 vale qualunque emoji, ma una sola e solo emoji
+    expect((await a.put(`/posts/${post.id}/reactions/${encodeURIComponent("abc")}`)).status).toBe(400);
+    expect((await a.put(`/posts/${post.id}/reactions/${encodeURIComponent("🔥🔥")}`)).status).toBe(400);
     const p = (await b.get<{ post: Post }>(`/posts/${post.id}`)).body.post;
     expect(p.reactions.find((x) => x.emoji === "💀")?.mine).toBe(true);
   });

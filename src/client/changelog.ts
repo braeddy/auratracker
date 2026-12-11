@@ -1,6 +1,20 @@
 /** Novità dell'app, dalla più recente. Aggiornare insieme alla "version" in package.json. */
 export const CHANGELOG: Array<{ version: string; date: string; items: string[] }> = [
   {
+    version: "2.21.0",
+    date: "2026-12-11",
+    items: [
+      "❤️ Puoi mettere «mi piace» ai commenti: tocca il cuore accanto al commento.",
+      "😍 Puoi reagire con qualunque emoji: tocca la faccina con il «+» in fondo alle reazioni e scegli dal pannello delle emoji (con le usate di recente).",
+      "👀 Nell'elenco di chi ha dato aura vedi anche le reazioni che ha messo ciascuno.",
+    ],
+  },
+  {
+    version: "2.20.1",
+    date: "2026-12-11",
+    items: ["🕒 Tirando giù per aggiornare il feed, l'ora dei post («5 minuti fa») si aggiorna anche sui post che avevi già davanti, e si rimette giusta quando torni sull'app."],
+  },
+  {
     version: "2.20.0",
     date: "2026-12-11",
     items: ["✏️ Puoi modificare la descrizione dei tuoi post: apri il post e tocca «Modifica descrizione». Chi lo vede trova «modificato» accanto all'ora."],

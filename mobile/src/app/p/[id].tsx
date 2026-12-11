@@ -12,6 +12,7 @@ import {
   View,
   useWindowDimensions,
   type ScrollViewInstance,
+  type ViewInstance,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Comments } from "@/components/comments";
@@ -85,16 +86,28 @@ export default function PostScreen() {
     name: string;
   } | null>(null);
   const scroll = useRef<ScrollViewInstance>(null);
-  const commentFocused = useRef(false);
+  // la riga del campo commento, finché ha il fuoco, e dove è arrivato lo scroll
+  const commentRow = useRef<ViewInstance | null>(null);
+  const scrollY = useRef(0);
 
-  // scrivendo un commento il campo resta sopra la tastiera (la ScrollView da sola non ci scorre)
+  // Scrivendo un commento il campo resta subito sopra la tastiera (dalla 0.16.1). Prima qui si faceva
+  // `scrollToEnd`: la pagina andava fino in fondo (sotto i commenti c'è lo spazio aggiunto arrivando dall'icona,
+  // le azioni dell'autore e il margine della tastiera) e il campo spariva sopra lo schermo. Ora si misura la riga
+  // del campo e si scorre solo di quanto serve, in su o in giù.
   useEffect(() => {
-    const sub = Keyboard.addListener("keyboardDidShow", () => {
-      if (commentFocused.current)
-        scroll.current?.scrollToEnd({ animated: true });
+    const sub = Keyboard.addListener("keyboardDidShow", (e) => {
+      const row = commentRow.current;
+      if (!row) return;
+      row.measureInWindow((_x, y, _w, h) => {
+        const keyboardTop = e.endCoordinates.screenY;
+        const below = y + h + 12 - keyboardTop;
+        const above = insets.top + TOP_BAR_HEIGHT + 8 - y;
+        const delta = below > 0 ? below : above > 0 ? -above : 0;
+        if (delta !== 0) scroll.current?.scrollTo({ y: Math.max(0, scrollY.current + delta), animated: true });
+      });
     });
     return () => sub.remove();
-  }, []);
+  }, [insets.top]);
 
   // Dall'icona dei commenti del feed (`?commenti=1`, dalla 0.13.4) la pagina si apre già sui commenti, subito sotto
   // la barra. Post, «Chi ha dato aura», foto e commenti arrivano in momenti diversi e spostano o allungano la pagina:
@@ -231,7 +244,10 @@ export default function PostScreen() {
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="interactive"
         {...scrollProps(
-          (e) => setScrolled(e.nativeEvent.contentOffset.y > 2),
+          (e) => {
+            scrollY.current = e.nativeEvent.contentOffset.y;
+            setScrolled(e.nativeEvent.contentOffset.y > 2);
+          },
           () => (followComments.current = false),
         )}
         onContentSizeChange={jumpToComments}
@@ -438,7 +454,7 @@ export default function PostScreen() {
                       paddingTop: 12,
                     }}
                   >
-                    <ReactionBar post={p} />
+                    <ReactionBar post={p} wrap />
                   </View>
                 </View>
               </Section>
@@ -502,6 +518,13 @@ export default function PostScreen() {
                             style={{ flex: 1, minWidth: 0, fontWeight: "600" }}
                           >
                             {v.user.displayName}
+                            {/* le reazioni della stessa persona (dalla 0.17.0) */}
+                            {v.reactions && v.reactions.length > 0 ? (
+                              <Txt style={{ fontWeight: "400" }}>
+                                {"  "}
+                                {v.reactions.join(" ")}
+                              </Txt>
+                            ) : null}
                           </Txt>
                           <AuraNumber
                             value={v.value}
@@ -565,8 +588,8 @@ export default function PostScreen() {
               <Comments
                 post={p}
                 canModerate={p.author.id === me.id}
-                onInputFocus={() => (commentFocused.current = true)}
-                onInputBlur={() => (commentFocused.current = false)}
+                onInputFocus={(row) => (commentRow.current = row)}
+                onInputBlur={() => (commentRow.current = null)}
               />
             </View>
 

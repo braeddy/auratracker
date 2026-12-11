@@ -277,7 +277,13 @@ postRoutes.get("/:postId/aura", async (c) => {
   )
     .bind(postId)
     .all<UserRow & { value: string }>();
-  const votes: VoteEntry[] = results.map((r) => ({ user: toUserPublic(r), value: r.value }));
+  // accanto all'aura di ciascuno, le reazioni che ha messo al post (dalla 2.21.0)
+  const { results: reacted } = await c.env.DB.prepare("SELECT user_id, emoji FROM feed_reactions WHERE post_id = ? ORDER BY created_at ASC")
+    .bind(postId)
+    .all<{ user_id: string; emoji: string }>();
+  const byUser = new Map<string, string[]>();
+  for (const r of reacted) byUser.set(r.user_id, [...(byUser.get(r.user_id) ?? []), r.emoji]);
+  const votes: VoteEntry[] = results.map((r) => ({ user: toUserPublic(r), value: r.value, reactions: byUser.get(r.id) ?? [] }));
   return c.json({ votes });
 });
 

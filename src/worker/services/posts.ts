@@ -1,4 +1,5 @@
-import { LIMITS, REACTIONS, type Reaction } from "../../shared/schemas";
+import { sortReactions } from "../../shared/emoji";
+import { LIMITS } from "../../shared/schemas";
 import type { Post, PostStatus, ReactionCount, UserPublic } from "../../shared/types";
 import { ApiError } from "../lib/errors";
 import { toUserPublic, type UserRow } from "../types";
@@ -154,13 +155,13 @@ async function loadReactions(db: D1Database, postIds: string[], meId: string) {
          FROM feed_reactions WHERE post_id IN (${placeholders}) GROUP BY post_id, emoji`,
     )
     .bind(meId, ...postIds)
-    .all<{ post_id: string; emoji: Reaction; n: number; mine: number }>();
+    .all<{ post_id: string; emoji: string; n: number; mine: number }>();
   for (const r of results) {
     const list = map.get(r.post_id) ?? [];
     list.push({ emoji: r.emoji, count: r.n, mine: !!r.mine });
     map.set(r.post_id, list);
   }
-  for (const list of map.values()) list.sort((a, b) => REACTIONS.indexOf(a.emoji) - REACTIONS.indexOf(b.emoji));
+  for (const [id, list] of map) map.set(id, sortReactions(list));
   return map;
 }
 

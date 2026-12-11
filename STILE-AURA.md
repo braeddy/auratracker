@@ -579,7 +579,7 @@ const input = 'h-12 w-full rounded-xl border border-line bg-field px-4 text-base
 | Spento | `bg-ink/[.07] hover:bg-ink/10` |
 | Attivo | `bg-brand text-white` |
 
-Si usano in file che scorrono in orizzontale (`no-scrollbar`) o vanno a capo con `flex-wrap gap-1.5`. Per scegliere un'emoji ci sono cerchi `size-11 rounded-full`: quello scelto ha `bg-brand-soft ring-2 ring-brand`.
+Si usano in file che scorrono in orizzontale (`no-scrollbar`) o vanno a capo con `flex-wrap gap-1.5`. Per scegliere un'emoji ci sono cerchi `size-11 rounded-full`: quello scelto ha `bg-brand-soft ring-2 ring-brand`. **Dentro una fila che scorre l'anello va dentro** (`ring-inset`; nell'app `borderWidth: 2` invece di `boxShadow`): un anello esterno viene tagliato dai bordi della parte che scorre (dalla 2.21.0, barra delle reazioni). Un'azione accanto alla fila (come il «+» delle reazioni) resta ferma fuori dalla parte che scorre, dopo una lineetta `h-6 w-px bg-line`, con fondo `bg-ink/[.07]`; dove c'è altro da scorrere il bordo sfuma (`mask-image`). Nella pagina del post la barra non scorre ma va a capo (`wrap`), senza lineetta, e il «+» segue l'ultima reazione.
 
 ### 6.6 Barra di avanzamento
 

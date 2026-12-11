@@ -1,5 +1,4 @@
 import { useMutation, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
-import type { Reaction } from "@shared/schemas";
 import type { Comment, Post, ReactionCount } from "@shared/types";
 import { del, get, post, put } from "./api";
 import { POLL_MS, updatePostInCache } from "./feed";
@@ -46,7 +45,8 @@ export function useToggleReaction(p: Post) {
   const qc = useQueryClient();
   const apply = (reactions: ReactionCount[]) => updatePostInCache(qc, p.id, (x) => ({ ...x, reactions }));
   return useMutation({
-    mutationFn: (emoji: Reaction) => put<{ reactions: ReactionCount[] }>(`/posts/${p.id}/reactions/${encodeURIComponent(emoji)}`).then((r) => r.reactions),
+    // dalla 0.17.0 anche un'emoji scelta dal pannello, non solo le cinque fisse
+    mutationFn: (emoji: string) => put<{ reactions: ReactionCount[] }>(`/posts/${p.id}/reactions/${encodeURIComponent(emoji)}`).then((r) => r.reactions),
     onMutate: (emoji) => {
       const prev = p.reactions;
       const existing = prev.find((r) => r.emoji === emoji);
@@ -58,6 +58,27 @@ export function useToggleReaction(p: Post) {
       return { prev };
     },
     onError: (_e, _v, ctx) => ctx && apply(ctx.prev),
-    onSuccess: apply,
+    onSuccess: (reactions) => {
+      apply(reactions);
+      // «Chi ha dato aura» mostra anche le reazioni di ciascuno (dalla 0.17.0)
+      void qc.invalidateQueries({ queryKey: ["post", p.id, "votes"] });
+    },
+  });
+}
+
+/** «Mi piace» a un commento (dalla 0.17.0), con aggiornamento ottimistico. */
+export function useToggleCommentLike(postId: string) {
+  const qc = useQueryClient();
+  const set = (id: string, likes: number, liked: boolean) =>
+    qc.setQueryData<Comment[]>(commentsKey(postId), (list) => list?.map((c) => (c.id === id ? { ...c, likes, liked } : c)));
+  return useMutation({
+    mutationFn: (c: Comment) => put<{ likes: number; liked: boolean }>(`/comments/${c.id}/like`),
+    onMutate: (c) => {
+      const likes = c.likes ?? 0;
+      set(c.id, c.liked ? Math.max(0, likes - 1) : likes + 1, !c.liked);
+      return { likes, liked: !!c.liked };
+    },
+    onError: (_e, c, ctx) => ctx && set(c.id, ctx.likes, ctx.liked),
+    onSuccess: (r, c) => set(c.id, r.likes, r.liked),
   });
 }

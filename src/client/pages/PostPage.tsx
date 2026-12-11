@@ -184,7 +184,7 @@ export function PostPage() {
             {p.status === "invalid" && <AuraSummary post={p} />}
             <GiveArea post={p} primary />
             <div className="border-t border-line pt-3">
-              <ReactionBar post={p} />
+              <ReactionBar post={p} wrap />
             </div>
           </div>
         </Section>
@@ -203,7 +203,15 @@ export function PostPage() {
                     <div key={v.user.id} className="flex items-center">
                       <Link to={`/u/${v.user.id}`} className={cx("flex min-h-14 min-w-0 flex-1 items-center gap-3 py-3 pl-4 hover:bg-fill/60 active:bg-fill", canReport ? "pr-1" : "pr-4")}>
                         <Avatar user={v.user} size={36} />
-                        <span className="min-w-0 flex-1 font-semibold break-words">{v.user.displayName}</span>
+                        <span className="min-w-0 flex-1 font-semibold break-words">
+                          {v.user.displayName}
+                          {/* le reazioni della stessa persona (dalla 2.21.0) */}
+                          {v.reactions && v.reactions.length > 0 && (
+                            <span className="ml-1.5 font-normal" aria-label={`Reazioni: ${v.reactions.join(" ")}`}>
+                              {v.reactions.join(" ")}
+                            </span>
+                          )}
+                        </span>
                         <AuraNumber value={v.value} signed colored className="max-w-[55%] text-right text-lg" />
                       </Link>
                       {canReport && (

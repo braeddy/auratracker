@@ -1,5 +1,6 @@
 import { Hono } from "hono";
-import { commentSchema, reactionSchema, REACTIONS } from "../../shared/schemas";
+import { REACTIONS_PER_USER_MAX, sortReactions } from "../../shared/emoji";
+import { commentSchema, reactionSchema } from "../../shared/schemas";
 import type { Comment, ReactionCount } from "../../shared/types";
 import { ApiError } from "../lib/errors";
 import { parse, readJson } from "../lib/validate";
@@ -13,10 +14,8 @@ async function reactionsOf(db: D1Database, postId: string, meId: string): Promis
   const { results } = await db
     .prepare("SELECT emoji, COUNT(*) AS n, MAX(user_id = ?2) AS mine FROM feed_reactions WHERE post_id = ?1 GROUP BY emoji")
     .bind(postId, meId)
-    .all<{ emoji: ReactionCount["emoji"]; n: number; mine: number }>();
-  return results
-    .map((r) => ({ emoji: r.emoji, count: r.n, mine: !!r.mine }))
-    .sort((a, b) => REACTIONS.indexOf(a.emoji) - REACTIONS.indexOf(b.emoji));
+    .all<{ emoji: string; n: number; mine: number }>();
+  return sortReactions(results.map((r) => ({ emoji: r.emoji, count: r.n, mine: !!r.mine })));
 }
 
 /** Rotte sotto /posts/:postId (commenti e reazioni). */
@@ -27,7 +26,10 @@ postSocialRoutes.get("/:postId/comments", async (c) => {
   const postId = c.req.param("postId");
   await requireVisiblePost(c.env.DB, me.id, postId);
   const { results } = await c.env.DB.prepare(
-    `SELECT c.id, c.body, c.created_at, u.id AS uid, u.username, u.display_name, u.avatar_key
+    `SELECT c.id, c.body, c.created_at, u.id AS uid, u.username, u.display_name, u.avatar_key,
+            -- «mi piace» (dalla 2.21.0): quanti, e se c'è il tuo
+            (SELECT COUNT(*) FROM feed_comment_likes l WHERE l.comment_id = c.id) AS likes,
+            EXISTS (SELECT 1 FROM feed_comment_likes l WHERE l.comment_id = c.id AND l.user_id = ?2) AS liked
        FROM feed_comments c JOIN users u ON u.id = c.author_id
       WHERE c.post_id = ?1
         -- dalla 2.16.0 non si vedono i commenti di chi ha un blocco con te
@@ -36,7 +38,7 @@ postSocialRoutes.get("/:postId/comments", async (c) => {
       LIMIT 500`,
   )
     .bind(postId, me.id)
-    .all<Omit<UserRow, "id"> & { id: string; uid: string; body: string; created_at: number }>();
+    .all<Omit<UserRow, "id"> & { id: string; uid: string; body: string; created_at: number; likes: number; liked: number }>();
   // le «@username» che esistono diventano toccabili (dalla 2.18.0)
   const mentioned = await mentionedUsers(c.env.DB, results.map((r) => r.body));
   const comments: Comment[] = results.map((r) => ({
@@ -45,6 +47,8 @@ postSocialRoutes.get("/:postId/comments", async (c) => {
     createdAt: r.created_at,
     author: toUserPublic({ id: r.uid, username: r.username, display_name: r.display_name, avatar_key: r.avatar_key }),
     mentions: mentionsIn(r.body, mentioned),
+    likes: r.likes,
+    liked: !!r.liked,
   }));
   return c.json({ comments });
 });
@@ -64,7 +68,7 @@ postSocialRoutes.post("/:postId/comments", async (c) => {
     ...mentionNotificationStmts(db, notify, { postId, commentId: id, actorId: me.id }, now),
   ]);
   const { sessionId: _s, ...author } = me;
-  const comment: Comment = { id, body, createdAt: now, author, mentions: mentionsIn(body, await mentionedUsers(db, [body])) };
+  const comment: Comment = { id, body, createdAt: now, author, mentions: mentionsIn(body, await mentionedUsers(db, [body])), likes: 0, liked: false };
   return c.json({ comment }, 201);
 });
 
@@ -77,6 +81,10 @@ postSocialRoutes.put("/:postId/reactions/:emoji", async (c) => {
   await requireVisiblePost(db, me.id, postId);
   const removed = await db.prepare("DELETE FROM feed_reactions WHERE post_id = ? AND user_id = ? AND emoji = ?").bind(postId, me.id, emoji).run();
   if (!removed.meta.changes) {
+    // dalla 2.21.0 si può reagire con qualunque emoji: al massimo REACTIONS_PER_USER_MAX diverse a testa per post
+    const mine = await db.prepare("SELECT COUNT(*) AS n FROM feed_reactions WHERE post_id = ? AND user_id = ?").bind(postId, me.id).first<{ n: number }>();
+    if ((mine?.n ?? 0) >= REACTIONS_PER_USER_MAX)
+      throw new ApiError("VALIDATION", `Puoi mettere al massimo ${REACTIONS_PER_USER_MAX} reazioni diverse allo stesso post.`);
     await db
       .prepare("INSERT INTO feed_reactions (post_id, user_id, emoji, created_at) VALUES (?, ?, ?, ?) ON CONFLICT DO NOTHING")
       .bind(postId, me.id, emoji, Date.now())
@@ -101,4 +109,31 @@ commentRoutes.delete("/:commentId", async (c) => {
   if (row.author_id !== me.id && row.post_author !== me.id) throw new ApiError("FORBIDDEN", "Puoi eliminare solo i tuoi commenti.");
   await db.prepare("DELETE FROM feed_comments WHERE id = ?").bind(c.req.param("commentId")).run();
   return c.json({ ok: true });
+});
+
+/**
+ * Mette o toglie il tuo «mi piace» a un commento (dalla 2.21.0): chiunque veda il post, anche sui propri commenti.
+ * Restituisce il conteggio aggiornato.
+ */
+commentRoutes.put("/:commentId/like", async (c) => {
+  const me = c.get("user");
+  const db = c.env.DB;
+  const commentId = c.req.param("commentId");
+  const row = await db.prepare("SELECT post_id, author_id FROM feed_comments WHERE id = ?").bind(commentId).first<{ post_id: string; author_id: string }>();
+  if (!row) throw new ApiError("NOT_FOUND", "Commento non trovato.");
+  await requireVisiblePost(db, me.id, row.post_id);
+  // i commenti di chi ha un blocco con te non li vedi: niente «mi piace»
+  if (row.author_id !== me.id) {
+    const blocked = await db.prepare(`SELECT ${blockedBetweenSql("?1", "?2")} AS b`).bind(row.author_id, me.id).first<{ b: number }>();
+    if (blocked?.b) throw new ApiError("NOT_FOUND", "Commento non trovato.");
+  }
+  const removed = await db.prepare("DELETE FROM feed_comment_likes WHERE comment_id = ? AND user_id = ?").bind(commentId, me.id).run();
+  if (!removed.meta.changes) {
+    await db
+      .prepare("INSERT INTO feed_comment_likes (comment_id, user_id, created_at) VALUES (?, ?, ?) ON CONFLICT DO NOTHING")
+      .bind(commentId, me.id, Date.now())
+      .run();
+  }
+  const count = await db.prepare("SELECT COUNT(*) AS n FROM feed_comment_likes WHERE comment_id = ?").bind(commentId).first<{ n: number }>();
+  return c.json({ likes: count?.n ?? 0, liked: !removed.meta.changes });
 });

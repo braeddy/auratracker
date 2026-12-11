@@ -1,5 +1,4 @@
 // Forme delle risposte API. Tutti i valori dell'aura sono stringhe decimali esatte.
-import type { Reaction } from "./schemas";
 
 export type AuraString = string;
 
@@ -57,7 +56,8 @@ export interface PostResult {
 }
 
 export interface ReactionCount {
-  emoji: Reaction;
+  /** Una delle cinque fisse o, dalla 2.21.0, un'emoji scelta dal pannello. */
+  emoji: string;
   count: number;
   mine: boolean;
 }
@@ -121,6 +121,8 @@ export interface Page<T> {
 export interface VoteEntry {
   user: UserPublic;
   value: AuraString;
+  /** Le reazioni che la stessa persona ha messo al post, in ordine (dalla 2.21.0). Assente nei worker vecchi. */
+  reactions?: string[];
 }
 
 export interface Comment {
@@ -130,6 +132,9 @@ export interface Comment {
   createdAt: number;
   /** Le persone citate con «@username» che esistono (dalla 2.18.0), per rendere i nomi toccabili. */
   mentions?: UserPublic[];
+  /** Quanti «mi piace» ha il commento e se c'è il tuo (dalla 2.21.0). Assenti nei worker vecchi. */
+  likes?: number;
+  liked?: boolean;
 }
 
 export interface LeaderboardEntry {

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { tickNow } from "./time";
 
 /** Quanto deve scendere l'indicatore per aggiornare (px). */
 export const PULL_THRESHOLD = 56;
@@ -34,6 +35,8 @@ export function usePullToRefresh(onRefresh: () => Promise<unknown>) {
     setRefreshing(true);
     const minimum = new Promise((r) => setTimeout(r, MIN_SPIN_MS));
     void Promise.allSettled([cb.current(), minimum]).then(() => {
+      // i post già visti non cambiano: senza questo il loro «tempo fa» resterebbe vecchio (dalla 2.20.1)
+      tickNow();
       busy.current = false;
       setRefreshing(false);
     });

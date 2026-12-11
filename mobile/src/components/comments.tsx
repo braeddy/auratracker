@@ -2,14 +2,14 @@ import { mentionAtCaret, splitMentions } from "@shared/mentions";
 import { LIMITS } from "@shared/schemas";
 import type { Comment, Post, UserPublic } from "@shared/types";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Pressable, TextInput, View } from "react-native";
+import { Pressable, TextInput, View, type ViewInstance } from "react-native";
 import { useCurrentUser } from "@/lib/auth";
 import { useFriends } from "@/lib/friends";
 import { useOpenProfile } from "@/lib/profile-link";
-import { useAddComment, useComments, useDeleteComment } from "@/lib/social";
-import { timeAgo } from "@/lib/time";
+import { useAddComment, useComments, useDeleteComment, useToggleCommentLike } from "@/lib/social";
+import { timeAgo, useNow } from "@/lib/time";
 import { font, useColors } from "@/theme/colors";
-import { ArrowUpIcon, FlagIcon, TrashIcon } from "./icons";
+import { ArrowUpIcon, FlagIcon, HeartFilledIcon, HeartIcon, TrashIcon } from "./icons";
 import { ReportSheet } from "./report-sheet";
 import { Avatar, ErrorBox, glassTint, Section, Spinner, Txt } from "./ui";
 
@@ -66,13 +66,16 @@ const UNDO_MS = 4000;
  * (chi ha scritto il post può togliere anche quelli degli altri, `canModerate`). Niente conferma:
  * il commento lascia il posto a «Commento eliminato · Annulla» e sparisce davvero dopo 4 secondi.
  */
-export function Comments({ post, canModerate, onInputFocus, onInputBlur }: { post: Post; canModerate: boolean; onInputFocus?: () => void; onInputBlur?: () => void }) {
+export function Comments({ post, canModerate, onInputFocus, onInputBlur }: { post: Post; canModerate: boolean; onInputFocus?: (row: ViewInstance | null) => void; onInputBlur?: () => void }) {
   const c = useColors();
+  const now = useNow();
+  const inputRow = useRef<ViewInstance>(null);
   const me = useCurrentUser();
   const openProfile = useOpenProfile();
   const comments = useComments(post.id);
   const add = useAddComment(post.id);
   const remove = useDeleteComment(post.id);
+  const like = useToggleCommentLike(post.id);
   const [text, setText] = useState("");
   const [pending, setPending] = useState<Set<string>>(new Set());
   // commento da segnalare (dalla 0.11.0)
@@ -177,12 +180,26 @@ export function Comments({ post, canModerate, onInputFocus, onInputBlur }: { pos
                       <Txt onPress={() => openProfile(x.author.id)} accessibilityRole="link" style={{ fontSize: 14, fontWeight: "600" }}>
                         {x.author.displayName}
                       </Txt>
-                      <Txt style={{ fontSize: 14, color: c.muted }}> · {timeAgo(x.createdAt)}</Txt>
+                      <Txt style={{ fontSize: 14, color: c.muted }}> · {timeAgo(x.createdAt, now)}</Txt>
                     </Txt>
                     <Txt selectable style={{ lineHeight: 21 }}>
                       <CommentBody comment={x} onOpen={openProfile} />
                     </Txt>
                   </View>
+                  {/* «mi piace» (dalla 0.17.0): con un worker vecchio i campi mancano e il cuore non c'è */}
+                  {x.likes !== undefined ? (
+                    <Pressable
+                      onPress={() => like.mutate(x)}
+                      accessibilityRole="button"
+                      accessibilityLabel={`Mi piace${x.likes ? `, ${x.likes}` : ""}`}
+                      accessibilityState={{ selected: !!x.liked }}
+                      hitSlop={4}
+                      style={({ pressed }) => ({ marginTop: -4, width: 36, minHeight: 44, alignItems: "center", paddingTop: 8, transform: [{ scale: pressed ? 0.9 : 1 }] })}
+                    >
+                      {x.liked ? <HeartFilledIcon size={18} color={c.brandInk} /> : <HeartIcon size={18} color={c.muted} />}
+                      <Txt style={{ height: 16, fontSize: 12, lineHeight: 16, fontWeight: "600", fontVariant: ["tabular-nums"], color: x.liked ? c.brandInk : c.muted }}>{x.likes ? String(x.likes) : ""}</Txt>
+                    </Pressable>
+                  ) : null}
                   {x.author.id === me.id || canModerate ? (
                     <Pressable
                       onPress={() => onDelete(x.id)}
@@ -228,7 +245,8 @@ export function Comments({ post, canModerate, onInputFocus, onInputBlur }: { pos
           </View>
         ) : null}
 
-        <View style={{ flexDirection: "row", alignItems: "flex-end", gap: 8 }}>
+        {/* la riga del campo: la pagina la misura per tenerla sopra la tastiera (dalla 0.16.1) */}
+        <View ref={inputRow} style={{ flexDirection: "row", alignItems: "flex-end", gap: 8 }}>
           <TextInput
             value={text}
             onChangeText={(t) => {
@@ -239,7 +257,7 @@ export function Comments({ post, canModerate, onInputFocus, onInputBlur }: { pos
             onSelectionChange={(e) => setCaret(e.nativeEvent.selection.end)}
             selection={selection}
             autoCapitalize="sentences"
-            onFocus={onInputFocus}
+            onFocus={() => onInputFocus?.(inputRow.current)}
             onBlur={onInputBlur}
             maxLength={LIMITS.commentMax}
             multiline

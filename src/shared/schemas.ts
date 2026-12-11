@@ -1,6 +1,7 @@
 // Schemi Zod condivisi tra client e Worker: stessa validazione da entrambe le parti.
 import { z } from "zod";
 import { parseVote } from "./aura";
+import { isSingleEmoji } from "./emoji";
 
 export const LIMITS = {
   usernameMin: 3,
@@ -20,8 +21,7 @@ export const LIMITS = {
   mentionsMax: 10,
 } as const;
 
-export const REACTIONS = ["🔥", "💀", "😂", "👑", "🤡"] as const;
-export type Reaction = (typeof REACTIONS)[number];
+export { REACTIONS, type Reaction } from "./emoji";
 
 const trimmed = (max: number, label: string) =>
   z
@@ -149,7 +149,8 @@ export const commentSchema = z.object({
   body: trimmed(LIMITS.commentMax, "Commento"),
 });
 
-export const reactionSchema = z.enum(REACTIONS, { error: "Reazione non valida." });
+/** Una delle cinque reazioni fisse o, dalla 2.21.0, un'emoji qualsiasi (una sola). */
+export const reactionSchema = z.string().refine(isSingleEmoji, { error: "Reazione non valida: scegli un'emoji." });
 
 /** Impostazioni salvate sul server (valgono su tutti i dispositivi). */
 /** Le preferenze push: una per tipo di notifica dei post, più una per le amicizie (richieste e accettazioni). */

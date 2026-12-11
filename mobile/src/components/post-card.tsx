@@ -1,5 +1,6 @@
 import { formatFull } from "@shared/aura";
 import { joinNames } from "@shared/people";
+import { REACTIONS_PER_USER_MAX } from "@shared/emoji";
 import { REACTIONS } from "@shared/schemas";
 import type { Post, PostMediaItem } from "@shared/types";
 import { Image } from "expo-image";
@@ -16,9 +17,11 @@ import { formatCompact } from "@/lib/format";
 import { usePrefs } from "@/lib/prefs";
 import { setVideoSound, useOnScreen, useVideoSound } from "@/lib/video-autoplay";
 import { cachedVideoThumb } from "@/lib/video-thumbs";
-import { timeAgo } from "@/lib/time";
+import { timeAgo, useNow } from "@/lib/time";
 import { font, hero, useColors } from "@/theme/colors";
-import { CommentIcon, PlayIcon, SparkIcon, VolumeIcon, VolumeOffIcon } from "./icons";
+import { CommentIcon, PlayIcon, SmilePlusIcon, SparkIcon, VolumeIcon, VolumeOffIcon } from "./icons";
+import { EmojiPicker } from "./emoji-picker";
+import { showToast } from "./toast";
 import { AuraPicker, type VoteParse } from "./aura-picker";
 import { MediaViewer } from "./media-viewer";
 import { authSource, Avatar, Button, ErrorBox, scaleText, Txt } from "./ui";
@@ -70,6 +73,7 @@ function PeopleAvatars({ post, onDark }: { post: Post; onDark: boolean }) {
  */
 export function PostHeader({ post, onDark = false, linkNames = false }: { post: Post; onDark?: boolean; linkNames?: boolean }) {
   const c = useColors();
+  const now = useNow();
   const openProfile = useOpenProfile();
   const sameUser = post.people.length === 1 && post.people[0]!.id === post.author.id;
   const ink = onDark ? "#fff" : c.ink;
@@ -95,7 +99,7 @@ export function PostHeader({ post, onDark = false, linkNames = false }: { post: 
       <View style={{ flex: 1, minWidth: 0 }}>
         <Txt style={{ fontWeight: "600", color: ink }}>{linkNames ? people : joinNames(post.people.map((u) => u.displayName))}</Txt>
         <Txt style={{ fontSize: 14, color: onDark ? hero.muted : c.muted }}>
-          {sameUser ? "su sé stesso" : <>da {name(post.author)}</>} · {timeAgo(post.createdAt)}
+          {sameUser ? "su sé stesso" : <>da {name(post.author)}</>} · {timeAgo(post.createdAt, now)}
           {post.editedAt ? " · modificato" : null}
         </Txt>
       </View>
@@ -506,42 +510,88 @@ function GiveForm({ post, primary, onDone, onCancel }: { post: Post; primary: bo
   );
 }
 
-/** Le cinque reazioni con i numeri: un tocco accende o spegne la tua (ReactionBar della webapp). */
-export function ReactionBar({ post }: { post: Post }) {
+/**
+ * Le cinque reazioni con i numeri, poi quelle con un'emoji a scelta già messe da qualcuno e il pulsante che apre
+ * il pannello delle emoji (dalla 0.17.0). Un tocco accende o spegne la tua (ReactionBar della webapp).
+ */
+export function ReactionBar({ post, wrap = false }: { post: Post; wrap?: boolean }) {
   const c = useColors();
   const toggle = useToggleReaction(post);
+  const [picking, setPicking] = useState(false);
   const counts = new Map(post.reactions.map((r) => [r.emoji, r]));
+  const fixed = new Set<string>(REACTIONS);
+  const shown = [...REACTIONS, ...post.reactions.map((r) => r.emoji).filter((e) => !fixed.has(e))];
+  const mine = new Set(post.reactions.filter((r) => r.mine).map((r) => r.emoji));
+
+  function react(emoji: string) {
+    if (!mine.has(emoji) && mine.size >= REACTIONS_PER_USER_MAX) {
+      showToast({ message: `Al massimo ${REACTIONS_PER_USER_MAX} reazioni diverse per post.` });
+      return;
+    }
+    toggle.mutate(emoji);
+  }
+
+  // le reazioni (con l'anello dentro il bottone, perché i bordi non lo taglino)
+  const chips = shown.map((emoji) => {
+    const r = counts.get(emoji);
+    return (
+      <Pressable
+        key={emoji}
+        onPress={() => react(emoji)}
+        accessibilityRole="button"
+        accessibilityState={{ selected: !!r?.mine }}
+        accessibilityLabel={`Reazione ${emoji}${r ? `, ${r.count}` : ""}`}
+        style={({ pressed }) => ({
+          height: 44,
+          minWidth: 44,
+          borderRadius: 22,
+          paddingHorizontal: r ? 12 : 8,
+          flexDirection: "row",
+          alignItems: "center",
+          justifyContent: "center",
+          gap: 4,
+          backgroundColor: r?.mine ? c.brandSoft : r ? c.inkSoft : "transparent",
+          // l'anello sta dentro il bottone (bordo), così i bordi della ScrollView non lo tagliano mai
+          borderWidth: 2,
+          borderColor: r?.mine ? c.brand : "transparent",
+          transform: [{ scale: pressed ? 0.9 : 1 }],
+        })}
+      >
+        <Text style={{ fontSize: 18 }}>{emoji}</Text>
+        {r ? <Txt style={{ fontSize: 14, fontWeight: "600", fontVariant: ["tabular-nums"], color: r.mine ? c.brandInk : c.ink }}>{r.count}</Txt> : null}
+      </Pressable>
+    );
+  });
+
   return (
-    <View accessibilityRole="toolbar" accessibilityLabel="Reazioni" style={{ flexDirection: "row", alignItems: "center", gap: 2 }}>
-      {REACTIONS.map((emoji) => {
-        const r = counts.get(emoji);
-        return (
-          <Pressable
-            key={emoji}
-            onPress={() => toggle.mutate(emoji)}
-            accessibilityRole="button"
-            accessibilityState={{ selected: !!r?.mine }}
-            accessibilityLabel={`Reazione ${emoji}${r ? `, ${r.count}` : ""}`}
-            style={({ pressed }) => ({
-              height: 44,
-              minWidth: 44,
-              borderRadius: 22,
-              paddingHorizontal: 8,
-              flexDirection: "row",
-              alignItems: "center",
-              justifyContent: "center",
-              gap: 4,
-              backgroundColor: r?.mine ? c.brandSoft : r ? c.inkSoft : "transparent",
-              // ring-2 ring-brand: fuori dal riquadro, come nella scelta dell'aura
-              boxShadow: r?.mine ? `0 0 0 2px ${c.brand}` : undefined,
-              transform: [{ scale: pressed ? 0.9 : 1 }],
-            })}
-          >
-            <Text style={{ fontSize: 18 }}>{emoji}</Text>
-            {r ? <Txt style={{ fontSize: 14, fontWeight: "600", fontVariant: ["tabular-nums"], color: r.mine ? c.brandInk : c.ink }}>{r.count}</Txt> : null}
-          </Pressable>
-        );
-      })}
+    <View accessibilityRole="toolbar" accessibilityLabel="Reazioni" style={{ flexDirection: "row", flexWrap: wrap ? "wrap" : "nowrap", alignItems: "center", gap: 4, flexShrink: 1, minWidth: 0 }}>
+      {/* nel feed le reazioni scorrono e il «+» resta fermo dopo la lineetta; nella pagina del post vanno a capo */}
+      {wrap ? (
+        chips
+      ) : (
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ flexGrow: 0, flexShrink: 1 }} contentContainerStyle={{ flexDirection: "row", alignItems: "center", gap: 4 }}>
+          {chips}
+        </ScrollView>
+      )}
+      {wrap ? null : <View style={{ width: 1, height: 24, backgroundColor: c.line }} />}
+      <Pressable
+        onPress={() => setPicking(true)}
+        accessibilityRole="button"
+        accessibilityLabel="Reagisci con un'altra emoji"
+        style={({ pressed }) => ({ width: 44, height: 44, borderRadius: 22, alignItems: "center", justifyContent: "center", backgroundColor: c.inkSoft, opacity: pressed ? 0.7 : 1, transform: [{ scale: pressed ? 0.9 : 1 }] })}
+      >
+        <SmilePlusIcon size={22} color={c.muted} />
+      </Pressable>
+      <EmojiPicker
+        visible={picking}
+        selected={mine}
+        onClose={() => setPicking(false)}
+        onPick={(emoji) => {
+          setPicking(false);
+          // dal pannello si aggiunge soltanto: una reazione già tua resta
+          if (!mine.has(emoji)) react(emoji);
+        }}
+      />
     </View>
   );
 }

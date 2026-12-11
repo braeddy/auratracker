@@ -111,7 +111,7 @@ function Check({ ok, children }: { ok: boolean; children: ReactNode }) {
 
 function OverviewTab({ onReports }: { onReports: () => void }) {
   const q = useAdminOverview();
-  const now = useNow(60_000);
+  const now = useNow();
   if (q.isPending) return <Loading />;
   if (q.isError) return <ErrorBox error={q.error} onRetry={() => void q.refetch()} />;
   const { stats: s, week, health: h, errors } = q.data;
@@ -257,7 +257,7 @@ function ReportsTab() {
 }
 
 function ReportCard({ r }: { r: AdminReport }) {
-  const now = useNow(60_000);
+  const now = useNow();
   const resolve = useResolveReport();
   const toast = useToast();
   const who = r.targetUser?.displayName ?? "account eliminato";

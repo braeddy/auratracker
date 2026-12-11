@@ -9,6 +9,23 @@ export const APP_VERSION: string = appJson.expo.version;
  */
 export const APP_CHANGELOG: Array<{ version: string; date: string; items: string[] }> = [
   {
+    version: "0.17.0",
+    date: "2026-12-11",
+    items: [
+      "❤️ Puoi mettere «mi piace» ai commenti: tocca il cuore accanto al commento.",
+      "😍 Puoi reagire con qualunque emoji: tocca la faccina con il «+» in fondo alle reazioni e scegli dal pannello delle emoji (con le usate di recente).",
+      "👀 Nell'elenco di chi ha dato aura vedi anche le reazioni che ha messo ciascuno.",
+    ],
+  },
+  {
+    version: "0.16.1",
+    date: "2026-12-11",
+    items: [
+      "🕒 Tirando giù per aggiornare il feed, l'ora dei post («5 minuti fa») si aggiorna anche sui post che avevi già davanti, e si rimette giusta quando torni sull'app.",
+      "💬 Toccando il campo per scrivere un commento, la pagina non scappa più in fondo: il campo resta subito sopra la tastiera.",
+    ],
+  },
+  {
     version: "0.16.0",
     date: "2026-12-11",
     items: ["🎨 Accesso e registrazione hanno una grafica nuova: sfondo viola con le onde e una scheda arrotondata che sale dal basso."],

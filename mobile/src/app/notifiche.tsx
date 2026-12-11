@@ -8,7 +8,7 @@ import { Avatar, EmptyState, ErrorBox, Spinner, TOP_BAR_HEIGHT, TopBar, Txt } fr
 import { useCurrentUser } from "@/lib/auth";
 import { useMarkRead, useNotifications } from "@/lib/notifications";
 import { useOpenProfile } from "@/lib/profile-link";
-import { timeAgo } from "@/lib/time";
+import { timeAgo, useNow } from "@/lib/time";
 import { usePullRefresh } from "@/lib/use-pull-refresh";
 import { useColors, useWall } from "@/theme/colors";
 
@@ -54,7 +54,7 @@ export default function NotificationsScreen() {
   const top = insets.top + TOP_BAR_HEIGHT;
   const { refreshControl, scrollProps } = usePullRefresh(() => list.refetch(), top);
   const items = list.data?.pages.flatMap((p) => p.items) ?? [];
-  const now = Date.now();
+  const now = useNow();
 
   const [fresh, setFresh] = useState<Set<string>>(() => new Set());
   const unreadKey = items.filter((n) => !n.read).map((n) => n.id).join(",");

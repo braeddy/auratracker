@@ -105,6 +105,24 @@ export const SwitchCameraIcon = icon(
   </>,
 );
 export const TrashIcon = icon(<Path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14" />);
+export const HeartIcon = icon(
+  <Path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7z" />,
+);
+/** Cuore pieno: il tuo «mi piace» a un commento (dalla 0.17.0). */
+export function HeartFilledIcon({ size = 24, color }: { size?: number; color: ColorValue }) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24" fill={color as string} stroke={color as string} strokeWidth={2.2} strokeLinejoin="round">
+      <Path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7z" />
+    </Svg>
+  );
+}
+export const SmilePlusIcon = icon(<Path d="M22 11v1a10 10 0 1 1-9-10M8 14s1.5 2 4 2 4-2 4-2M9 9h.01M15 9h.01M16 5h6M19 2v6" />);
+export const ClockIcon = icon(
+  <>
+    <Circle cx="12" cy="12" r="9" />
+    <Path d="M12 7v5l3 2" />
+  </>,
+);
 export const FlagIcon = icon(<Path d="M5 21V4M5 4h11l-2 4 2 4H5" />);
 /** Matita: modificare la descrizione di un post (dalla 0.15.0). */
 export const PencilIcon = icon(
