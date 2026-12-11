@@ -1,30 +1,65 @@
 import { joinNames } from "@shared/people";
+import { LIMITS } from "@shared/schemas";
 import { useQueryClient } from "@tanstack/react-query";
 import { router, useLocalSearchParams } from "expo-router";
 import { useEffect, useRef, useState } from "react";
-import { Alert, Keyboard, Pressable, ScrollView, View, useWindowDimensions, type ScrollViewInstance } from "react-native";
+import {
+  Alert,
+  Keyboard,
+  Pressable,
+  ScrollView,
+  TextInput,
+  View,
+  useWindowDimensions,
+  type ScrollViewInstance,
+} from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Comments } from "@/components/comments";
-import { ArchiveIcon, FlagIcon } from "@/components/icons";
+import { ArchiveIcon, FlagIcon, PencilIcon } from "@/components/icons";
 import { QuietButton, ReportSheet } from "@/components/report-sheet";
 import { showToast } from "@/components/toast";
-import { AuraNumber, GiveArea, PostHeader, PostMedia, ReactionBar } from "@/components/post-card";
-import { Avatar, Button, ErrorBox, heroSurface, Section, Spinner, TOP_BAR_HEIGHT, TopBar, Txt } from "@/components/ui";
+import {
+  AuraNumber,
+  GiveArea,
+  PostHeader,
+  PostMedia,
+  ReactionBar,
+} from "@/components/post-card";
+import {
+  Avatar,
+  Button,
+  ErrorBox,
+  heroSurface,
+  Section,
+  Spinner,
+  TOP_BAR_HEIGHT,
+  TopBar,
+  Txt,
+} from "@/components/ui";
 import { useCurrentUser } from "@/lib/auth";
-import { useArchivePost, useDeletePost, useGivers, usePost } from "@/lib/feed";
+import {
+  useArchivePost,
+  useDeletePost,
+  useEditPost,
+  useGivers,
+  usePost,
+} from "@/lib/feed";
 import { markMentionsSeen, markPostSeen } from "@/lib/notifications";
 import { useOpenProfile } from "@/lib/profile-link";
 import { commentsKey } from "@/lib/social";
 import { usePullRefresh } from "@/lib/use-pull-refresh";
-import { hero, useColors, useWall } from "@/theme/colors";
+import { font, hero, useColors, useWall } from "@/theme/colors";
 
 /**
  * Pagina del post (PostPage della webapp): nel riquadro scuro persone, autore e aura portata; sotto il testo,
  * la foto o il video, la tua aura (modulo già aperto), le reazioni; poi chi ha dato aura, i commenti e,
- * per chi l'ha scritto, «Archivia post» (dalla 0.14.0) e «Elimina post». Si apre sopra le schede, senza la barra in basso.
+ * per chi l'ha scritto, «Modifica descrizione» (dalla 0.15.0), «Archivia post» (dalla 0.14.0) e «Elimina post». Si apre sopra le schede, senza la barra in basso.
  */
 export default function PostScreen() {
-  const { id = "", commenti } = useLocalSearchParams<{ id: string; commenti?: string }>();
+  const { id = "", commenti } = useLocalSearchParams<{
+    id: string;
+    commenti?: string;
+  }>();
   const c = useColors();
   const wall = useWall();
   const me = useCurrentUser();
@@ -36,18 +71,27 @@ export default function PostScreen() {
   const givers = useGivers(id);
   const remove = useDeletePost();
   const archive = useArchivePost();
+  // modificare la descrizione (dalla 0.15.0): solo l'autore, nel riquadro del testo
+  const edit = useEditPost();
+  const [draft, setDraft] = useState<string | null>(null);
+  const [editorFocused, setEditorFocused] = useState(false);
+  const editorY = useRef(0);
   const [scrolled, setScrolled] = useState(false);
   // segnalare il post (dalla 0.11.0): non il proprio
   const [reporting, setReporting] = useState(false);
   // segnalare l'aura data da qualcuno (dalla 0.14.0)
-  const [reportingVote, setReportingVote] = useState<{ id: string; name: string } | null>(null);
+  const [reportingVote, setReportingVote] = useState<{
+    id: string;
+    name: string;
+  } | null>(null);
   const scroll = useRef<ScrollViewInstance>(null);
   const commentFocused = useRef(false);
 
   // scrivendo un commento il campo resta sopra la tastiera (la ScrollView da sola non ci scorre)
   useEffect(() => {
     const sub = Keyboard.addListener("keyboardDidShow", () => {
-      if (commentFocused.current) scroll.current?.scrollToEnd({ animated: true });
+      if (commentFocused.current)
+        scroll.current?.scrollToEnd({ animated: true });
     });
     return () => sub.remove();
   }, []);
@@ -61,7 +105,10 @@ export default function PostScreen() {
   const settle = useRef<ReturnType<typeof setTimeout> | null>(null);
   const jumpToComments = () => {
     if (!followComments.current || commentsY.current === null) return;
-    scroll.current?.scrollTo({ y: Math.max(0, commentsY.current - insets.top - TOP_BAR_HEIGHT - 8), animated: false });
+    scroll.current?.scrollTo({
+      y: Math.max(0, commentsY.current - insets.top - TOP_BAR_HEIGHT - 8),
+      animated: false,
+    });
     if (settle.current) clearTimeout(settle.current);
     settle.current = setTimeout(() => (followComments.current = false), 1500);
   };
@@ -85,7 +132,15 @@ export default function PostScreen() {
 
   const top = insets.top + TOP_BAR_HEIGHT;
   // tirando giù: il post, chi ha dato aura e i commenti
-  const { refreshControl, scrollProps } = usePullRefresh(() => Promise.all([post.refetch(), givers.refetch(), qc.refetchQueries({ queryKey: commentsKey(id) })]), top);
+  const { refreshControl, scrollProps } = usePullRefresh(
+    () =>
+      Promise.all([
+        post.refetch(),
+        givers.refetch(),
+        qc.refetchQueries({ queryKey: commentsKey(id) }),
+      ]),
+    top,
+  );
   const p = post.data;
 
   function confirmDelete() {
@@ -99,7 +154,11 @@ export default function PostScreen() {
       {
         text: "Elimina",
         style: "destructive",
-        onPress: () => remove.mutate(p.id, { onSuccess: () => (router.canGoBack() ? router.back() : router.replace("/")) }),
+        onPress: () =>
+          remove.mutate(p.id, {
+            onSuccess: () =>
+              router.canGoBack() ? router.back() : router.replace("/"),
+          }),
       },
     ]);
   }
@@ -111,9 +170,47 @@ export default function PostScreen() {
       { postId: p.id, archived },
       {
         onSuccess: () =>
-          showToast({ message: archived ? "Post archiviato: ora lo vedi solo tu, nel profilo sotto «Archiviati»." : "Post rimesso nel profilo: lo vedono di nuovo tutti." }),
+          showToast({
+            message: archived
+              ? "Post archiviato: ora lo vedi solo tu, nel profilo sotto «Archiviati»."
+              : "Post rimesso nel profilo: lo vedono di nuovo tutti.",
+          }),
       },
     );
+  }
+
+  const canEdit =
+    !!p && p.author.id === me.id && p.status === "open" && !p.archived;
+  const hasMedia = !!p?.imageUrl;
+  const draftEmpty = draft !== null && draft.trim() === "" && !hasMedia;
+  function startEdit() {
+    if (!p) return;
+    edit.reset();
+    setDraft(p.body);
+    // il riquadro del testo sta in alto: ci si torna, sopra la tastiera
+    scroll.current?.scrollTo({
+      y: Math.max(0, editorY.current - 24),
+      animated: true,
+    });
+  }
+  function saveDraft() {
+    if (!p || draft === null || draftEmpty) return;
+    if (draft.trim() === p.body) return setDraft(null);
+    edit.mutate(
+      { postId: p.id, body: draft },
+      {
+        onSuccess: () => {
+          setDraft(null);
+          Keyboard.dismiss();
+          showToast({ message: "Descrizione aggiornata." });
+        },
+      },
+    );
+  }
+  function cancelEdit() {
+    setDraft(null);
+    edit.reset();
+    Keyboard.dismiss();
   }
 
   const total = p ? BigInt(p.auraTotal) : 0n;
@@ -123,7 +220,11 @@ export default function PostScreen() {
     <View style={[{ flex: 1 }, wall]}>
       <ScrollView
         ref={scroll}
-        contentContainerStyle={{ paddingTop: top, paddingHorizontal: 16, paddingBottom: insets.bottom + 24 }}
+        contentContainerStyle={{
+          paddingTop: top,
+          paddingHorizontal: 16,
+          paddingBottom: insets.bottom + 24,
+        }}
         scrollIndicatorInsets={{ top: TOP_BAR_HEIGHT }}
         refreshControl={refreshControl}
         automaticallyAdjustKeyboardInsets
@@ -141,29 +242,54 @@ export default function PostScreen() {
             <Spinner />
           </View>
         ) : post.isError ? (
-          <ErrorBox message={post.error.message} onRetry={() => void post.refetch()} />
+          <ErrorBox
+            message={post.error.message}
+            onRetry={() => void post.refetch()}
+          />
         ) : p ? (
           <>
             {p.hidden ? (
-              <View accessibilityRole="summary" style={{ marginBottom: 16, flexDirection: "row", alignItems: "flex-start", gap: 12, borderRadius: 16, backgroundColor: c.card, padding: 16 }}>
+              <View
+                accessibilityRole="summary"
+                style={{
+                  marginBottom: 16,
+                  flexDirection: "row",
+                  alignItems: "flex-start",
+                  gap: 12,
+                  borderRadius: 16,
+                  backgroundColor: c.card,
+                  padding: 16,
+                }}
+              >
                 <View style={{ marginTop: 2 }}>
                   <ArchiveIcon size={20} color={c.muted} />
                 </View>
                 <View style={{ flex: 1, minWidth: 0 }}>
                   <Txt style={{ fontWeight: "600" }}>Post archiviato</Txt>
-                  <Txt style={{ color: c.muted, lineHeight: 22 }}>Lo vedi solo tu. L'aura che ha portato resta, ma nessuno può darne altra.</Txt>
+                  <Txt style={{ color: c.muted, lineHeight: 22 }}>
+                    Lo vedi solo tu. L'aura che ha portato resta, ma nessuno può
+                    darne altra.
+                  </Txt>
                 </View>
               </View>
             ) : null}
             <View style={[heroSurface, { marginBottom: 24 }]}>
               <PostHeader post={p} onDark linkNames />
               <View style={{ marginTop: 20 }}>
-                <Txt style={{ color: hero.muted }}>{total >= 0n ? "Aura guadagnata" : "Aura persa"}</Txt>
+                <Txt style={{ color: hero.muted }}>
+                  {total >= 0n ? "Aura guadagnata" : "Aura persa"}
+                </Txt>
                 <AuraNumber
                   value={p.auraTotal}
                   up={hero.upInk}
                   down={hero.downInk}
-                  style={{ marginTop: 4, fontSize: heroNumber, lineHeight: heroNumber * 1.05, letterSpacing: -heroNumber * 0.035, ...(total === 0n ? { color: "#fff" } : null) }}
+                  style={{
+                    marginTop: 4,
+                    fontSize: heroNumber,
+                    lineHeight: heroNumber * 1.05,
+                    letterSpacing: -heroNumber * 0.035,
+                    ...(total === 0n ? { color: "#fff" } : null),
+                  }}
                 />
                 <Txt style={{ marginTop: 12, color: hero.muted }}>
                   {p.giversCount === 0 ? (
@@ -172,7 +298,8 @@ export default function PostScreen() {
                     <>
                       data da{" "}
                       <Txt style={{ color: "#fff", fontWeight: "600" }}>
-                        {p.giversCount} {p.giversCount === 1 ? "amico" : "amici"}
+                        {p.giversCount}{" "}
+                        {p.giversCount === 1 ? "amico" : "amici"}
                       </Txt>
                     </>
                   )}
@@ -180,36 +307,180 @@ export default function PostScreen() {
               </View>
             </View>
 
-            <Section>
-              <View style={{ borderRadius: 16, backgroundColor: c.card, padding: 16, gap: 16 }}>
-                {p.body ? (
-                  <Txt selectable style={{ lineHeight: 26 }}>
-                    {p.body}
-                  </Txt>
-                ) : null}
-                {p.imageUrl ? (
-                  <View style={{ marginTop: -12 }}>
-                    <PostMedia post={p} />
+            <View onLayout={(e) => (editorY.current = e.nativeEvent.layout.y)}>
+              <Section>
+                <View
+                  style={{
+                    borderRadius: 16,
+                    backgroundColor: c.card,
+                    padding: 16,
+                    gap: 16,
+                  }}
+                >
+                  {draft !== null ? (
+                    <View>
+                      <View
+                        style={{
+                          borderRadius: 16,
+                          backgroundColor: c.fill,
+                          boxShadow: draftEmpty
+                            ? `0 0 0 2px ${c.bad}`
+                            : editorFocused
+                              ? "0 0 0 2px rgba(107, 79, 216, 0.4)"
+                              : undefined,
+                        }}
+                      >
+                        <TextInput
+                          value={draft}
+                          onChangeText={setDraft}
+                          onFocus={() => setEditorFocused(true)}
+                          onBlur={() => setEditorFocused(false)}
+                          autoFocus
+                          maxLength={LIMITS.postBodyMax}
+                          multiline
+                          placeholder={
+                            hasMedia
+                              ? "Aggiungi una descrizione (facoltativa)"
+                              : "Cosa è successo?"
+                          }
+                          placeholderTextColor={c.muted}
+                          selectionColor={c.brand}
+                          accessibilityLabel="Descrizione del post"
+                          autoComplete="off"
+                          textContentType="none"
+                          textAlignVertical="top"
+                          style={[
+                            font,
+                            {
+                              minHeight: 112,
+                              paddingHorizontal: 16,
+                              paddingTop: 12,
+                              paddingBottom: 24,
+                              fontSize: 16,
+                              lineHeight: 26,
+                              color: c.ink,
+                            },
+                          ]}
+                        />
+                        <Txt
+                          pointerEvents="none"
+                          style={{
+                            position: "absolute",
+                            right: 14,
+                            bottom: 8,
+                            fontSize: 12,
+                            color: c.muted,
+                            fontVariant: ["tabular-nums"],
+                          }}
+                        >
+                          {draft.length}/{LIMITS.postBodyMax}
+                        </Txt>
+                      </View>
+                      {draftEmpty ? (
+                        <Txt
+                          style={{
+                            marginTop: 6,
+                            paddingHorizontal: 4,
+                            fontSize: 14,
+                            fontWeight: "600",
+                            color: c.badInk,
+                          }}
+                        >
+                          Scrivi cosa è successo: il post non ha foto né video.
+                        </Txt>
+                      ) : null}
+                      {edit.error ? (
+                        <View style={{ marginTop: 8 }}>
+                          <ErrorBox message={edit.error.message} />
+                        </View>
+                      ) : null}
+                      <View
+                        style={{ marginTop: 12, flexDirection: "row", gap: 8 }}
+                      >
+                        <Button
+                          variant="secondary"
+                          title="Annulla"
+                          onPress={cancelEdit}
+                          style={{
+                            flex: 1,
+                            minHeight: 44,
+                            paddingHorizontal: 16,
+                          }}
+                        />
+                        <Button
+                          title="Salva"
+                          loading={edit.isPending}
+                          disabled={draftEmpty}
+                          onPress={saveDraft}
+                          style={{
+                            flex: 1,
+                            minHeight: 44,
+                            paddingHorizontal: 16,
+                          }}
+                        />
+                      </View>
+                    </View>
+                  ) : p.body ? (
+                    <Txt selectable style={{ lineHeight: 26 }}>
+                      {p.body}
+                    </Txt>
+                  ) : null}
+                  {p.imageUrl ? (
+                    <View style={{ marginTop: -12 }}>
+                      <PostMedia post={p} />
+                    </View>
+                  ) : null}
+                  <GiveArea post={p} primary />
+                  <View
+                    style={{
+                      borderTopWidth: 1,
+                      borderTopColor: c.line,
+                      paddingTop: 12,
+                    }}
+                  >
+                    <ReactionBar post={p} />
                   </View>
-                ) : null}
-                <GiveArea post={p} primary />
-                <View style={{ borderTopWidth: 1, borderTopColor: c.line, paddingTop: 12 }}>
-                  <ReactionBar post={p} />
                 </View>
-              </View>
-            </Section>
+              </Section>
+            </View>
 
             <Section title="Chi ha dato aura">
               {givers.isPending ? <Spinner /> : null}
-              {givers.isError ? <ErrorBox message={givers.error.message} onRetry={() => void givers.refetch()} /> : null}
-              {givers.data?.length === 0 ? <Txt style={{ paddingHorizontal: 4, color: c.muted }}>Ancora nessuno.</Txt> : null}
+              {givers.isError ? (
+                <ErrorBox
+                  message={givers.error.message}
+                  onRetry={() => void givers.refetch()}
+                />
+              ) : null}
+              {givers.data?.length === 0 ? (
+                <Txt style={{ paddingHorizontal: 4, color: c.muted }}>
+                  Ancora nessuno.
+                </Txt>
+              ) : null}
               {givers.data && givers.data.length > 0 ? (
-                <View style={{ borderRadius: 16, backgroundColor: c.card, overflow: "hidden" }}>
+                <View
+                  style={{
+                    borderRadius: 16,
+                    backgroundColor: c.card,
+                    overflow: "hidden",
+                  }}
+                >
                   {givers.data.map((v, i) => {
                     // l'aura degli altri si può segnalare (dalla 0.14.0): dispetti, accordi, quantità esagerate
-                    const canReport = v.user.id !== me.id && v.value !== "0" && p.status === "open";
+                    const canReport =
+                      v.user.id !== me.id &&
+                      v.value !== "0" &&
+                      p.status === "open";
                     return (
-                      <View key={v.user.id} style={{ flexDirection: "row", alignItems: "center", borderTopWidth: i ? 1 : 0, borderTopColor: c.line }}>
+                      <View
+                        key={v.user.id}
+                        style={{
+                          flexDirection: "row",
+                          alignItems: "center",
+                          borderTopWidth: i ? 1 : 0,
+                          borderTopColor: c.line,
+                        }}
+                      >
                         <Pressable
                           onPress={() => openProfile(v.user.id)}
                           accessibilityRole="link"
@@ -227,12 +498,28 @@ export default function PostScreen() {
                           })}
                         >
                           <Avatar user={v.user} size={36} />
-                          <Txt style={{ flex: 1, minWidth: 0, fontWeight: "600" }}>{v.user.displayName}</Txt>
-                          <AuraNumber value={v.value} style={{ maxWidth: "55%", textAlign: "right", fontSize: 18 }} />
+                          <Txt
+                            style={{ flex: 1, minWidth: 0, fontWeight: "600" }}
+                          >
+                            {v.user.displayName}
+                          </Txt>
+                          <AuraNumber
+                            value={v.value}
+                            style={{
+                              maxWidth: "55%",
+                              textAlign: "right",
+                              fontSize: 18,
+                            }}
+                          />
                         </Pressable>
                         {canReport ? (
                           <Pressable
-                            onPress={() => setReportingVote({ id: v.user.id, name: v.user.displayName })}
+                            onPress={() =>
+                              setReportingVote({
+                                id: v.user.id,
+                                name: v.user.displayName,
+                              })
+                            }
                             accessibilityRole="button"
                             accessibilityLabel={`Segnala l'aura data da ${v.user.displayName}`}
                             style={({ pressed }) => ({
@@ -258,7 +545,18 @@ export default function PostScreen() {
             <View
               // arrivando dall'icona dei commenti, con pochi commenti la pagina finirebbe prima: i commenti non
               // potrebbero salire fin sotto la barra
-              style={commenti === "1" ? { minHeight: height - insets.top - TOP_BAR_HEIGHT - insets.bottom - 32 } : undefined}
+              style={
+                commenti === "1"
+                  ? {
+                      minHeight:
+                        height -
+                        insets.top -
+                        TOP_BAR_HEIGHT -
+                        insets.bottom -
+                        32,
+                    }
+                  : undefined
+              }
               onLayout={(e) => {
                 commentsY.current = e.nativeEvent.layout.y;
                 jumpToComments();
@@ -276,8 +574,24 @@ export default function PostScreen() {
               <Section>
                 {remove.error || archive.error ? (
                   <View style={{ marginBottom: 8 }}>
-                    <ErrorBox message={(remove.error ?? archive.error)?.message ?? ""} />
+                    <ErrorBox
+                      message={(remove.error ?? archive.error)?.message ?? ""}
+                    />
                   </View>
+                ) : null}
+                {/* modificare la descrizione (dalla 0.15.0): persone, foto e aura restano */}
+                {canEdit && draft === null ? (
+                  <Button
+                    variant="secondary"
+                    title={
+                      p.body
+                        ? "Modifica descrizione"
+                        : "Aggiungi una descrizione"
+                    }
+                    icon={<PencilIcon size={20} color={c.ink} />}
+                    onPress={startEdit}
+                    style={{ marginBottom: 8 }}
+                  />
                 ) : null}
                 <Button
                   variant="secondary"
@@ -287,16 +601,41 @@ export default function PostScreen() {
                   onPress={() => setArchived(!p.hidden)}
                   style={{ marginBottom: 8 }}
                 />
-                <Button variant="danger" title="Elimina post" loading={remove.isPending} onPress={confirmDelete} />
+                <Button
+                  variant="danger"
+                  title="Elimina post"
+                  loading={remove.isPending}
+                  onPress={confirmDelete}
+                />
               </Section>
             ) : (
               <View style={{ alignItems: "center", marginTop: 4 }}>
-                <QuietButton label="Segnala il post" icon={(color) => <FlagIcon size={20} color={color} />} onPress={() => setReporting(true)} />
+                <QuietButton
+                  label="Segnala il post"
+                  icon={(color) => <FlagIcon size={20} color={color} />}
+                  onPress={() => setReporting(true)}
+                />
               </View>
             )}
-            <ReportSheet target={reporting ? { kind: "post", id: p.id, name: p.author.displayName } : null} onClose={() => setReporting(false)} />
             <ReportSheet
-              target={reportingVote ? { kind: "vote", id: reportingVote.id, postId: p.id, name: reportingVote.name } : null}
+              target={
+                reporting
+                  ? { kind: "post", id: p.id, name: p.author.displayName }
+                  : null
+              }
+              onClose={() => setReporting(false)}
+            />
+            <ReportSheet
+              target={
+                reportingVote
+                  ? {
+                      kind: "vote",
+                      id: reportingVote.id,
+                      postId: p.id,
+                      name: reportingVote.name,
+                    }
+                  : null
+              }
               onClose={() => setReportingVote(null)}
             />
           </>

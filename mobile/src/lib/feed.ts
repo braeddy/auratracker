@@ -1,6 +1,6 @@
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient, type InfiniteData, type QueryClient } from "@tanstack/react-query";
 import type { Page, Post, UserProfile, VoteEntry } from "@shared/types";
-import { del, get, put } from "./api";
+import { del, get, patch, put } from "./api";
 
 /** Aggiornamento leggero di post e commenti aperti (FEED_POLL_MS della webapp). */
 export const POLL_MS = 25_000;
@@ -95,6 +95,15 @@ export function useArchivePost() {
       void qc.invalidateQueries({ queryKey: ["profile"] });
       void qc.invalidateQueries({ queryKey: ["notifications"] });
     },
+  });
+}
+
+/** Cambia la descrizione del tuo post (PATCH /api/posts/:id, dalla 0.15.0, come useEditPost della webapp). */
+export function useEditPost() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ postId, body }: { postId: string; body: string }) => patch<{ post: Post }>(`/posts/${postId}`, { body }).then((r) => r.post),
+    onSuccess: (p) => upsertPostInCache(qc, p),
   });
 }
 

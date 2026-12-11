@@ -96,6 +96,7 @@ export function PostHeader({ post, onDark = false, linkNames = false }: { post: 
         <Txt style={{ fontWeight: "600", color: ink }}>{linkNames ? people : joinNames(post.people.map((u) => u.displayName))}</Txt>
         <Txt style={{ fontSize: 14, color: onDark ? hero.muted : c.muted }}>
           {sameUser ? "su sé stesso" : <>da {name(post.author)}</>} · {timeAgo(post.createdAt)}
+          {post.editedAt ? " · modificato" : null}
         </Txt>
       </View>
     </View>

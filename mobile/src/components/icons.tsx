@@ -106,6 +106,13 @@ export const SwitchCameraIcon = icon(
 );
 export const TrashIcon = icon(<Path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14" />);
 export const FlagIcon = icon(<Path d="M5 21V4M5 4h11l-2 4 2 4H5" />);
+/** Matita: modificare la descrizione di un post (dalla 0.15.0). */
+export const PencilIcon = icon(
+  <>
+    <Path d="M21.17 6.81a2.82 2.82 0 0 0-3.99-3.99L3.84 16.17a2 2 0 0 0-.5.83l-1.32 4.35a.5.5 0 0 0 .62.62l4.35-1.32a2 2 0 0 0 .83-.5z" />
+    <Path d="m15 5 4 4" />
+  </>,
+);
 /** Scatola dell'archivio: archiviare un post e «Archiviati» (dalla 0.14.0). */
 export const ArchiveIcon = icon(
   <>
