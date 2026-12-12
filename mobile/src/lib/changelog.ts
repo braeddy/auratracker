@@ -9,6 +9,14 @@ export const APP_VERSION: string = appJson.expo.version;
  */
 export const APP_CHANGELOG: Array<{ version: string; date: string; items: string[] }> = [
   {
+    version: "0.18.0",
+    date: "2026-12-12",
+    items: [
+      "🔋 Quando l'app è in background non aggiorna più feed e notifiche a vuoto: si aggiorna appena la riapri.",
+      "⚡ Notifiche e classifica si aggiornano da sole ogni minuto, consumando meno.",
+    ],
+  },
+  {
     version: "0.17.0",
     date: "2026-12-11",
     items: [

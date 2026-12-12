@@ -9,7 +9,7 @@ export function useUnreadCount(enabled = true) {
   return useQuery({
     queryKey: notifKeys.unread,
     queryFn: ({ signal }) => get<{ count: number }>("/notifications/unread-count", signal).then((r) => r.count),
-    refetchInterval: 30_000,
+    refetchInterval: 60_000,
     enabled,
   });
 }
@@ -20,7 +20,7 @@ export function useNotifications() {
     queryFn: ({ pageParam, signal }) => get<Page<AppNotification>>(`/notifications${pageParam ? `?cursor=${pageParam}` : ""}`, signal),
     initialPageParam: null as string | null,
     getNextPageParam: (last) => last.nextCursor,
-    refetchInterval: 30_000,
+    refetchInterval: 60_000,
   });
 }
 

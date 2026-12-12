@@ -158,7 +158,8 @@ async function applyShares(db: D1Database, postId: string, voterId: string, now:
 export async function applyPendingContributions(db: D1Database, limit = 300) {
   const { results } = await db
     .prepare(
-      `SELECT v.post_id, v.user_id FROM feed_votes v JOIN feed_posts p ON p.id = v.post_id
+      // CROSS JOIN: si parte dalle sole aggiunte in sospeso (indice parziale, migrazione 0022), non da tutti i post aperti
+      `SELECT v.post_id, v.user_id FROM feed_votes v CROSS JOIN feed_posts p ON p.id = v.post_id
         WHERE p.status = 'open' AND p.archived_at IS NULL AND v.applied IS NOT v.value
         ORDER BY v.updated_at LIMIT ?`,
     )
@@ -166,8 +167,9 @@ export async function applyPendingContributions(db: D1Database, limit = 300) {
     .all<{ post_id: string; user_id: string }>();
   const { results: shares } = await db
     .prepare(
-      `SELECT s.post_id, s.voter_id AS user_id FROM feed_vote_shares s JOIN feed_posts p ON p.id = s.post_id
-        WHERE p.status = 'open' AND p.archived_at IS NULL AND (s.applied IS NOT s.value OR s.value = '0')
+      `SELECT s.post_id, s.voter_id AS user_id FROM feed_vote_shares s CROSS JOIN feed_posts p ON p.id = s.post_id
+        WHERE s.rowid IN (SELECT rowid FROM feed_vote_shares WHERE applied IS NOT value OR value = '0')
+          AND p.status = 'open' AND p.archived_at IS NULL
         GROUP BY s.post_id, s.voter_id ORDER BY MIN(s.updated_at) LIMIT ?`,
     )
     .bind(limit)

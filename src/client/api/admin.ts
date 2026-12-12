@@ -34,7 +34,7 @@ export function useAdminAccess() {
 export const useIsAdmin = () => useAdminAccess().data === true;
 
 export function useAdminOverview() {
-  return useQuery({ queryKey: adminKeys.overview, queryFn: ({ signal }) => get<AdminOverview>("/admin/overview", signal), refetchInterval: 60_000 });
+  return useQuery({ queryKey: adminKeys.overview, queryFn: ({ signal }) => get<AdminOverview>("/admin/overview", signal), refetchInterval: 5 * 60_000 });
 }
 
 export function useAdminUsers() {

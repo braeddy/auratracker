@@ -34,12 +34,32 @@ uploadRoutes.post("/", async (c) => {
 /** GET /api/files/<chiave>: foto e video dei post a chi può vedere il post, avatar a chi ha fatto l'accesso. */
 export const fileRoutes = new Hono<AppEnv>();
 
+/**
+ * Permessi già controllati, nella memoria dell'isolato (dalla 2.22.0): un video si scarica a pezzi (richieste Range)
+ * e ogni pezzo rifaceva le query di visibilità. Si ricordano solo i «sì», per 10 minuti: il browser tiene comunque
+ * i file in cache per un anno (`immutable`), quindi un permesso tolto non sparisce prima neanche oggi.
+ */
+const ALLOWED_TTL = 10 * 60 * 1000;
+const ALLOWED_MAX = 5000;
+const allowed = new Map<string, number>();
+
+function rememberAllowed(id: string, now: number) {
+  if (allowed.size >= ALLOWED_MAX) {
+    for (const [k, until] of allowed) if (until <= now) allowed.delete(k);
+    if (allowed.size >= ALLOWED_MAX) allowed.clear();
+  }
+  allowed.set(id, now + ALLOWED_TTL);
+}
+
 fileRoutes.get("/*", async (c) => {
   const key = c.req.path.replace(/^\/api\/files\//, "");
   const m = KEY_RE.exec(key);
   if (!m) throw new ApiError("NOT_FOUND", "File non trovato.");
   if (m[1] === "posts") {
     const me = c.get("user").id;
+    const memo = `${me}:${key}`;
+    const now = Date.now();
+    if ((allowed.get(memo) ?? 0) > now) return serveFile(c.env.BUCKET, key, c.req.raw);
     // Chi l'ha caricata (anteprima prima di pubblicare) oppure chi può vedere il post che la contiene.
     // Dalla 2.18.0 un post ha anche foto oltre la prima (feed_post_media).
     const ok =
@@ -51,10 +71,15 @@ fileRoutes.get("/*", async (c) => {
         .bind(me, key)
         .first());
     if (!ok) throw new ApiError("FORBIDDEN", "Non puoi vedere questo file.");
+    rememberAllowed(memo, now);
   }
+  return serveFile(c.env.BUCKET, key, c.req.raw);
+});
+
+async function serveFile(bucket: R2Bucket, key: string, req: Request) {
   // Supporto alle richieste parziali (Range): Safari su iPhone le richiede per riprodurre i video.
-  const rangeHeader = c.req.header("range");
-  const obj = await c.env.BUCKET.get(key, rangeHeader ? { range: c.req.raw.headers } : undefined);
+  const rangeHeader = req.headers.get("range");
+  const obj = await bucket.get(key, rangeHeader ? { range: req.headers } : undefined);
   if (!obj) throw new ApiError("NOT_FOUND", "File non trovato.");
   const headers = new Headers();
   obj.writeHttpMetadata(headers);
@@ -77,4 +102,4 @@ fileRoutes.get("/*", async (c) => {
   headers.set("X-Content-Type-Options", "nosniff");
   headers.set("Content-Security-Policy", "default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; sandbox");
   return new Response(obj.body, { status, headers });
-});
+}

@@ -204,9 +204,32 @@ export async function postMediaKeys(db: D1Database, postId: string, imageKey: st
   return [...(imageKey ? [imageKey] : []), ...results.map((r) => r.media_key)];
 }
 
-/** Post che soddisfano `where` (parametri da ?2 in poi) e che `meId` può vedere, già serializzati. */
-export async function queryPosts(db: D1Database, meId: string, where: string, binds: unknown[], tail = ""): Promise<Post[]> {
-  const { results } = await db.prepare(`${POST_SELECT} WHERE ${VISIBLE_SQL} AND (${where}) ${tail}`).bind(meId, ...binds).all<PostRow>();
+/**
+ * Superinsieme dei post che ?1 può vedere (dalla 2.22.0): quelli scritti da lui, su di lui o sui suoi amici
+ * (anche come persona in più) e quelli delle vecchie votazioni. Si trova con gli indici per persona, così una pagina
+ * del feed non scorre più tutti i post: le righe lette crescono con i post degli amici, non con quelli di tutti.
+ * Copre ogni caso «sì» di `VISIBLE_SQL`, che resta comunque da applicare.
+ */
+const CANDIDATE_SQL = `p.id IN (
+  SELECT id FROM feed_posts WHERE author_id = ?1
+  UNION SELECT id FROM feed_posts WHERE target_user_id = ?1 OR target_user_id IN (${FRIEND_IDS_SQL})
+  UNION SELECT post_id FROM feed_post_people WHERE user_id = ?1 OR user_id IN (${FRIEND_IDS_SQL})
+  UNION SELECT post_id FROM feed_post_voters WHERE user_id = ?1)`;
+
+/**
+ * Post che soddisfano `where` (parametri da ?2 in poi) e che `meId` può vedere, già serializzati.
+ * Con `limit` (le pagine del feed, dal più recente) prima si scelgono gli id e poi si calcolano conteggi e persone
+ * solo per quelli (dalla 2.22.0).
+ */
+export async function queryPosts(db: D1Database, meId: string, where: string, binds: unknown[], limit?: number): Promise<Post[]> {
+  const sql =
+    limit === undefined
+      ? `${POST_SELECT} WHERE ${VISIBLE_SQL} AND (${where})`
+      : `${POST_SELECT} WHERE p.id IN (
+           SELECT p.id FROM feed_posts p WHERE ${VISIBLE_SQL} AND ${CANDIDATE_SQL} AND (${where})
+            ORDER BY p.created_at DESC, p.id DESC LIMIT ${Math.trunc(limit)})
+         ORDER BY p.created_at DESC, p.id DESC`;
+  const { results } = await db.prepare(sql).bind(meId, ...binds).all<PostRow>();
   const ids = results.map((r) => r.id);
   const [reactions, extra, media] = await Promise.all([loadReactions(db, ids, meId), loadExtraPeople(db, ids, meId), loadExtraMedia(db, ids)]);
   return results.map((r) => serialize(r, reactions.get(r.id) ?? [], extra.get(r.id) ?? [], media.get(r.id) ?? []));

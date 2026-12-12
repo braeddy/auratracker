@@ -3,8 +3,13 @@ import type { CreatePostInput } from "../../shared/schemas";
 import type { MeSummary, Page, Post, VoteEntry } from "../../shared/types";
 import { del, get, patch, post, put } from "./client";
 
-/** Aggiornamento del feed con polling leggero (solo con la pagina visibile). */
-export const FEED_POLL_MS = 25_000;
+/**
+ * Aggiornamento del feed con polling leggero (solo con la pagina visibile; tornando nell'app si aggiorna comunque).
+ * 60 s dalla 2.22.0 (prima 25 s): ogni giro rilegge tutte le pagine già caricate e pesa sul piano gratis di D1.
+ */
+export const FEED_POLL_MS = 60_000;
+/** Il post aperto (scheda e commenti) resta più vivo: lo si guarda mentre gli altri rispondono. */
+export const POST_POLL_MS = 25_000;
 
 export const postKeys = {
   /** Feed della Home (tutti) o dei post su una persona (profilo). */
@@ -86,7 +91,7 @@ export function usePost(postId: string) {
   return useQuery({
     queryKey: postKeys.detail(postId),
     queryFn: ({ signal }) => get<{ post: Post }>(`/posts/${postId}`, signal).then((r) => r.post),
-    refetchInterval: FEED_POLL_MS,
+    refetchInterval: POST_POLL_MS,
   });
 }
 

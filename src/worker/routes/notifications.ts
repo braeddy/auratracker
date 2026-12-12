@@ -18,6 +18,16 @@ const ALL_NOTIFICATIONS = `(
   SELECT id, user_id, 'comment_mention' AS type, post_id, actor_id, read_at, created_at FROM mention_notifications WHERE user_id = ?1
 )`;
 
+/**
+ * Solo le non lette (dalla 2.22.0): con gli indici parziali `read_at IS NULL` (migrazione 0022) la campanella,
+ * chiesta ogni minuto, legge le notifiche non lette invece di tutte quelle della persona.
+ */
+const UNREAD_NOTIFICATIONS = `(
+  SELECT post_id, actor_id FROM user_notifications WHERE user_id = ?1 AND read_at IS NULL
+  UNION ALL
+  SELECT post_id, actor_id FROM mention_notifications WHERE user_id = ?1 AND read_at IS NULL
+)`;
+
 export const notificationRoutes = new Hono<AppEnv>();
 
 notificationRoutes.get("/", async (c) => {
@@ -76,8 +86,8 @@ notificationRoutes.get("/", async (c) => {
 notificationRoutes.get("/unread-count", async (c) => {
   // le notifiche dei post di prima dell'azzeramento non si vedono più (dalla 2.2.0), quindi non contano
   const row = await c.env.DB.prepare(
-    `SELECT COUNT(*) AS n FROM ${ALL_NOTIFICATIONS} n LEFT JOIN feed_posts p ON p.id = n.post_id
-      WHERE n.user_id = ?1 AND n.read_at IS NULL AND (n.post_id IS NULL OR (p.archived_at IS NULL AND p.audience <> 'close' AND (p.hidden_at IS NULL OR p.author_id = ?1)))
+    `SELECT COUNT(*) AS n FROM ${UNREAD_NOTIFICATIONS} n LEFT JOIN feed_posts p ON p.id = n.post_id
+      WHERE (n.post_id IS NULL OR (p.archived_at IS NULL AND p.audience <> 'close' AND (p.hidden_at IS NULL OR p.author_id = ?1)))
         AND (n.actor_id IS NULL OR NOT ${blockedBetweenSql("n.actor_id", "?1")})`,
   )
     .bind(c.get("user").id)

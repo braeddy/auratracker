@@ -62,7 +62,7 @@ feedRoutes.get("/", async (c) => {
     where.push(`p.author_id = ?${binds.length + 2} AND NOT ${personSql(`?${binds.length + 2}`)}`);
     binds.push(authorFilter);
   }
-  const rows = await queryPosts(db, me.id, where.join(" AND "), binds, `ORDER BY p.created_at DESC, p.id DESC LIMIT ${PAGE_SIZE + 1}`);
+  const rows = await queryPosts(db, me.id, where.join(" AND "), binds, PAGE_SIZE + 1);
   const items = rows.slice(0, PAGE_SIZE);
   const last = items.at(-1);
   const page: Page<Post> = { items, nextCursor: rows.length > PAGE_SIZE && last ? encodeCursor(last.createdAt, last.id) : null };

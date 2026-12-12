@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { Comment, Post, ReactionCount } from "../../shared/types";
 import { del, get, post, put } from "./client";
-import { postKeys, updatePostInCache } from "./posts";
+import { POST_POLL_MS, postKeys, updatePostInCache } from "./posts";
 
 export const commentKeys = { list: (postId: string) => ["post", postId, "comments"] as const };
 
@@ -9,7 +9,7 @@ export function useComments(postId: string) {
   return useQuery({
     queryKey: commentKeys.list(postId),
     queryFn: ({ signal }) => get<{ comments: Comment[] }>(`/posts/${postId}/comments`, signal).then((r) => r.comments),
-    refetchInterval: 25_000,
+    refetchInterval: POST_POLL_MS,
   });
 }
 

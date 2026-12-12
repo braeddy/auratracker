@@ -1,9 +1,9 @@
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { QueryClient, QueryClientProvider, focusManager } from "@tanstack/react-query";
 import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from "expo-router";
 import * as SplashScreen from "expo-splash-screen";
 import { useEffect, useState } from "react";
 import { StatusBar } from "expo-status-bar";
-import { View, useColorScheme } from "react-native";
+import { AppState, View, useColorScheme } from "react-native";
 import { ToastHost } from "@/components/toast";
 import { TutorialHost } from "@/components/tutorial";
 import { ApiError } from "@/lib/api";
@@ -11,6 +11,13 @@ import { AuthProvider, useAuth } from "@/lib/auth";
 import { brand, useColors, useWall } from "@/theme/colors";
 
 SplashScreen.preventAutoHideAsync();
+
+// Dalla 0.18.0: TanStack Query sa quando l'app è in primo piano. In background il polling si ferma
+// (prima continuava a leggere dal database a vuoto) e al ritorno i dati vecchi si aggiornano subito.
+focusManager.setEventListener((setFocused) => {
+  const sub = AppState.addEventListener("change", (s) => setFocused(s === "active"));
+  return () => sub.remove();
+});
 
 function makeQueryClient() {
   return new QueryClient({

@@ -3,7 +3,7 @@ import { compareAura } from "../../shared/aura";
 import type { AuraPoint, LeaderboardEntry, Role, UserProfile } from "../../shared/types";
 import { ApiError } from "../lib/errors";
 import { requireMember } from "../lib/membership";
-import { blockDirection, friendIdsSql, friendStatus } from "../services/friends";
+import { blockDirection, FRIEND_IDS_SQL, friendIdsSql, friendStatus } from "../services/friends";
 import { personSql, VISIBLE_SQL } from "../services/posts";
 import { seasonStart } from "../services/season";
 import { toUserPublic, type AppEnv, type UserRow } from "../types";
@@ -43,6 +43,7 @@ export async function leaderboard(db: D1Database, groupId: string, now = Date.no
 /**
  * Classifica tra te e i tuoi amici (dalla 2.0.0, al posto dei gruppi): stessa aura totale e stesso andamento
  * della classifica dei gruppi. Per le posizioni di 7 giorni fa contano solo gli amici di allora (e tu).
+ * Dalla 2.22.0 parte dagli amici (indici di friendships) invece di scorrere tutti gli iscritti.
  */
 export async function friendsLeaderboard(db: D1Database, meId: string, now = Date.now()): Promise<LeaderboardEntry[]> {
   const weekAgo = now - WEEK_MS;
@@ -56,7 +57,7 @@ export async function friendsLeaderboard(db: D1Database, meId: string, now = Dat
                 ORDER BY l.rowid DESC LIMIT 1) AS week_ago
          FROM users u
          LEFT JOIN friendships f ON f.user_a = MIN(u.id, ?1) AND f.user_b = MAX(u.id, ?1) AND f.status = 'accepted'
-        WHERE u.id = ?1 OR f.user_a IS NOT NULL`,
+        WHERE u.id IN (SELECT ?1 UNION ALL ${FRIEND_IDS_SQL})`,
     )
     .bind(meId, weekAgo, since)
     .all<LbRow>();

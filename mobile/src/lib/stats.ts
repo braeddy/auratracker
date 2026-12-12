@@ -7,6 +7,6 @@ export function useLeaderboard() {
   return useQuery({
     queryKey: ["leaderboard", "friends"],
     queryFn: ({ signal }) => get<{ leaderboard: LeaderboardEntry[] }>("/leaderboard", signal).then((r) => r.leaderboard),
-    refetchInterval: 30_000,
+    refetchInterval: 60_000,
   });
 }

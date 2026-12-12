@@ -1,6 +1,14 @@
 /** Novità dell'app, dalla più recente. Aggiornare insieme alla "version" in package.json. */
 export const CHANGELOG: Array<{ version: string; date: string; items: string[] }> = [
   {
+    version: "2.22.0",
+    date: "2026-12-12",
+    items: [
+      "⚡ Feed, notifiche e classifica consumano molto meno: il server legge solo i post che ti riguardano invece di scorrerli tutti, e gli aggiornamenti automatici arrivano ogni minuto (subito quando torni sull'app).",
+      "🎬 I video si caricano con meno controlli ripetuti mentre li guardi.",
+    ],
+  },
+  {
     version: "2.21.0",
     date: "2026-12-11",
     items: [
