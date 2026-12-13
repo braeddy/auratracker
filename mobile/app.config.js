@@ -31,6 +31,11 @@ module.exports = ({ config }) => {
       ...(fs.existsSync(googleServices) ? { googleServicesFile: "./google-services.json" } : {}),
     },
     extra: { ...config.extra, push },
-    plugins: [...(config.plugins ?? []), ...(push === "off" ? [] : [["expo-notifications", { mode: push, color: "#6b4fd8" }]])],
+    // Il plugin va sempre elencato: Expo lo applicherebbe comunque da solo (con la Push accesa) solo perché il
+    // pacchetto è installato. Da spento gli diciamo di non aggiungere aps-environment (corretto nella 0.22.0).
+    plugins: [
+      ...(config.plugins ?? []),
+      ["expo-notifications", push === "off" ? { enableRemoteNotifications: false } : { mode: push, color: "#6b4fd8" }],
+    ],
   };
 };
