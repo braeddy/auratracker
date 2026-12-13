@@ -2,7 +2,7 @@ import { createExecutionContext, createScheduledController, waitOnExecutionConte
 import { env } from "cloudflare:workers";
 import { describe, expect, it } from "vitest";
 import worker from "../src/worker/index";
-import { circle, createPost, newUser } from "./helpers";
+import { approveMedia, circle, createPost, newUser } from "./helpers";
 
 // PNG minimo valido (1x1)
 const PNG = Uint8Array.from(
@@ -36,7 +36,9 @@ describe("foto e avatar su R2", () => {
     expect((await a.post("/posts", { targetUserId: c.id, proposedValue: "1" })).status).toBe(400);
 
     const key = (await a.upload("/uploads", PNG)).body.key!;
-    const res = await a.post<{ post: import("../src/shared/types").Post }>("/posts", { targetUserId: c.id, body: "  ", proposedValue: "1", imageKey: key });
+    // con la foto di un altro il testo serve, nel caso non la approvi (dalla 2.23.0)
+    expect((await a.post("/posts", { targetUserId: c.id, body: "  ", proposedValue: "1", imageKey: key })).status).toBe(400);
+    const res = await a.post<{ post: import("../src/shared/types").Post }>("/posts", { targetUserId: a.id, body: "  ", imageKey: key });
     expect(res.status).toBe(201);
     expect(res.body.post.body).toBe("");
     expect(res.body.post.imageUrl).toBe(`/api/files/${key}`);
@@ -54,6 +56,7 @@ describe("foto e avatar su R2", () => {
     expect(stolen.status).toBe(400);
 
     const post = await createPost(a, c.id, "1", { imageKey: key });
+    await approveMedia(post, c);
     expect(post.imageUrl).toBe(`/api/files/${key}`);
     // Già usata: non si riallega
     expect((await a.post("/posts", { targetUserId: c.id, body: "y", proposedValue: "1", imageKey: key })).status).toBe(400);

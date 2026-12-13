@@ -6,7 +6,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { RowList } from "@/components/friend-row";
 import { CameraIcon } from "@/components/icons";
 import { Row } from "@/components/settings-ui";
-import { openPrivacy, openTerms } from "@/lib/privacy";
+import { openPrivacy, openSupport, openTerms } from "@/lib/privacy";
 import { showToast } from "@/components/toast";
 import { Avatar, Button, ErrorBox, Field, Section, Spinner, TOP_BAR_HEIGHT, TopBar, Txt, glassTint } from "@/components/ui";
 import { useIsAdmin, useRemoveAvatar, useUpdateName, useUploadAvatar } from "@/lib/account";
@@ -142,6 +142,7 @@ export default function EditProfileScreen() {
             <Row icon="ℹ️" title="Versione e novità" value={APP_VERSION} onPress={() => router.push("/impostazioni?tab=info")} />
             <Row icon="📜" title="Termini d'uso" detail="Le regole, segnalare e bloccare" onPress={openTerms} />
             <Row icon="🔒" title="Privacy" detail="Quali dati usiamo e perché" onPress={openPrivacy} />
+            <Row icon="🛟" title="Supporto" detail="Aiuto e contatti" onPress={openSupport} />
           </RowList>
         </Section>
 

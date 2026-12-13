@@ -6,6 +6,7 @@ import { ErrorPage } from "./pages/ErrorPage";
 import { ChangeUsernamePage } from "./pages/ChangeUsernamePage";
 import { DeleteAccountPage } from "./pages/DeleteAccountPage";
 import { PrivacyPage } from "./pages/PrivacyPage";
+import { SupportPage } from "./pages/SupportPage";
 import { TermsPage } from "./pages/TermsPage";
 import { ArchivedPage } from "./pages/ArchivedPage";
 import { BlockedPage } from "./pages/BlockedPage";
@@ -56,6 +57,8 @@ export const router = createBrowserRouter([
       { path: "/privacy", element: <PrivacyPage /> },
       // pubblici anche i termini d'uso (dalla 2.16.0)
       { path: "/termini", element: <TermsPage /> },
+      // e la pagina di supporto, l'«URL di supporto» dell'App Store (dalla 2.25.0)
+      { path: "/supporto", element: <SupportPage /> },
       {
         element: <RequireAuth />,
         children: [

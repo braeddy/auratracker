@@ -106,10 +106,30 @@ export interface Post {
   hidden?: boolean;
   /** Quando l'autore ha cambiato il testo l'ultima volta (dalla 2.20.0); null se mai. Assente nei worker vecchi. */
   editedAt?: number | null;
+  /**
+   * Post con foto o video di altre persone che aspetta il loro sì (dalla 2.23.0): lo vedono solo l'autore e le
+   * persone, e nessuno dà aura. null (o assente, con un worker vecchio) quando il post è uscito.
+   */
+  awaiting?: PostAwaiting | null;
+  /** Puoi togliere foto e video da questo post già uscito: ci sei dentro (o l'hai scritto) e ne ha (dalla 2.23.0). */
+  canRemoveMedia?: boolean;
   /** Solo per i post vecchi a votazione chiusa. */
   result: PostResult | null;
   reactions: ReactionCount[];
   commentCount: number;
+}
+
+export type MediaConsentStatus = "pending" | "approved" | "rejected" | "expired";
+
+export interface PostAwaiting {
+  /** Chi deve ancora decidere. */
+  pending: UserPublic[];
+  /** La tua decisione, se te l'hanno chiesta; null se non sei tra le persone a cui si chiede. */
+  mine: MediaConsentStatus | null;
+  /** Se hai approvato solo alcune foto: le loro posizioni (da 0). null = tutte, o non hai ancora deciso. */
+  mineKept?: number[] | null;
+  /** Quando scade l'attesa: dopo, chi non ha risposto conta come un no. */
+  expiresAt: number;
 }
 
 export interface Page<T> {
@@ -187,7 +207,9 @@ export type PostNotificationType = "post_about_you" | "vote_closed" | "vote_need
 export type FriendNotificationType = "friend_request" | "friend_accepted";
 /** «@username» in un commento (dalla 2.18.0, tabella mention_notifications). */
 export type CommentNotificationType = "comment_mention";
-export type NotificationType = PostNotificationType | FriendNotificationType | CommentNotificationType;
+/** «Marco vuole pubblicare un post su di te con una foto» (dalla 2.23.0, tabella post_media_consents). */
+export type ConsentNotificationType = "media_consent";
+export type NotificationType = PostNotificationType | FriendNotificationType | CommentNotificationType | ConsentNotificationType;
 
 export interface AppNotification {
   id: string;

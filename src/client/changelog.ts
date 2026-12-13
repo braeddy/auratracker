@@ -1,6 +1,32 @@
 /** Novità dell'app, dalla più recente. Aggiornare insieme alla "version" in package.json. */
 export const CHANGELOG: Array<{ version: string; date: string; items: string[] }> = [
   {
+    version: "2.25.0",
+    date: "2026-12-13",
+    items: [
+      "☑️ Per registrarsi si spunta una casella: «Ho almeno 14 anni e accetto i Termini d'uso e l'informativa privacy».",
+      "🛟 Nuova pagina Supporto, con contatti e risposte alle domande più comuni: la trovi in Modifica profilo e in fondo alla presentazione.",
+      "✉️ Per privacy, termini e supporto c'è un indirizzo solo: support@auratracker.it.",
+    ],
+  },
+  {
+    version: "2.24.0",
+    date: "2026-12-13",
+    items: [
+      "🛡️ Un filtro automatico controlla post, commenti, nomi e username prima che escano: insulti razzisti, omofobi o sulle disabilità, insulti sessuali, minacce e bestemmie non passano. L'avviso compare mentre scrivi.",
+      "🤬 Le parolacce tra amici restano libere: il filtro ferma solo quello che ferisce.",
+    ],
+  },
+  {
+    version: "2.23.0",
+    date: "2026-12-13",
+    items: [
+      "📸 Se pubblichi un post su un amico con foto o video, prima deve approvarli: riceve una notifica e sceglie «Approva» o «Rifiuta». In un carosello sceglie foto per foto: tutte, nessuna o solo alcune. Finché non decide il post lo vedete solo voi e nessuno può dare aura.",
+      "✍️ Se rifiuta, o non risponde entro 7 giorni, il post esce solo con il testo: per questo, con le foto di altri, serve scrivere cosa è successo.",
+      "🗑️ Chi è in un post può togliere foto e video quando vuole: apri il post e tocca «Togli foto e video» (in un carosello scegli quali).",
+    ],
+  },
+  {
     version: "2.22.1",
     date: "2026-12-12",
     items: ["⚡ Il feed e la classifica consumano ancora meno: l'aura dei post si conta in un passaggio solo e l'andamento della settimana va dritto all'ultimo valore."],

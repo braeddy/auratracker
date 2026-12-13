@@ -2,6 +2,7 @@
 import { z } from "zod";
 import { parseVote } from "./aura";
 import { isSingleEmoji } from "./emoji";
+import { findOffense, offenseMessage } from "./moderation";
 
 export const LIMITS = {
   usernameMin: 3,
@@ -30,14 +31,25 @@ const trimmed = (max: number, label: string) =>
     .min(1, { error: `${label}: campo obbligatorio.` })
     .max(max, { error: `${label}: massimo ${max} caratteri.` });
 
-export const usernameSchema = z
+/**
+ * Filtro automatico dei testi offensivi (dalla 2.24.0, vedi `moderation.ts`): il messaggio dice cosa non va.
+ * `name` per nomi, username e gruppi, dove le parole che sono anche cognomi passano.
+ */
+const clean = <T extends z.ZodType<string>>(schema: T, label: string, name = false) =>
+  schema.superRefine((v, ctx) => {
+    const kind = findOffense(v, { name });
+    if (kind) ctx.addIssue({ code: "custom", message: offenseMessage(kind, label) });
+  });
+
+const usernameBase = z
   .string({ error: "Username obbligatorio." })
   .trim()
   .min(LIMITS.usernameMin, { error: `L'username deve avere almeno ${LIMITS.usernameMin} caratteri.` })
   .max(LIMITS.usernameMax, { error: `L'username può avere al massimo ${LIMITS.usernameMax} caratteri.` })
   .regex(/^[a-zA-Z0-9_.]+$/, { error: "L'username può contenere solo lettere, numeri, punto e underscore." });
+export const usernameSchema = clean(usernameBase, "L'username", true);
 
-export const displayNameSchema = trimmed(LIMITS.displayNameMax, "Nome visualizzato");
+export const displayNameSchema = clean(trimmed(LIMITS.displayNameMax, "Nome visualizzato"), "Il nome", true);
 
 export const passwordSchema = z
   .string({ error: "Password obbligatoria." })
@@ -80,12 +92,11 @@ export const voteValueSchema = z
   .transform((v) => parseVote(v)!.toString());
 
 export const groupSchema = z.object({
-  name: trimmed(LIMITS.groupNameMax, "Nome del gruppo"),
-  description: z
-    .string()
-    .trim()
-    .max(LIMITS.groupDescriptionMax, { error: `Descrizione: massimo ${LIMITS.groupDescriptionMax} caratteri.` })
-    .default(""),
+  name: clean(trimmed(LIMITS.groupNameMax, "Nome del gruppo"), "Il nome del gruppo", true),
+  description: clean(
+    z.string().trim().max(LIMITS.groupDescriptionMax, { error: `Descrizione: massimo ${LIMITS.groupDescriptionMax} caratteri.` }),
+    "La descrizione",
+  ).default(""),
   emoji: z
     .string()
     .trim()
@@ -105,6 +116,12 @@ export const memberRoleSchema = z.object({
   role: z.enum(["admin", "member"], { error: "Ruolo non valido." }),
 });
 
+/** Il testo di un post, nuovo o modificato. */
+const postBodySchema = clean(
+  z.string().trim().max(LIMITS.postBodyMax, { error: `Testo: massimo ${LIMITS.postBodyMax} caratteri.` }),
+  "Il testo",
+);
+
 export const createPostSchema = z
   .object({
   /** Le persone del post, la prima in testa (dalla 1.7.0; al massimo 10, il server lo controlla). */
@@ -112,11 +129,7 @@ export const createPostSchema = z
   /** Una persona sola: come prima della 1.7.0 (per le app non ancora aggiornate). */
   targetUserId: z.string().min(1, { error: "Scegli la persona." }).max(64).optional(),
   /** Dalla 2.8.0 può restare vuoto se c'è una foto o un video. */
-  body: z
-    .string()
-    .trim()
-    .max(LIMITS.postBodyMax, { error: `Testo: massimo ${LIMITS.postBodyMax} caratteri.` })
-    .default(""),
+  body: postBodySchema.default(""),
   /** L'aura che dà l'autore (la sua aggiunta). Non serve se il post è su di sé. */
   proposedValue: voteValueSchema.optional(),
   imageKey: z.string().max(200).optional(),
@@ -127,6 +140,21 @@ export const createPostSchema = z
 })
   .refine((p) => p.body.length > 0 || !!p.imageKey || (p.imageKeys?.length ?? 0) > 0, { path: ["body"], error: "Scrivi cosa è successo o aggiungi una foto o un video." });
 
+/** Consenso per foto e video di un post su di te (dalla 2.23.0). */
+/**
+ * Il sì o il no su foto e video di un post in attesa (dalla 2.23.0). Con `keep` (le posizioni da 0 dei media da
+ * tenere) si sceglie foto per foto: tutte = sì, nessuna = no. Senza `keep` il sì vale per tutte.
+ */
+export const mediaConsentSchema = z.object({
+  approve: z.boolean(),
+  keep: z.array(z.number().int().min(0).max(LIMITS.postMediaMax - 1)).max(LIMITS.postMediaMax).optional(),
+});
+
+/** Quali foto e video togliere da un post già uscito (posizioni da 0); senza `remove` vanno via tutti (dalla 2.23.0). */
+export const removeMediaSchema = z.object({
+  remove: z.array(z.number().int().min(0).max(LIMITS.postMediaMax - 1)).max(LIMITS.postMediaMax).optional(),
+});
+
 export const voteSchema = z.object({
   value: voteValueSchema,
 });
@@ -134,11 +162,7 @@ export const voteSchema = z.object({
 /** Archivia (true) o rimette nel profilo (false) un tuo post (dalla 2.19.0). */
 /** Nuovo testo di un post (dalla 2.20.0): vuoto solo se il post ha una foto o un video, lo controlla il server. */
 export const editPostSchema = z.object({
-  body: z
-    .string()
-    .trim()
-    .max(LIMITS.postBodyMax, { error: `Testo: massimo ${LIMITS.postBodyMax} caratteri.` })
-    .default(""),
+  body: postBodySchema.default(""),
 });
 
 export const archivePostSchema = z.object({
@@ -146,7 +170,7 @@ export const archivePostSchema = z.object({
 });
 
 export const commentSchema = z.object({
-  body: trimmed(LIMITS.commentMax, "Commento"),
+  body: clean(trimmed(LIMITS.commentMax, "Commento"), "Il commento"),
 });
 
 /** Una delle cinque reazioni fisse o, dalla 2.21.0, un'emoji qualsiasi (una sola). */

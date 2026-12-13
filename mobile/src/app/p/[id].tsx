@@ -1,4 +1,5 @@
 import { joinNames } from "@shared/people";
+import { offenseError } from "@shared/moderation";
 import { LIMITS } from "@shared/schemas";
 import { useQueryClient } from "@tanstack/react-query";
 import { router, useLocalSearchParams } from "expo-router";
@@ -17,6 +18,7 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Comments } from "@/components/comments";
 import { ArchiveIcon, FlagIcon, PencilIcon } from "@/components/icons";
+import { MediaConsentBox, RemoveMediaBox } from "@/components/media-consent";
 import { QuietButton, ReportSheet } from "@/components/report-sheet";
 import { showToast } from "@/components/toast";
 import {
@@ -72,6 +74,7 @@ export default function PostScreen() {
   const givers = useGivers(id);
   const remove = useDeletePost();
   const archive = useArchivePost();
+  // togliere foto e video da un post già uscito: l'autore o chi è nel post (dalla 0.19.0)
   // modificare la descrizione (dalla 0.15.0): solo l'autore, nel riquadro del testo
   const edit = useEditPost();
   const [draft, setDraft] = useState<string | null>(null);
@@ -194,8 +197,10 @@ export default function PostScreen() {
 
   const canEdit =
     !!p && p.author.id === me.id && p.status === "open" && !p.archived;
-  const hasMedia = !!p?.imageUrl;
+  // in attesa del sì sulle foto il testo serve, nel caso il post esca senza (dalla 0.19.0)
+  const hasMedia = !!p?.imageUrl && !p.awaiting;
   const draftEmpty = draft !== null && draft.trim() === "" && !hasMedia;
+  const draftOffense = draft !== null ? offenseError(draft) : undefined;
   function startEdit() {
     if (!p) return;
     edit.reset();
@@ -291,6 +296,15 @@ export default function PostScreen() {
             ) : null}
             <View style={[heroSurface, { marginBottom: 24 }]}>
               <PostHeader post={p} onDark linkNames />
+              {p.awaiting ? (
+                <View style={{ marginTop: 20 }}>
+                  <Txt style={{ color: hero.muted }}>In attesa</Txt>
+                  <Txt style={{ marginTop: 4, fontSize: heroNumber, lineHeight: heroNumber * 1.15 }}>⏳</Txt>
+                  <Txt style={{ marginTop: 12, color: hero.muted }}>
+                    Esce quando chi è nel post decide su foto e video.
+                  </Txt>
+                </View>
+              ) : (
               <View style={{ marginTop: 20 }}>
                 <Txt style={{ color: hero.muted }}>
                   {total >= 0n ? "Aura guadagnata" : "Aura persa"}
@@ -321,6 +335,7 @@ export default function PostScreen() {
                   )}
                 </Txt>
               </View>
+              )}
             </View>
 
             <View onLayout={(e) => (editorY.current = e.nativeEvent.layout.y)}>
@@ -392,6 +407,9 @@ export default function PostScreen() {
                           {draft.length}/{LIMITS.postBodyMax}
                         </Txt>
                       </View>
+                      {draftOffense ? (
+                        <Txt style={{ marginTop: 6, paddingHorizontal: 4, fontSize: 14, fontWeight: "600", color: c.badInk }}>{draftOffense}</Txt>
+                      ) : null}
                       {draftEmpty ? (
                         <Txt
                           style={{
@@ -402,7 +420,9 @@ export default function PostScreen() {
                             color: c.badInk,
                           }}
                         >
-                          Scrivi cosa è successo: il post non ha foto né video.
+                          {p.awaiting
+                            ? "Scrivi cosa è successo: se le foto non vengono approvate, il post esce solo con il testo."
+                            : "Scrivi cosa è successo: il post non ha foto né video."}
                         </Txt>
                       ) : null}
                       {edit.error ? (
@@ -426,7 +446,7 @@ export default function PostScreen() {
                         <Button
                           title="Salva"
                           loading={edit.isPending}
-                          disabled={draftEmpty}
+                          disabled={draftEmpty || !!draftOffense}
                           onPress={saveDraft}
                           style={{
                             flex: 1,
@@ -446,6 +466,7 @@ export default function PostScreen() {
                       <PostMedia post={p} />
                     </View>
                   ) : null}
+                  <MediaConsentBox post={p} />
                   <GiveArea post={p} primary />
                   <View
                     style={{
@@ -460,6 +481,7 @@ export default function PostScreen() {
               </Section>
             </View>
 
+            {p.awaiting ? null : (
             <Section title="Chi ha dato aura">
               {givers.isPending ? <Spinner /> : null}
               {givers.isError ? (
@@ -564,6 +586,7 @@ export default function PostScreen() {
                 </View>
               ) : null}
             </Section>
+            )}
 
             <View
               // arrivando dall'icona dei commenti, con pochi commenti la pagina finirebbe prima: i commenti non
@@ -616,14 +639,18 @@ export default function PostScreen() {
                     style={{ marginBottom: 8 }}
                   />
                 ) : null}
-                <Button
-                  variant="secondary"
-                  title={p.hidden ? "Rimetti nel profilo" : "Archivia post"}
-                  icon={<ArchiveIcon size={20} color={c.ink} />}
-                  loading={archive.isPending}
-                  onPress={() => setArchived(!p.hidden)}
-                  style={{ marginBottom: 8 }}
-                />
+                {p.awaiting ? null : (
+                  <Button
+                    variant="secondary"
+                    title={p.hidden ? "Rimetti nel profilo" : "Archivia post"}
+                    icon={<ArchiveIcon size={20} color={c.ink} />}
+                    loading={archive.isPending}
+                    onPress={() => setArchived(!p.hidden)}
+                    style={{ marginBottom: 8 }}
+                  />
+                )}
+                {/* l'autore può togliere foto e video dal suo post già uscito, anche solo alcune (dalla 0.19.0) */}
+                {p.canRemoveMedia ? <RemoveMediaBox post={p} style={{ marginBottom: 8 }} /> : null}
                 <Button
                   variant="danger"
                   title="Elimina post"
@@ -633,6 +660,8 @@ export default function PostScreen() {
               </Section>
             ) : (
               <View style={{ alignItems: "center", marginTop: 4 }}>
+                {/* chi è nel post può togliere foto e video quando vuole, non il post (dalla 0.19.0) */}
+                {p.canRemoveMedia ? <RemoveMediaBox post={p} style={{ alignSelf: "stretch", marginBottom: 8 }} /> : null}
                 <QuietButton
                   label="Segnala il post"
                   icon={(color) => <FlagIcon size={20} color={color} />}

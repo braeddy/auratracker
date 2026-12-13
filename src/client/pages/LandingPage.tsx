@@ -269,6 +269,9 @@ export function LandingPage() {
             <Link to="/privacy" className="min-h-11 px-3 py-2 text-sm font-semibold text-muted underline-offset-2 hover:underline">
               Privacy
             </Link>
+            <Link to="/supporto" className="min-h-11 px-3 py-2 text-sm font-semibold text-muted underline-offset-2 hover:underline">
+              Supporto
+            </Link>
           </div>
         </footer>
       </main>

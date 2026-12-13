@@ -9,6 +9,32 @@ export const APP_VERSION: string = appJson.expo.version;
  */
 export const APP_CHANGELOG: Array<{ version: string; date: string; items: string[] }> = [
   {
+    version: "0.21.0",
+    date: "2026-12-13",
+    items: [
+      "☑️ Per registrarsi si spunta una casella: «Ho almeno 14 anni e accetto i Termini d'uso e l'informativa privacy».",
+      "🛟 Nuova voce Supporto in Modifica profilo, con contatti e risposte alle domande più comuni.",
+      "🔒 Pronta per lo store: l'app parla solo in https con il server.",
+    ],
+  },
+  {
+    version: "0.20.0",
+    date: "2026-12-13",
+    items: [
+      "🛡️ Un filtro automatico controlla post, commenti, nomi e username prima che escano: insulti razzisti, omofobi o sulle disabilità, insulti sessuali, minacce e bestemmie non passano. L'avviso compare mentre scrivi.",
+      "🤬 Le parolacce tra amici restano libere: il filtro ferma solo quello che ferisce.",
+    ],
+  },
+  {
+    version: "0.19.0",
+    date: "2026-12-13",
+    items: [
+      "📸 Se pubblichi un post su un amico con foto o video, prima deve approvarli: riceve una notifica e sceglie «Approva» o «Rifiuta». In un carosello sceglie foto per foto: tutte, nessuna o solo alcune. Finché non decide il post lo vedete solo voi e nessuno può dare aura.",
+      "✍️ Se rifiuta, o non risponde entro 7 giorni, il post esce solo con il testo: per questo, con le foto di altri, serve scrivere cosa è successo.",
+      "🗑️ Chi è in un post può togliere foto e video quando vuole: apri il post e tocca «Togli foto e video» (in un carosello scegli quali).",
+    ],
+  },
+  {
     version: "0.18.0",
     date: "2026-12-12",
     items: [

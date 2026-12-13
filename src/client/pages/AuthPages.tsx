@@ -4,7 +4,7 @@ import { loginSchema, registerSchema } from "../../shared/schemas";
 import { useLogin, useRegister } from "../api/auth";
 import { ApiError } from "../api/client";
 import { Wordmark } from "../components/Wordmark";
-import { Button, ErrorBox, Field } from "../components/ui";
+import { Button, ErrorBox, Field, cx, noAutofill } from "../components/ui";
 
 function fieldErrors(err: { issues: Array<{ path: PropertyKey[]; message: string }> }) {
   const out: Record<string, string> = {};
@@ -72,14 +72,17 @@ export function RegisterPage() {
   const register = useRegister();
   const nextQs = useNextParam();
   const [errors, setErrors] = useState<Record<string, string>>({});
+  const [accepted, setAccepted] = useState(false);
   const serverFields = register.error instanceof ApiError ? register.error.fields : {};
 
   function onSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    const data = Object.fromEntries(new FormData(e.currentTarget));
-    // il testo sotto «Crea account» dice che si accettano i termini (dalla 2.16.0): il server ne salva la data
+    const { terms: _terms, ...data } = Object.fromEntries(new FormData(e.currentTarget));
     const parsed = registerSchema.safeParse({ ...data, acceptTerms: true });
-    if (!parsed.success) return setErrors(fieldErrors(parsed.error));
+    const found = parsed.success ? {} : fieldErrors(parsed.error);
+    // dalla 2.25.0 età e termini si confermano con una casella da spuntare (prima bastava la frase): il server ne salva la data
+    if (!accepted) found.terms = "Per creare l'account spunta la casella.";
+    if (!parsed.success || !accepted) return setErrors(found);
     setErrors({});
     register.mutate(parsed.data);
   }
@@ -98,21 +101,43 @@ export function RegisterPage() {
         />
         <Field label="Nome visualizzato" name="displayName" autoComplete="nickname" error={errors.displayName ?? serverFields.displayName} />
         <Field label="Password" name="password" type="password" autoComplete="new-password" hint="Almeno 8 caratteri." error={errors.password ?? serverFields.password} />
+        <div>
+          <label className="flex cursor-pointer items-start gap-3">
+            <input
+              type="checkbox"
+              name="terms"
+              checked={accepted}
+              onChange={(e) => {
+                setAccepted(e.target.checked);
+                if (e.target.checked) setErrors(({ terms: _t, ...rest }) => rest);
+              }}
+              aria-invalid={errors.terms ? true : undefined}
+              aria-describedby={errors.terms ? "terms-error" : undefined}
+              className={cx("mt-0.5 size-6 shrink-0 cursor-pointer accent-brand", errors.terms && "outline-2 outline-offset-2 outline-bad")}
+              {...noAutofill}
+            />
+            <span className="text-sm text-muted">
+              Ho almeno 14 anni e accetto i{" "}
+              <Link to="/termini" className="font-semibold text-brand-ink">
+                Termini d'uso
+              </Link>{" "}
+              e l'
+              <Link to="/privacy" className="font-semibold text-brand-ink">
+                informativa privacy
+              </Link>
+              .
+            </span>
+          </label>
+          {errors.terms && (
+            <p id="terms-error" className="mt-1.5 pl-9 text-sm text-bad-ink">
+              {errors.terms}
+            </p>
+          )}
+        </div>
         {register.error && !Object.keys(serverFields).length && <ErrorBox error={register.error} />}
         <Button type="submit" className="w-full" loading={register.isPending}>
           Crea account
         </Button>
-        <p className="text-center text-sm text-muted">
-          Creando l'account accetti i{" "}
-          <Link to="/termini" className="font-semibold text-brand-ink">
-            Termini d'uso
-          </Link>{" "}
-          e l'
-          <Link to="/privacy" className="font-semibold text-brand-ink">
-            informativa privacy
-          </Link>
-          .
-        </p>
       </form>
       <p className="mt-6 text-center text-base text-muted">
         Hai già un account?{" "}

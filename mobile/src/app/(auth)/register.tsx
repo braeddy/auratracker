@@ -1,8 +1,9 @@
 import { registerSchema } from "@shared/schemas";
 import { Link } from "expo-router";
 import { useRef, useState } from "react";
-import { type TextInputInstance } from "react-native";
+import { Pressable, type TextInputInstance, View } from "react-native";
 import { AuthFooter, AuthForm } from "@/components/auth-form";
+import { CheckIcon } from "@/components/icons";
 import { Button, ErrorBox, Field, Txt } from "@/components/ui";
 import { ApiError } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
@@ -19,13 +20,21 @@ export default function RegisterScreen() {
   const [password, setPassword] = useState("");
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
+  const [accepted, setAccepted] = useState(false);
   const nameRef = useRef<TextInputInstance>(null);
   const passwordRef = useRef<TextInputInstance>(null);
 
+  function toggleAccepted() {
+    setAccepted(!accepted);
+    if (!accepted) setErrors(({ terms: _t, ...rest }) => rest);
+  }
+
   async function submit() {
-    // il testo sotto «Crea account» dice che si accettano i termini (dalla 0.11.0): il server ne salva la data
     const parsed = registerSchema.safeParse({ username: username.trim(), displayName, password, acceptTerms: true });
-    if (!parsed.success) return setErrors(zodFields(parsed.error));
+    const found = parsed.success ? {} : zodFields(parsed.error);
+    // dalla 0.21.0 età e termini si confermano con una casella da spuntare (prima bastava la frase): il server ne salva la data
+    if (!accepted) found.terms = "Per creare l'account spunta la casella.";
+    if (!parsed.success || !accepted) return setErrors(found);
     setErrors({});
     setFailure(null);
     setBusy(true);
@@ -93,19 +102,43 @@ export default function RegisterScreen() {
         returnKeyType="go"
         onSubmitEditing={submit}
       />
+      <View>
+        <View style={{ flexDirection: "row", alignItems: "flex-start", gap: 12 }}>
+          <Pressable
+            onPress={toggleAccepted}
+            hitSlop={10}
+            accessibilityRole="checkbox"
+            accessibilityState={{ checked: accepted }}
+            accessibilityLabel="Ho almeno 14 anni e accetto i Termini d'uso e l'informativa privacy"
+            style={{
+              width: 26,
+              height: 26,
+              borderRadius: 8,
+              alignItems: "center",
+              justifyContent: "center",
+              backgroundColor: accepted ? c.brand : "transparent",
+              borderWidth: 2,
+              borderColor: accepted ? c.brand : errors.terms ? c.bad : c.muted,
+            }}
+          >
+            {accepted ? <CheckIcon size={16} color="#fff" strokeWidth={3} /> : null}
+          </Pressable>
+          <Txt style={{ flex: 1, fontSize: 14, lineHeight: 20, color: c.muted }} onPress={toggleAccepted}>
+            Ho almeno 14 anni e accetto i{" "}
+            <Txt onPress={openTerms} accessibilityRole="link" style={{ fontSize: 14, fontWeight: "600", color: c.brandInk }}>
+              Termini d'uso
+            </Txt>{" "}
+            e l'
+            <Txt onPress={openPrivacy} accessibilityRole="link" style={{ fontSize: 14, fontWeight: "600", color: c.brandInk }}>
+              informativa privacy
+            </Txt>
+            .
+          </Txt>
+        </View>
+        {errors.terms ? <Txt style={{ marginTop: 6, paddingLeft: 38, fontSize: 14, color: c.badInk }}>{errors.terms}</Txt> : null}
+      </View>
       {failure ? <ErrorBox message={failure} /> : null}
       <Button title="Crea account" onPress={submit} loading={busy} />
-      <Txt style={{ textAlign: "center", fontSize: 14, color: c.muted }}>
-        Creando l'account accetti i{" "}
-        <Txt onPress={openTerms} accessibilityRole="link" style={{ fontSize: 14, fontWeight: "600", color: c.brandInk }}>
-          Termini d'uso
-        </Txt>{" "}
-        e l'
-        <Txt onPress={openPrivacy} accessibilityRole="link" style={{ fontSize: 14, fontWeight: "600", color: c.brandInk }}>
-          informativa privacy
-        </Txt>
-        .
-      </Txt>
     </AuthForm>
   );
 }

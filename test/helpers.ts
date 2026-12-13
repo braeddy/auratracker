@@ -67,8 +67,8 @@ export class Client {
   patch<T = unknown>(path: string, body?: unknown) {
     return this.req<T>("PATCH", path, body ?? {});
   }
-  delete<T = unknown>(path: string) {
-    return this.req<T>("DELETE", path);
+  delete<T = unknown>(path: string, body?: unknown) {
+    return this.req<T>("DELETE", path, body);
   }
 }
 
@@ -128,6 +128,17 @@ export async function createPost(author: User, targetId: string, proposedValue: 
   });
   if (res.status !== 201) throw new Error(`post non creato (${res.status}): ${JSON.stringify(res.body)}`);
   return res.body.post;
+}
+
+/** Le persone del post approvano foto e video (dalla 2.23.0), così il post esce con i media. */
+export async function approveMedia(post: { id: string }, ...people: User[]) {
+  let last: import("../src/shared/types").Post | null = null;
+  for (const u of people) {
+    const res = await u.post<{ post: import("../src/shared/types").Post }>(`/posts/${post.id}/consenso`, { approve: true });
+    if (res.status !== 200) throw new Error(`consenso non dato (${res.status}): ${JSON.stringify(res.body)}`);
+    last = res.body.post;
+  }
+  return last!;
 }
 
 export async function auraOf(userId: string) {

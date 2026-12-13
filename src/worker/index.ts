@@ -1,3 +1,4 @@
+import { expireAwaitingPosts } from "./services/mediaConsent";
 import { Hono } from "hono";
 import { csrf } from "hono/csrf";
 import { secureHeaders } from "hono/secure-headers";
@@ -158,9 +159,11 @@ export default {
         // Post «amici stretti» rimasti dalla 2.10–2.11 (dalla 2.12.0): si eliminano come farebbe l'autore.
         const closePosts = await deleteCloseFriendsPosts(env, (p) => ctx.waitUntil(p));
         const orphans = await cleanupOrphanUploads(env.DB, env.BUCKET, now);
+        // Post in attesa da 7 giorni (dalla 2.23.0): chi non ha risposto conta come un no, escono senza foto.
+        const expired = await expireAwaitingPosts(env, now, (p) => ctx.waitUntil(p));
         await flushPush(env, now);
         await markCronRun(env.DB, now);
-        console.log(`Cron: ${applied} aggiunte di aura sommate, ${orphans} foto inutilizzate eliminate, ${closePosts} post amici stretti eliminati`);
+        console.log(`Cron: ${applied} aggiunte di aura sommate, ${orphans} foto inutilizzate eliminate, ${closePosts} post amici stretti eliminati, ${expired} post in attesa usciti senza foto`);
       })().catch(async (err) => {
         console.error("Cron fallito", err);
         await recordError(env, "cron */5", err);

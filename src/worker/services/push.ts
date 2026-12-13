@@ -95,6 +95,14 @@ export function pushContent(n: Pick<PendingRow, "type" | "post_id" | "actor_name
       return { title: "🤝 Richiesta di amicizia", body: `${who} vuole essere tuo amico su AuraTracker.`, url: "/amici", tag: "amici" };
     case "friend_accepted":
       return { title: "🎉 Nuovo amico", body: `${who} ha accettato la tua richiesta: ora vedi i post che lo riguardano.`, url: "/amici", tag: "amici" };
+    case "media_consent":
+      // la decisione si prende nella pagina del post (dalla 2.23.0)
+      return {
+        title: "📸 Approvi la foto?",
+        body: `${who} vuole pubblicare un post su di te con foto o video. Decidi tu se può uscire con le foto.`,
+        url: n.post_id ? `/p/${n.post_id}` : "/notifiche",
+        tag: n.post_id ? `c${n.post_id}` : "aura",
+      };
     case "comment_mention":
       // la menzione sta nei commenti, quindi si apre la pagina del post (dalla 2.18.0)
       return {
@@ -139,7 +147,7 @@ export async function sendToUser(env: Env, userId: string, payload: PushPayload)
 
 /** Preferenza che controlla un tipo di notifica (le amicizie hanno un interruttore solo). */
 const prefKey = (t: NotificationType): keyof UserSettings["push"] =>
-  t === "friend_request" || t === "friend_accepted" ? "friends" : t === "comment_mention" ? "mentions" : t;
+  t === "friend_request" || t === "friend_accepted" ? "friends" : t === "comment_mention" ? "mentions" : t === "media_consent" ? "post_about_you" : t;
 
 /** Inoltra come push le notifiche non ancora inviate (ognuna una volta sola: reclamate in modo atomico). */
 export async function flushPush(env: Env, now = Date.now()): Promise<number> {
@@ -152,8 +160,12 @@ export async function flushPush(env: Env, now = Date.now()): Promise<number> {
     )
       .bind(now)
       .all<{ id: string }>();
-  const [claimed, claimedMentions] = await Promise.all([claim("user_notifications"), claim("mention_notifications")]);
-  const rows = [...(await loadPending(env, claimed.results.map((r) => r.id))), ...(await loadMentions(env, claimedMentions.results.map((r) => r.id)))];
+  const [claimed, claimedMentions, claimedConsents] = await Promise.all([claim("user_notifications"), claim("mention_notifications"), claim("post_media_consents")]);
+  const rows = [
+    ...(await loadPending(env, claimed.results.map((r) => r.id))),
+    ...(await loadMentions(env, claimedMentions.results.map((r) => r.id))),
+    ...(await loadConsents(env, claimedConsents.results.map((r) => r.id))),
+  ];
   if (rows.length === 0) return 0;
 
   const users = [...new Set(rows.map((r) => r.user_id))];
@@ -184,6 +196,21 @@ async function loadMentions(env: Env, ids: string[]): Promise<PendingRow[]> {
        LEFT JOIN users a ON a.id = n.actor_id
        LEFT JOIN feed_comments c ON c.id = n.comment_id
       WHERE n.id IN (${ids.map((_, i) => `?${i + 1}`).join(",")})
+        AND EXISTS (SELECT 1 FROM push_subscriptions s WHERE s.user_id = n.user_id)`,
+  )
+    .bind(...ids)
+    .all<PendingRow>();
+  return results;
+}
+
+/** Le richieste di consenso per foto e video appena reclamate (dalla 2.23.0). */
+async function loadConsents(env: Env, ids: string[]): Promise<PendingRow[]> {
+  if (ids.length === 0) return [];
+  const { results } = await env.DB.prepare(
+    `SELECT n.id, n.user_id, 'media_consent' AS type, n.post_id, n.created_at, a.display_name AS actor_name, NULL AS target_name, 0 AS others
+       FROM post_media_consents n
+       LEFT JOIN users a ON a.id = n.actor_id
+      WHERE n.id IN (${ids.map((_, i) => `?${i + 1}`).join(",")}) AND n.status = 'pending'
         AND EXISTS (SELECT 1 FROM push_subscriptions s WHERE s.user_id = n.user_id)`,
   )
     .bind(...ids)

@@ -10,12 +10,15 @@ const PAGE_SIZE = 30;
 
 /**
  * Tutte le notifiche di ?1: quelle di sempre più le menzioni nei commenti (dalla 2.18.0, in una tabella a parte
- * perché il CHECK sui tipi di user_notifications non si può cambiare).
+ * perché il CHECK sui tipi di user_notifications non si può cambiare) e, dalla 2.23.0, le richieste di consenso per
+ * foto e video (post_media_consents).
  */
 const ALL_NOTIFICATIONS = `(
   SELECT id, user_id, type, post_id, actor_id, read_at, created_at FROM user_notifications WHERE user_id = ?1
   UNION ALL
   SELECT id, user_id, 'comment_mention' AS type, post_id, actor_id, read_at, created_at FROM mention_notifications WHERE user_id = ?1
+  UNION ALL
+  SELECT id, user_id, 'media_consent' AS type, post_id, actor_id, read_at, created_at FROM post_media_consents WHERE user_id = ?1
 )`;
 
 /**
@@ -26,6 +29,8 @@ const UNREAD_NOTIFICATIONS = `(
   SELECT post_id, actor_id FROM user_notifications WHERE user_id = ?1 AND read_at IS NULL
   UNION ALL
   SELECT post_id, actor_id FROM mention_notifications WHERE user_id = ?1 AND read_at IS NULL
+  UNION ALL
+  SELECT post_id, actor_id FROM post_media_consents WHERE user_id = ?1 AND read_at IS NULL
 )`;
 
 export const notificationRoutes = new Hono<AppEnv>();
@@ -111,20 +116,23 @@ notificationRoutes.post("/read", async (c) => {
     // post visti nel feed o aperti: basta averli visti, non serve aprire la notifica
     if (postIds.length > 0) {
       const ph = postIds.map((_, i) => `?${i + 3}`).join(",");
-      await c.env.DB.prepare(`UPDATE user_notifications SET read_at = ?2 WHERE user_id = ?1 AND read_at IS NULL AND post_id IN (${ph})`)
-        .bind(me.id, now, ...postIds)
-        .run();
+      // anche la richiesta di consenso per le foto di quel post (dalla 2.23.0)
+      await c.env.DB.batch(
+        ["user_notifications", "post_media_consents"].map((t) =>
+          c.env.DB.prepare(`UPDATE ${t} SET read_at = ?2 WHERE user_id = ?1 AND read_at IS NULL AND post_id IN (${ph})`).bind(me.id, now, ...postIds),
+        ),
+      );
     }
   } else if (ids && ids.length > 0) {
     const ph = ids.map((_, i) => `?${i + 3}`).join(",");
     await c.env.DB.batch(
-      ["user_notifications", "mention_notifications"].map((t) =>
+      ["user_notifications", "mention_notifications", "post_media_consents"].map((t) =>
         c.env.DB.prepare(`UPDATE ${t} SET read_at = ?2 WHERE user_id = ?1 AND read_at IS NULL AND id IN (${ph})`).bind(me.id, now, ...ids),
       ),
     );
   } else if (!mentionPostIds) {
     await c.env.DB.batch(
-      ["user_notifications", "mention_notifications"].map((t) =>
+      ["user_notifications", "mention_notifications", "post_media_consents"].map((t) =>
         c.env.DB.prepare(`UPDATE ${t} SET read_at = ? WHERE user_id = ? AND read_at IS NULL`).bind(now, me.id),
       ),
     );

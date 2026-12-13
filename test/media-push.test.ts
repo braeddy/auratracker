@@ -2,7 +2,7 @@ import { env } from "cloudflare:workers";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Post } from "../src/shared/types";
 import { flushPush, vapidPublicKey } from "../src/worker/services/push";
-import { circle, createPost, newUser } from "./helpers";
+import { approveMedia, circle, createPost, newUser } from "./helpers";
 
 async function group(n = 3) {
   return { users: await circle(n) };
@@ -34,6 +34,7 @@ describe("video nei post", () => {
     expect(up.status).toBe(201);
     expect(up.body.key).toMatch(/\.mp4$/);
     const post = await createPost(a!, c!.id, "1", { body: "guarda", imageKey: up.body.key });
+    await approveMedia(post, c!);
     expect(post.mediaType).toBe("video");
 
     const full = await b!.raw(post.imageUrl!);

@@ -6,8 +6,9 @@ import { DELETED_ITEMS } from "./DeleteAccountPage";
 
 /** Titolare e contatto (scelti dall'utente, 2.15.0). Se cambiano, aggiorna anche l'app (link a /privacy). */
 export const PRIVACY_OWNER = "Francesco Frediani";
-export const PRIVACY_EMAIL = "francesco.frediani@icloud.com";
-export const UPDATED = "8 dicembre 2026";
+/** Contatto per privacy, termini e supporto: support@auratracker.it dalla 2.25.0 (prima la mail personale). */
+export const PRIVACY_EMAIL = "support@auratracker.it";
+export const UPDATED = "13 dicembre 2026";
 
 export function Block({ title, children }: { title: string; children: ReactNode }) {
   return (
@@ -56,6 +57,9 @@ export function LegalFooter() {
         </Link>
         <Link to="/privacy" className="text-brand-ink">
           Privacy
+        </Link>
+        <Link to="/supporto" className="text-brand-ink">
+          Supporto
         </Link>
       </p>
     </footer>
@@ -185,7 +189,7 @@ export function PrivacyPage() {
             . Nome, username e foto li cambi da solo in «Modifica profilo». Puoi anche presentare reclamo al Garante per la
             protezione dei dati personali (garanteprivacy.it).
           </p>
-          <p>Per iscriversi bisogna avere almeno 14 anni; sotto i 14 serve il consenso di un genitore.</p>
+          <p>Per iscriversi bisogna avere almeno 14 anni: alla registrazione lo si conferma con una casella. Se scopriamo che un account è di una persona più giovane, lo eliminiamo.</p>
         </Block>
       </div>
 

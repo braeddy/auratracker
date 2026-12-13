@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Post } from "../src/shared/types";
-import { auraOf, circle, createPost } from "./helpers";
+import { approveMedia, auraOf, circle, createPost } from "./helpers";
 
 function fakeMp4(size = 4096) {
   const b = new Uint8Array(size);
@@ -48,6 +48,9 @@ describe("modificare il testo di un post (dalla 2.20.0)", () => {
     const [a, , c] = await circle(3);
     const up = await a!.uploadRaw("/uploads", fakeMp4(), "video/mp4");
     const post = await createPost(a!, c!.id, "1", { body: "guarda", imageKey: up.body.key });
+    // finché il post aspetta il sì sul video il testo serve (dalla 2.23.0)
+    expect((await a!.patch(`/posts/${post.id}`, { body: "" })).status).toBe(400);
+    await approveMedia(post, c!);
     const res = await a!.patch<{ post: Post }>(`/posts/${post.id}`, { body: "" });
     expect(res.status).toBe(200);
     expect(res.body.post.body).toBe("");

@@ -91,6 +91,7 @@ export function ProfileSettingsPage() {
             <RowLink to="/impostazioni?tab=info" icon="ℹ️" title="Versione e novità" value={__APP_VERSION__} />
             <RowLink to="/termini" icon="📜" title="Termini d'uso" detail="Le regole, segnalare e bloccare" />
             <RowLink to="/privacy" icon="🔒" title="Privacy" detail="Quali dati usiamo e perché" />
+            <RowLink to="/supporto" icon="🛟" title="Supporto" detail="Aiuto e contatti" />
           </RowList>
         </Section>
 

@@ -15,6 +15,7 @@ import { PostMedia } from "./PostMedia";
 import { ReactionBar } from "./ReactionBar";
 import { Button, ErrorBox, cx } from "./ui";
 import { AuraPicker, type VoteParse } from "./AuraPicker";
+import { MediaConsentBox } from "./MediaConsent";
 
 export const postLink = (post: Post) => `/p/${post.id}`;
 export const profileLink = (userId: string) => `/u/${userId}`;
@@ -140,8 +141,8 @@ export function GiveArea({ post, primary = false }: { post: Post; primary?: bool
     return <p className="text-sm text-muted">📦 Ricordo di prima dell'azzeramento: quest'aura non conta più e non se ne può dare.</p>;
   }
   if (post.status !== "open") return null;
-  // Archiviato dall'autore (dalla 2.19.0): lo spiega già il riquadro in cima al post.
-  if (post.hidden) return null;
+  // Archiviato dall'autore (dalla 2.19.0) o in attesa del sì sulle foto (dalla 2.23.0): lo spiega già il riquadro.
+  if (post.hidden || post.awaiting) return null;
   if (!post.canGive) {
     const multi = post.people.length > 1;
     if (post.people.some((u) => u.id === me.id)) {
@@ -270,8 +271,14 @@ export function PostCard({ post }: { post: Post }) {
       <PostMedia post={post} />
 
       <div className="mt-4 space-y-3">
-        <AuraSummary post={post} />
-        <GiveArea post={post} />
+        {post.awaiting ? (
+          <MediaConsentBox post={post} />
+        ) : (
+          <>
+            <AuraSummary post={post} />
+            <GiveArea post={post} />
+          </>
+        )}
       </div>
 
       <div className="mt-3 flex items-center gap-1 border-t border-line pt-3">

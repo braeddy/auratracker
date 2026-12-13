@@ -26,6 +26,8 @@ function describe(n: AppNotification, meId: string) {
       return { icon: "🎉", text: <><b className="font-semibold">{who}</b> ha accettato la tua richiesta: ora vedi i post che lo riguardano e puoi dargli aura.</> };
     case "comment_mention":
       return { icon: "💬", text: <><b className="font-semibold">{who}</b> ti ha citato in un commento.</> };
+    case "media_consent":
+      return { icon: "📸", text: <><b className="font-semibold">{who}</b> vuole pubblicare un post su di te con foto o video. Tocca per approvare o rifiutare.</> };
   }
 }
 
@@ -91,7 +93,7 @@ export function NotificationsPage() {
         {list.isError && <ErrorBox error={list.error} onRetry={() => void list.refetch()} />}
         {list.isSuccess && items.length === 0 && (
           <EmptyState emoji="🔔" title="Nessuna notifica">
-            Qui vedrai i post su di te, i post sui tuoi amici, chi ti cita nei commenti e le richieste di amicizia.
+            Qui vedrai i post su di te, le foto da approvare, i post sui tuoi amici, chi ti cita nei commenti e le richieste di amicizia.
           </EmptyState>
         )}
         {items.length > 0 && (
@@ -106,7 +108,8 @@ export function NotificationsPage() {
                       if (n.type === "friend_request") navigate("/amici");
                       else if (n.type === "friend_accepted") navigate(n.actor ? `/u/${n.actor.id}` : "/amici");
                       // la menzione sta nei commenti: si apre la pagina del post (dalla 2.18.0)
-                      else if (n.type === "comment_mention" && n.postId) navigate(`/p/${n.postId}`);
+                      // menzioni e richieste di consenso per le foto (dalla 2.23.0) si aprono nella pagina del post
+                      else if ((n.type === "comment_mention" || n.type === "media_consent") && n.postId) navigate(`/p/${n.postId}`);
                       // il post nuovo si guarda nella Home, che scorre fino a lui (dalla 2.7.0; prima la pagina del post)
                       else if (n.postId) navigate(`/?post=${n.postId}`);
                     }}

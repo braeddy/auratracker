@@ -78,6 +78,39 @@ export function useEditPost() {
   });
 }
 
+/**
+ * Approvi o rifiuti le foto e i video di un post su di te (dalla 2.23.0). Quando hanno deciso tutti il post esce
+ * (senza foto se c'è un no): cambiano feed, aura e notifiche.
+ */
+export function useMediaConsent() {
+  const qc = useQueryClient();
+  return useMutation({
+    // keep (dalla 2.23.0): in un carosello, le posizioni delle foto da tenere; senza = tutte
+    mutationFn: ({ postId, approve, keep }: { postId: string; approve: boolean; keep?: number[] }) =>
+      post<{ post: Post }>(`/posts/${postId}/consenso`, keep ? { approve, keep } : { approve }).then((r) => r.post),
+    onSuccess: (updated) => {
+      upsertPostInCache(qc, updated);
+      void qc.invalidateQueries({ queryKey: ["feed"] });
+      void qc.invalidateQueries({ queryKey: ["notifications"] });
+      invalidateAura(qc);
+    },
+  });
+}
+
+/** Togli foto e video da un post già uscito su di te (dalla 2.23.0): il post e l'aura restano. */
+export function useRemoveMedia() {
+  const qc = useQueryClient();
+  return useMutation({
+    // remove: le posizioni da togliere in un carosello; senza = tutte
+    mutationFn: ({ postId, remove }: { postId: string; remove?: number[] }) =>
+      del<{ post: Post }>(`/posts/${postId}/media`, remove ? { remove } : undefined).then((r) => r.post),
+    onSuccess: (updated) => {
+      upsertPostInCache(qc, updated);
+      void qc.invalidateQueries({ queryKey: ["profile"] });
+    },
+  });
+}
+
 /** La tua aura totale e quanti post recenti aspettano la tua aura. */
 export function useMeSummary() {
   return useQuery({

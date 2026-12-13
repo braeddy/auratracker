@@ -23,6 +23,7 @@ import { CommentIcon, PlayIcon, SmilePlusIcon, SparkIcon, VolumeIcon, VolumeOffI
 import { EmojiPicker } from "./emoji-picker";
 import { showToast } from "./toast";
 import { AuraPicker, type VoteParse } from "./aura-picker";
+import { MediaConsentBox } from "./media-consent";
 import { MediaViewer } from "./media-viewer";
 import { authSource, Avatar, Button, ErrorBox, scaleText, Txt } from "./ui";
 
@@ -434,8 +435,8 @@ export function GiveArea({ post, primary = false }: { post: Post; primary?: bool
   const [editing, setEditing] = useState(false);
   const give = useGiveAura(post.id);
   if (post.status !== "open") return null;
-  // archiviato (dalla 0.14.0): nessuno può dare aura, lo dice il riquadro in cima alla pagina
-  if (post.hidden) return null;
+  // archiviato (dalla 0.14.0) o in attesa del sì sulle foto (dalla 0.19.0): nessuno può dare aura, lo dice il riquadro
+  if (post.hidden || post.awaiting) return null;
   if (!post.canGive) {
     const text = post.people.some((u) => u.id === me.id)
       ? post.people.length > 1
@@ -646,8 +647,14 @@ export function PostCard({ post, highlight = false }: { post: Post; highlight?: 
       <PostMedia post={post} />
 
       <View style={{ marginTop: 16, gap: 12 }}>
-        <AuraSummary post={post} />
-        <GiveArea post={post} />
+        {post.awaiting ? (
+          <MediaConsentBox post={post} />
+        ) : (
+          <>
+            <AuraSummary post={post} />
+            <GiveArea post={post} />
+          </>
+        )}
       </View>
 
       <ReactionsRow post={post} />

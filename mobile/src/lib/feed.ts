@@ -1,6 +1,6 @@
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient, type InfiniteData, type QueryClient } from "@tanstack/react-query";
 import type { Page, Post, UserProfile, VoteEntry } from "@shared/types";
-import { del, get, patch, put } from "./api";
+import { del, get, patch, post, put } from "./api";
 
 /** Aggiornamento leggero di post e commenti aperti (FEED_POLL_MS della webapp). */
 export const POLL_MS = 25_000;
@@ -134,6 +134,40 @@ export function useGiveAura(postId: string) {
       // cambiano l'aura delle persone del post: profili e classifica
       void qc.invalidateQueries({ queryKey: ["profile"] });
       void qc.invalidateQueries({ queryKey: ["leaderboard"] });
+    },
+  });
+}
+
+/**
+ * Approva o rifiuta foto e video di un post su di te (POST /api/posts/:id/consenso, dalla 0.19.0, come
+ * useMediaConsent della webapp 2.23.0). Il post esce quando tutti hanno deciso; chi rifiuta lo fa uscire senza foto.
+ */
+export function useMediaConsent() {
+  const qc = useQueryClient();
+  return useMutation({
+    // keep: in un carosello, le posizioni delle foto da tenere; senza = tutte
+    mutationFn: ({ postId, approve, keep }: { postId: string; approve: boolean; keep?: number[] }) =>
+      post<{ post: Post }>(`/posts/${postId}/consenso`, keep ? { approve, keep } : { approve }).then((r) => r.post),
+    onSuccess: (p) => {
+      upsertPostInCache(qc, p);
+      void qc.invalidateQueries({ queryKey: ["feed"] });
+      void qc.invalidateQueries({ queryKey: ["notifications"] });
+      void qc.invalidateQueries({ queryKey: ["profile"] });
+      void qc.invalidateQueries({ queryKey: ["leaderboard"] });
+    },
+  });
+}
+
+/** Toglie foto e video da un post già uscito: l'autore o chi è nel post (DELETE /api/posts/:id/media, dalla 0.19.0). */
+export function useRemoveMedia() {
+  const qc = useQueryClient();
+  return useMutation({
+    // remove: le posizioni da togliere in un carosello; senza = tutte
+    mutationFn: ({ postId, remove }: { postId: string; remove?: number[] }) =>
+      del<{ post: Post }>(`/posts/${postId}/media`, remove ? { remove } : undefined).then((r) => r.post),
+    onSuccess: (p) => {
+      upsertPostInCache(qc, p);
+      void qc.invalidateQueries({ queryKey: ["profile"] });
     },
   });
 }

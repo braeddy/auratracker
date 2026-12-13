@@ -11,9 +11,9 @@ Un solo Cloudflare Worker serve sia l'API (Hono, `basePath /api`) sia la SPA Rea
 | Condiviso client/server | `src/shared/` (aura BigInt, schemi Zod, tipi) |
 | Client | `src/client/` (React, React Router, TanStack Query, Tailwind); API in `src/client/api/`, pagine in `src/client/pages/` |
 | App mobile | `mobile/` (Expo, dalla 2.13.0; vedi «App mobile») |
-| Database | D1 `auratracker-db`, migrazioni in `migrations/` (0001…0022) |
+| Database | D1 `auratracker-db`, migrazioni in `migrations/` (0001…0023) |
 | File | R2 `auratracker-media` (foto, video, avatar), serviti da `/api/files/*` con controllo di visibilità |
-| Cron | ogni 5 minuti: somma le aggiunte rimaste indietro, pulisce sessioni e upload orfani, invia le push; alle 7:00 UTC il riepilogo del bot Telegram |
+| Cron | ogni 5 minuti: somma le aggiunte rimaste indietro, fa uscire senza foto i post in attesa da 7 giorni (`expireAwaitingPosts`, dalla 2.23.0), pulisce sessioni e upload orfani, invia le push; alle 7:00 UTC il riepilogo del bot Telegram |
 
 ## Tabelle principali (modello attuale)
 
@@ -21,6 +21,7 @@ Un solo Cloudflare Worker serve sia l'API (Hono, `basePath /api`) sia la SPA Rea
 - `feed_posts`, `feed_votes` (le aggiunte; `applied` = quanto è già sommato all'aura), `feed_comments`, `feed_reactions`.
 - `feed_post_people` (le persone oltre la prima) e `feed_vote_shares` (le aggiunte divise per persona), dalla 1.7.0.
 - `feed_post_media` (foto e video oltre il primo) e `mention_notifications` (menzioni nei commenti), dalla 2.18.0.
+- `post_media_consents` (il sì o il no di ogni persona su foto e video di un post su di lei, che è anche la sua notifica `media_consent`; `kept_keys` = le foto che tiene in un carosello, NULL = tutte) e `feed_posts.awaiting_at` (post in attesa), dalla 2.23.0.
 - `aura_events`: storico con più movimenti per post. `aura_ledger` è il vecchio storico, non più usato.
 - `user_notifications` (tipi: `post_about_you`, `vote_needed` = «dai la tua aura», `vote_closed` = vecchio, `friend_request`, `friend_accepted`).
 - `groups` e `group_members`: non più usati dall'app dalla 2.0.0 (restano per il rollback e per le rotte `/api/groups`).

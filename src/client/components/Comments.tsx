@@ -1,6 +1,7 @@
 import { useMemo, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
 import { Link } from "react-router";
 import { mentionAtCaret, splitMentions } from "../../shared/mentions";
+import { offenseError } from "../../shared/moderation";
 import { LIMITS } from "../../shared/schemas";
 import type { Comment, Post, UserPublic } from "../../shared/types";
 import { useFriends } from "../api/friends";
@@ -66,6 +67,7 @@ export function Comments({ post, canModerate }: { post: Post; canModerate: boole
   const like = useToggleCommentLike(post.id);
   const toast = useToast();
   const [text, setText] = useState("");
+  const offense = offenseError(text, "Il commento");
   const [hidden, setHidden] = useState<Set<string>>(new Set());
   // commento da segnalare (dalla 2.16.0)
   const [reporting, setReporting] = useState<{ id: string; name: string } | null>(null);
@@ -241,12 +243,13 @@ export function Comments({ post, canModerate }: { post: Post; canModerate: boole
           <button
             type="submit"
             aria-label="Invia commento"
-            disabled={!text.trim() || add.isPending}
+            disabled={!text.trim() || !!offense || add.isPending}
             className="glass-tint grid size-12 shrink-0 place-items-center rounded-full transition-transform duration-300 ease-spring active:scale-90 disabled:opacity-50"
           >
             {add.isPending ? <Spinner className="size-5" /> : <ArrowUpIcon className="size-5" strokeWidth={2.6} />}
           </button>
         </form>
+        {offense && <p className="mt-1.5 px-1 text-sm font-semibold text-bad-ink">{offense}</p>}
         {add.error && (
           <div className="mt-3">
             <ErrorBox error={add.error} />

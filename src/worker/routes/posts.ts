@@ -1,11 +1,11 @@
 import { Hono } from "hono";
-import { archivePostSchema, createPostSchema, editPostSchema, voteSchema } from "../../shared/schemas";
+import { archivePostSchema, createPostSchema, editPostSchema, mediaConsentSchema, removeMediaSchema, voteSchema } from "../../shared/schemas";
 import type { Page, Post, VoteEntry } from "../../shared/types";
 import { ApiError } from "../lib/errors";
-import { readJson } from "../lib/validate";
+import { parse, readJson } from "../lib/validate";
 import { applyContribution } from "../services/contributions";
-import { areFriends, FRIEND_IDS_SQL, friendIdsSql } from "../services/friends";
-import { notificationStmts } from "../services/notifications";
+import { areFriends, FRIEND_IDS_SQL } from "../services/friends";
+import { consentNeededFrom, consentRequestStmts, friendsToNotify, goLiveStmts, keysAt, settleAwaitingPost, shareStmts, stripMedia } from "../services/mediaConsent";
 import { deletePost } from "../services/postDelete";
 import {
   decodeCursor,
@@ -17,6 +17,7 @@ import {
   personSql,
   postPeopleIds,
   queryPosts,
+  postMediaKeys,
   requireVisiblePost,
 } from "../services/posts";
 import { toUserPublic, type AppEnv, type UserRow } from "../types";
@@ -101,7 +102,6 @@ postRoutes.post("/", async (c) => {
     throw new ApiError("FORBIDDEN", "Puoi pubblicare solo post sui tuoi amici (o su di te).");
   }
   const selfIn = ids.includes(me.id);
-  const multi = ids.length > 1;
   const value = selfIn ? null : input.proposedValue;
   if (!selfIn && (!value || value === "0")) {
     throw new ApiError("VALIDATION", "Scegli quanta aura dare.", { proposedValue: "Scegli quanta aura dare." });
@@ -121,61 +121,40 @@ postRoutes.post("/", async (c) => {
     if (ups.length !== mediaKeys.length) throw new ApiError("VALIDATION", "Immagine non valida.", { imageKey: "Immagine non valida." });
   }
 
-  // Da avvisare: gli amici di almeno una persona del post (né le persone, né l'autore).
-  const friendLists = await Promise.all(ids.map((id) => db.prepare(friendIdsSql("?1")).bind(id).all<Record<string, string>>()));
-  const people = new Set(ids);
-  const friendIds = [...new Set(friendLists.flatMap((l) => l.results.map((r) => Object.values(r)[0]!)))].filter((id) => !people.has(id) && id !== me.id);
+  // Foto o video su altre persone (dalla 2.23.0): il post aspetta il loro sì e intanto non esce.
+  const askConsent = consentNeededFrom(me.id, ids, mediaKeys.length);
+  if (askConsent.length > 0 && input.body === "") {
+    throw new ApiError("VALIDATION", "Con le foto o i video di altre persone serve anche un testo: se non le approvano, il post esce solo con quello.", {
+      body: "Scrivi cosa è successo.",
+    });
+  }
 
   const id = crypto.randomUUID();
   const now = Date.now();
   const stmts: D1PreparedStatement[] = [
     db
       .prepare(
-        `INSERT INTO feed_posts (id, author_id, target_user_id, body, image_key, proposed_value, status, created_at, closes_at, eligible_count)
-         VALUES (?, ?, ?, ?, ?, ?, 'open', ?, ?, 0)`,
+        `INSERT INTO feed_posts (id, author_id, target_user_id, body, image_key, proposed_value, status, created_at, closes_at, eligible_count, awaiting_at)
+         VALUES (?, ?, ?, ?, ?, ?, 'open', ?, ?, 0, ?)`,
       )
-      .bind(id, me.id, ids[0]!, input.body, mediaKeys[0] ?? null, value ?? "0", now, now),
+      .bind(id, me.id, ids[0]!, input.body, mediaKeys[0] ?? null, value ?? "0", now, now, askConsent.length > 0 ? now : null),
     ...ids.slice(1).map((uid, i) => db.prepare("INSERT INTO feed_post_people (post_id, user_id, position) VALUES (?, ?, ?)").bind(id, uid, i + 1)),
   ];
   // il primo media resta in feed_posts.image_key, gli altri in feed_post_media (dalla 2.18.0)
   mediaKeys.slice(1).forEach((key, i) => stmts.push(db.prepare("INSERT INTO feed_post_media (post_id, position, media_key) VALUES (?, ?, ?)").bind(id, i + 1, key)));
   for (const key of mediaKeys) stmts.push(db.prepare("UPDATE uploads SET attached_at = ? WHERE key = ?").bind(now, key));
-  if (value) {
-    // Con più persone l'aggiunta arriva a ciascuna tramite feed_vote_shares: feed_votes resta solo il valore scelto.
-    stmts.push(
-      db
-        .prepare("INSERT INTO feed_votes (post_id, user_id, value, applied, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)")
-        .bind(id, me.id, value, multi ? value : null, now, now),
-    );
-    if (multi) stmts.push(...shareStmts(db, id, me.id, ids, value, now));
+  if (askConsent.length > 0) {
+    // aura e notifiche arrivano quando il post esce (settleAwaitingPost)
+    stmts.push(...consentRequestStmts(db, id, me.id, askConsent, now));
+    await db.batch(stmts);
+  } else {
+    const friendIds = await friendsToNotify(db, ids, me.id);
+    stmts.push(...goLiveStmts(db, { id, authorId: me.id, peopleIds: ids, value: value ?? null, friendIds }, now));
+    await db.batch(stmts);
+    if (value) await applyContribution(db, id, me.id, now);
   }
-  stmts.push(
-    ...notificationStmts(
-      db,
-      [
-        ...ids.filter((uid) => uid !== me.id).map((uid) => ({ userId: uid, type: "post_about_you" as const, postId: id, actorId: me.id })),
-        // «vote_needed» = «nuovo post su un tuo amico: dai la tua aura»
-        ...friendIds.map((uid) => ({ userId: uid, type: "vote_needed" as const, postId: id, actorId: me.id })),
-      ],
-      now,
-    ),
-  );
-  await db.batch(stmts);
-  if (value) await applyContribution(db, id, me.id, now);
   return c.json({ post: await getPost(db, me.id, id) }, 201);
 });
-
-/** Quanto deve arrivare a ciascuna persona (post con più persone): aggiorna solo il valore, non quanto è già arrivato. */
-function shareStmts(db: D1Database, postId: string, voterId: string, userIds: string[], value: string, now: number) {
-  return userIds.map((uid) =>
-    db
-      .prepare(
-        `INSERT INTO feed_vote_shares (post_id, voter_id, user_id, value, applied, updated_at) VALUES (?1, ?2, ?3, ?4, NULL, ?5)
-         ON CONFLICT (post_id, voter_id, user_id) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at`,
-      )
-      .bind(postId, voterId, uid, value, now),
-  );
-}
 
 postRoutes.get("/:postId", async (c) => {
   const me = c.get("user");
@@ -198,6 +177,7 @@ async function requireGiver(db: D1Database, meId: string, postId: string) {
   if (post.status !== "open") throw new ApiError("CONFLICT", "Questo post è di prima della versione 1.0: la votazione è conclusa.");
   if (post.archived_at !== null) throw new ApiError("CONFLICT", "Questo post è di prima dell'azzeramento dell'aura: è solo un ricordo.");
   if (post.hidden_at !== null) throw new ApiError("CONFLICT", "Il post è archiviato: rimettilo nel profilo per dare aura.");
+  if (post.awaiting_at !== null) throw new ApiError("CONFLICT", "Il post aspetta che le persone approvino foto e video: l'aura si dà quando esce.");
   let recipients: string[];
   if (multi) {
     const { results } = await db.prepare(FRIEND_IDS_SQL).bind(meId).all<Record<string, string>>();
@@ -297,6 +277,7 @@ postRoutes.put("/:postId/archivio", async (c) => {
   const { archived } = await readJson(c, archivePostSchema);
   const visible = await requireVisiblePost(c.env.DB, me.id, postId);
   if (visible.author_id !== me.id) throw new ApiError("FORBIDDEN", "Puoi archiviare solo i post che hai scritto tu.");
+  if (visible.awaiting_at !== null) throw new ApiError("CONFLICT", "Il post non è ancora uscito: aspetta che le persone decidano su foto e video.");
   await c.env.DB.prepare("UPDATE feed_posts SET hidden_at = ? WHERE id = ?")
     .bind(archived ? Date.now() : null, postId)
     .run();
@@ -314,10 +295,73 @@ postRoutes.patch("/:postId", async (c) => {
   const visible = await requireVisiblePost(c.env.DB, me.id, postId);
   if (visible.author_id !== me.id) throw new ApiError("FORBIDDEN", "Puoi modificare solo i post che hai scritto tu.");
   if (visible.archived_at !== null || visible.status !== "open") throw new ApiError("CONFLICT", "Questo post è di prima dell'azzeramento dell'aura: non si può più modificare.");
+  if (body === "" && visible.awaiting_at !== null) throw new ApiError("BAD_REQUEST", "Il post aspetta il sì su foto e video: serve un testo, nel caso esca senza.", { body: "Scrivi cosa è successo." });
   if (body === "" && visible.image_key === null) throw new ApiError("BAD_REQUEST", "Scrivi cosa è successo: il post non ha foto né video.", { body: "Scrivi cosa è successo." });
   if (body !== visible.body) {
     await c.env.DB.prepare("UPDATE feed_posts SET body = ?, edited_at = ? WHERE id = ?").bind(body, Date.now(), postId).run();
   }
+  return c.json({ post: await getPost(c.env.DB, me.id, postId) });
+});
+
+/**
+ * Consenso per foto e video (dalla 2.23.0): una persona del post in attesa approva o rifiuta per sé.
+ * Quando hanno deciso tutte il post esce (senza foto se c'è un no).
+ */
+postRoutes.post("/:postId/consenso", async (c) => {
+  const me = c.get("user");
+  const postId = c.req.param("postId");
+  const { approve, keep } = await readJson(c, mediaConsentSchema);
+  const visible = await requireVisiblePost(c.env.DB, me.id, postId);
+  if (visible.awaiting_at === null) throw new ApiError("CONFLICT", "Il post è già uscito.");
+  // Foto per foto: tenerle tutte è un sì pieno (kept_keys NULL), non tenerne nessuna è un no.
+  let kept: string[] | null = null;
+  if (approve && keep) {
+    const all = await postMediaKeys(c.env.DB, postId, visible.image_key);
+    kept = keysAt(all, keep);
+    if (kept.length === all.length) kept = null;
+  }
+  const status = !approve || (kept !== null && kept.length === 0) ? "rejected" : "approved";
+  const now = Date.now();
+  const res = await c.env.DB.prepare(
+    "UPDATE post_media_consents SET status = ?, kept_keys = ?, decided_at = ?, read_at = COALESCE(read_at, ?) WHERE post_id = ? AND user_id = ? AND status = 'pending'",
+  )
+    .bind(status, status === "approved" && kept ? JSON.stringify(kept) : null, now, now, postId, me.id)
+    .run();
+  if (res.meta.changes === 0) throw new ApiError("CONFLICT", "Hai già deciso su questo post.");
+  await settleAwaitingPost(c.env, postId, now, (p) => c.executionCtx.waitUntil(p));
+  return c.json({ post: await getPost(c.env.DB, me.id, postId) });
+});
+
+/**
+ * Toglie foto e video da un post già uscito (dalla 2.23.0): chi è nel post (o l'autore), quando vuole.
+ * Il post e l'aura restano. Con `remove` (posizioni da 0) vanno via solo quelli; senza, tutti.
+ */
+postRoutes.delete("/:postId/media", async (c) => {
+  const me = c.get("user");
+  const postId = c.req.param("postId");
+  const visible = await requireVisiblePost(c.env.DB, me.id, postId);
+  if (visible.awaiting_at !== null) throw new ApiError("CONFLICT", "Il post non è ancora uscito: rifiuta foto e video invece di toglierli.");
+  const people = await postPeopleIds(c.env.DB, postId, visible.target_user_id);
+  if (visible.author_id !== me.id && !people.includes(me.id)) throw new ApiError("FORBIDDEN", "Puoi togliere le foto solo dai post su di te.");
+  // Il corpo è facoltativo: le app di prima mandano un DELETE vuoto (= togli tutto).
+  const raw = await c.req.text();
+  let body: unknown = {};
+  if (raw.trim()) {
+    try {
+      body = JSON.parse(raw);
+    } catch {
+      throw new ApiError("BAD_REQUEST", "Il corpo della richiesta non è un JSON valido.");
+    }
+  }
+  const { remove } = parse(removeMediaSchema, body);
+  let keep: Set<string> | undefined;
+  if (remove) {
+    const all = await postMediaKeys(c.env.DB, postId, visible.image_key);
+    const gone = new Set(keysAt(all, remove));
+    keep = new Set(all.filter((k) => !gone.has(k)));
+  }
+  const removed = await stripMedia(c.env, postId, (p) => c.executionCtx.waitUntil(p), keep);
+  if (removed === 0) throw new ApiError("CONFLICT", "Il post non ha foto né video.");
   return c.json({ post: await getPost(c.env.DB, me.id, postId) });
 });
 
@@ -336,7 +380,7 @@ export async function pendingVotesCount(db: D1Database, meId: string, now = Date
   const row = await db
     .prepare(
       `SELECT COUNT(*) AS n FROM feed_posts p
-        WHERE p.status = 'open' AND p.archived_at IS NULL AND p.hidden_at IS NULL AND p.audience <> 'close' AND p.created_at > ?2 AND NOT ${personSql("?1")}
+        WHERE p.status = 'open' AND p.archived_at IS NULL AND p.hidden_at IS NULL AND p.awaiting_at IS NULL AND p.audience <> 'close' AND p.created_at > ?2 AND NOT ${personSql("?1")}
           AND ${FRIEND_OF_A_PERSON_SQL}
           AND NOT EXISTS (SELECT 1 FROM feed_votes v WHERE v.post_id = p.id AND v.user_id = ?1)`,
     )

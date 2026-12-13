@@ -2,7 +2,7 @@ import { env } from "cloudflare:workers";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { flushPush } from "../src/worker/services/push";
 import type { AppNotification, FriendsOverview, FriendUser, Page, Post } from "../src/shared/types";
-import { befriend, circle, createPost, newUser, type User } from "./helpers";
+import { approveMedia, befriend, circle, createPost, newUser, type User } from "./helpers";
 
 const PNG = Uint8Array.from(
   atob("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=="),
@@ -43,6 +43,7 @@ describe("amicizie", () => {
 
     const key = (await x.upload("/uploads", PNG)).body.key!;
     const open = await createPost(x, z.id, "777", { body: "aperto", imageKey: key });
+    await approveMedia(open, z);
     const second = await createPost(x, z.id, "100", { body: "secondo" });
     await y.put(`/posts/${second.id}/aura`, { value: "300" });
     await createPost(x, y.id, "1", { body: "non su un mio amico" });

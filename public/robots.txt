@@ -1,4 +1,4 @@
-# AuraTracker: si indicizzano solo la presentazione (/), le pagine di accesso l'informativa privacy e i termini d'uso.
+# AuraTracker: si indicizzano solo la presentazione (/), le pagine di accesso l'informativa privacy, i termini d'uso e il supporto.
 # Il resto è dietro il login (post, profili, amici…) o è l'API.
 User-agent: *
 Allow: /$
@@ -6,6 +6,7 @@ Allow: /login
 Allow: /registrati
 Allow: /privacy
 Allow: /termini
+Allow: /supporto
 Disallow: /api/
 Disallow: /p/
 Disallow: /u/

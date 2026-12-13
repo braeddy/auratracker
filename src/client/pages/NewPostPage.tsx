@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router";
 import { joinNames } from "../../shared/people";
+import { offenseError } from "../../shared/moderation";
 import { LIMITS } from "../../shared/schemas";
 import type { UserPublic } from "../../shared/types";
 import { useFriends } from "../api/friends";
@@ -116,10 +117,22 @@ export function NewPostPage() {
   const noFriends = friends.isSuccess && friends.data.friends.length === 0;
 
   const selfIn = targets.includes(me.id);
+  // Foto o video di altre persone (dalla 2.23.0): il post aspetta il loro sì, e se dicono no esce solo il testo.
+  const needsConsent = media.length > 0 && targets.some((id) => id !== me.id);
+  // Filtro dei testi offensivi (dalla 2.24.0): si vede subito, mentre si scrive.
+  const offense = offenseError(body);
   const errors = {
     target: targets.length === 0 ? "Scegli almeno una persona." : undefined,
-    // Dalla 2.8.0 il racconto è facoltativo se c'è una foto o un video.
-    body: !body.trim() && media.length === 0 ? "Racconta cosa è successo o aggiungi una foto o un video." : undefined,
+    // Dalla 2.8.0 il racconto è facoltativo se c'è una foto o un video (non se le foto sono di altri: 2.23.0).
+    body: offense
+      ? offense
+      : !body.trim()
+      ? media.length === 0
+        ? "Racconta cosa è successo o aggiungi una foto o un video."
+        : needsConsent
+          ? "Scrivi cosa è successo: se le foto non vengono approvate, il post esce solo con il testo."
+          : undefined
+      : undefined,
     // Se nel post ci sei anche tu non dai aura: decidono gli amici.
     vote: !selfIn && !vote.ok ? (vote.error ?? "Scegli quanta aura dare.") : undefined,
   };
@@ -160,6 +173,10 @@ export function NewPostPage() {
                 onSuccess: (p) => {
                   published.current = true;
                   clearDraft(me.id);
+                  if (p.awaiting)
+                    toast({
+                      message: `Post pronto: esce quando ${p.awaiting.pending.length > 1 ? "le persone approvano" : `${p.awaiting.pending[0]?.displayName.split(" ")[0] ?? "la persona"} approva`} foto e video. Se dicono no, esce solo il testo.`,
+                    });
                   navigate(`/p/${p.id}`, { replace: true });
                 },
               },
@@ -270,7 +287,7 @@ export function NewPostPage() {
                   </div>
                 )}
               </div>
-              <div className={cx("relative mt-3 flex flex-1 flex-col rounded-2xl bg-fill transition-shadow focus-within:ring-2 focus-within:ring-brand/40", touched && errors.body && "ring-2 ring-bad")}>
+              <div className={cx("relative mt-3 flex flex-1 flex-col rounded-2xl bg-fill transition-shadow focus-within:ring-2 focus-within:ring-brand/40", (touched || offense) && errors.body && "ring-2 ring-bad")}>
                 <textarea
                   {...noAutofill}
                   aria-label="Cosa è successo?"
@@ -279,14 +296,19 @@ export function NewPostPage() {
                   maxLength={LIMITS.postBodyMax}
                   placeholder={names && !selfIn ? `Cosa ${multi ? "hanno" : "ha"} fatto ${names}?` : "Cosa è successo?"}
                   rows={2}
-                  aria-invalid={touched && !!errors.body}
+                  aria-invalid={(touched || !!offense) && !!errors.body}
                   className="block min-h-[5.5rem] w-full flex-1 resize-none bg-transparent px-4 pt-3 pb-6 text-base leading-relaxed text-ink outline-none placeholder:text-muted"
                 />
                 <span className="pointer-events-none absolute right-3.5 bottom-2 text-xs text-muted tabular-nums">
                   {body.length}/{LIMITS.postBodyMax}
                 </span>
               </div>
-              {touched && errors.body && <p className="mt-1.5 px-1 text-sm font-semibold text-bad-ink">{errors.body}</p>}
+              {(touched || offense) && errors.body && <p className="mt-1.5 px-1 text-sm font-semibold text-bad-ink">{errors.body}</p>}
+              {needsConsent && !((touched || offense) && errors.body) && (
+                <p className="mt-1.5 px-1 text-sm text-muted">
+                  📸 Con foto o video di {names || "altri"} il post aspetta il loro sì. Se dicono no, esce solo il testo.
+                </p>
+              )}
             </div>
           </div>
 

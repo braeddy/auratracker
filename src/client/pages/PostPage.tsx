@@ -1,9 +1,11 @@
 import { joinNames } from "../../shared/people";
 import { useEffect, useRef, useState } from "react";
+import { offenseError } from "../../shared/moderation";
 import { LIMITS } from "../../shared/schemas";
 import { Link, useNavigate, useParams } from "react-router";
 import { useMarkMentionsSeen, useMarkPostSeen } from "../api/notifications";
 import { useArchivePost, useDeletePost, useEditPost, useGivers, usePost } from "../api/posts";
+import { MediaConsentBox, RemoveMediaButton } from "../components/MediaConsent";
 import { AuraNumber } from "../components/AuraNumber";
 import { Avatar } from "../components/Avatar";
 import { Comments } from "../components/Comments";
@@ -72,8 +74,10 @@ export function PostPage() {
     );
 
   const canEdit = isAuthor && p.status === "open" && !p.archived;
-  const hasMedia = !!p.imageUrl;
+  // in attesa del sì sulle foto il testo serve, nel caso il post esca senza (dalla 2.23.0)
+  const hasMedia = !!p.imageUrl && !p.awaiting;
   const draftEmpty = draft !== null && draft.trim() === "" && !hasMedia;
+  const draftOffense = draft !== null ? offenseError(draft) : undefined;
   const saveDraft = () => {
     if (draft === null || draftEmpty) return;
     if (draft.trim() === p.body) return setDraft(null);
@@ -107,6 +111,13 @@ export function PostPage() {
                 <p className="mt-3 text-white/75">Post di prima della versione 1.0: nessuna aura assegnata.</p>
               </>
             ) : (
+              p.awaiting ? (
+              <>
+                <HeroLabel>In attesa</HeroLabel>
+                <p className={cx(heroNumberClass, "mt-1")}>⏳</p>
+                <p className="mt-3 text-white/75">Esce quando chi è nel post decide su foto e video.</p>
+              </>
+            ) : (
               <>
                 <HeroLabel>{total >= 0n ? "Aura guadagnata" : "Aura persa"}</HeroLabel>
                 <AuraNumber value={p.auraTotal} signed colored className={cx(heroNumberClass, "mt-1")} />
@@ -128,7 +139,7 @@ export function PostPage() {
                   )}
                 </p>
               </>
-            )}
+            ))}
           </div>
         </Hero>
 
@@ -141,7 +152,7 @@ export function PostPage() {
                   saveDraft();
                 }}
               >
-                <div className={cx("relative rounded-2xl bg-fill transition-shadow focus-within:ring-2 focus-within:ring-brand/40", draftEmpty && "ring-2 ring-bad")}>
+                <div className={cx("relative rounded-2xl bg-fill transition-shadow focus-within:ring-2 focus-within:ring-brand/40", (draftEmpty || draftOffense) && "ring-2 ring-bad")}>
                   <textarea
                     {...noAutofill}
                     ref={editorRef}
@@ -162,7 +173,12 @@ export function PostPage() {
                     {draft.length}/{LIMITS.postBodyMax}
                   </span>
                 </div>
-                {draftEmpty && <p className="mt-1.5 px-1 text-sm text-bad-ink">Scrivi cosa è successo: il post non ha foto né video.</p>}
+                {draftOffense && <p className="mt-1.5 px-1 text-sm font-semibold text-bad-ink">{draftOffense}</p>}
+                {draftEmpty && (
+                  <p className="mt-1.5 px-1 text-sm text-bad-ink">
+                    {p.awaiting ? "Scrivi cosa è successo: se le foto non vengono approvate, il post esce solo con il testo." : "Scrivi cosa è successo: il post non ha foto né video."}
+                  </p>
+                )}
                 {edit.error && (
                   <div className="mt-2">
                     <ErrorBox error={edit.error} />
@@ -172,7 +188,7 @@ export function PostPage() {
                   <Button type="button" variant="secondary" size="sm" className="flex-1" onClick={cancelEdit}>
                     Annulla
                   </Button>
-                  <Button type="submit" size="sm" className="flex-1" loading={edit.isPending} disabled={draftEmpty}>
+                  <Button type="submit" size="sm" className="flex-1" loading={edit.isPending} disabled={draftEmpty || !!draftOffense}>
                     Salva
                   </Button>
                 </div>
@@ -181,6 +197,7 @@ export function PostPage() {
               p.body && <p className="text-base leading-relaxed whitespace-pre-wrap [overflow-wrap:anywhere]">{p.body}</p>
             )}
             <PostMedia post={p} />
+            <MediaConsentBox post={p} />
             {p.status === "invalid" && <AuraSummary post={p} />}
             <GiveArea post={p} primary />
             <div className="border-t border-line pt-3">
@@ -189,7 +206,7 @@ export function PostPage() {
           </div>
         </Section>
 
-        {p.status !== "invalid" && (
+        {p.status !== "invalid" && !p.awaiting && (
           <Section title={p.status === "closed" ? "Chi ha votato cosa" : "Chi ha dato aura"}>
             {votes.isPending && <Spinner className="text-brand-ink" />}
             {votes.isError && <ErrorBox error={votes.error} />}
@@ -234,6 +251,13 @@ export function PostPage() {
 
         <Comments post={p} canModerate={isAuthor} />
 
+        {/* chi è nel post può togliere foto e video quando vuole, non il post (dalla 2.23.0) */}
+        {p.canRemoveMedia && !isAuthor && (
+          <Section>
+            <RemoveMediaButton post={p} confirmText="Togliere foto e video da questo post? {n}, per tutti. Il post, i commenti e l'aura restano. Non si può annullare." />
+          </Section>
+        )}
+
         {isAuthor && (
           <Section>
             {(remove.error || archive.error) && (
@@ -249,10 +273,14 @@ export function PostPage() {
               </Button>
             )}
             {/* archiviare invece di eliminare (dalla 2.19.0): il post sparisce per gli altri, l'aura resta */}
-            <Button variant="secondary" className="mb-2 w-full" loading={archive.isPending} onClick={() => setArchived(!p.hidden)}>
-              <ArchiveIcon className="size-5" />
-              {p.hidden ? "Rimetti nel profilo" : "Archivia post"}
-            </Button>
+            {!p.awaiting && (
+              <Button variant="secondary" className="mb-2 w-full" loading={archive.isPending} onClick={() => setArchived(!p.hidden)}>
+                <ArchiveIcon className="size-5" />
+                {p.hidden ? "Rimetti nel profilo" : "Archivia post"}
+              </Button>
+            )}
+            {/* l'autore può togliere foto e video dal suo post già uscito (dalla 2.23.0) */}
+            {p.canRemoveMedia && <RemoveMediaButton post={p} confirmText="Togliere foto e video da questo post? {n}. Il post, i commenti e l'aura restano. Non si può annullare." />}
             <Button
               variant="danger"
               className="w-full"

@@ -21,13 +21,13 @@ export function TermsPage() {
           <p>
             Un gioco tra amici: racconti cosa ha combinato qualcuno e gli amici gli danno o tolgono aura. Il servizio (sito
             auratracker.it e app per iPhone e Android) è gestito da <strong>{PRIVACY_OWNER}</strong> ed è gratuito. Creando
-            l'account accetti questi termini e l'
+            l'account (spuntando la casella) confermi di avere almeno 14 anni e accetti questi termini e l'
             <Link to="/privacy" className="font-semibold text-brand-ink">
               informativa privacy
             </Link>
             .
           </p>
-          <p>Per iscriversi bisogna avere almeno 14 anni; sotto i 14 serve il consenso di un genitore.</p>
+          <p>Per iscriversi bisogna avere almeno 14 anni (dalla registrazione lo si conferma con una casella).</p>
         </Block>
 
         <Block title="Le regole: tolleranza zero">
@@ -39,6 +39,10 @@ export function TermsPage() {
             <li>foto, video o dati personali di qualcuno senza il suo permesso;</li>
             <li>spam, truffe, account falsi o che si spacciano per altri, contenuti illegali.</li>
           </ul>
+          <p>
+            Un <strong>filtro automatico</strong> controlla i testi prima che escano (post, commenti, nomi e username) e blocca insulti
+            d'odio, insulti sessuali, minacce e bestemmie.
+          </p>
           <p>Chi non rispetta queste regole si vede togliere il contenuto e, nei casi gravi o ripetuti, eliminare l'account.</p>
         </Block>
 

@@ -34,6 +34,8 @@ function describe(n: AppNotification, meId: string): { icon: string; text: React
       return { icon: "🎉", text: <><B>{who}</B> ha accettato la tua richiesta: ora vedi i post che lo riguardano e puoi dargli aura.</> };
     case "comment_mention":
       return { icon: "💬", text: <><B>{who}</B> ti ha citato in un commento.</> };
+    case "media_consent":
+      return { icon: "📸", text: <><B>{who}</B> vuole pubblicare un post su di te con foto o video. Tocca per approvare o rifiutare.</> };
   }
 }
 
@@ -72,7 +74,7 @@ export default function NotificationsScreen() {
       else router.navigate("/amici");
     }
     // la menzione sta nei commenti: si apre la pagina del post (dalla webapp 2.18.0)
-    else if (n.type === "comment_mention" && n.postId) router.push(`/p/${n.postId}`);
+    else if ((n.type === "comment_mention" || n.type === "media_consent") && n.postId) router.push(`/p/${n.postId}`);
     // il post nuovo si guarda nella Home, che scorre fino a lui (come nella webapp dalla 2.7.0)
     else if (n.postId) router.dismissTo({ pathname: "/", params: { post: n.postId } });
   }
@@ -149,7 +151,7 @@ export default function NotificationsScreen() {
             <ErrorBox message={list.error.message} onRetry={() => void list.refetch()} />
           ) : (
             <EmptyState emoji="🔔" title="Nessuna notifica">
-              Qui vedrai i post su di te, i post sui tuoi amici e le richieste di amicizia.
+              Qui vedrai i post su di te, le foto da approvare, i post sui tuoi amici e le richieste di amicizia.
             </EmptyState>
           )
         }

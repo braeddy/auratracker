@@ -1,4 +1,5 @@
 import { joinNames } from "@shared/people";
+import { offenseError } from "@shared/moderation";
 import { LIMITS } from "@shared/schemas";
 import type { UserPublic } from "@shared/types";
 import { router, useLocalSearchParams } from "expo-router";
@@ -131,9 +132,21 @@ export default function NewPostScreen() {
   const noFriends = friends.isSuccess && friends.data.friends.length === 0;
 
   const selfIn = targets.includes(me.id);
+  // Foto o video di altre persone (dalla 0.19.0): il post aspetta il loro sì, e se dicono no esce solo il testo.
+  const needsConsent = media.length > 0 && targets.some((id) => id !== me.id);
+  // Filtro dei testi offensivi (dalla 0.20.0): si vede subito, mentre si scrive.
+  const offense = offenseError(body);
   const errors = {
     target: targets.length === 0 ? "Scegli almeno una persona." : undefined,
-    body: !body.trim() && media.length === 0 ? "Racconta cosa è successo o aggiungi una foto o un video." : undefined,
+    body: offense
+      ? offense
+      : !body.trim()
+      ? media.length === 0
+        ? "Racconta cosa è successo o aggiungi una foto o un video."
+        : needsConsent
+          ? "Scrivi cosa è successo: se le foto non vengono approvate, il post esce solo con il testo."
+          : undefined
+      : undefined,
     vote: !selfIn && !vote.ok ? (vote.error ?? "Scegli quanta aura dare.") : undefined,
   };
   const valid = !errors.target && !errors.body && !errors.vote;
@@ -161,6 +174,10 @@ export default function NewPostScreen() {
         onSuccess: (p) => {
           published.current = true;
           clearDraft(me.id);
+          if (p.awaiting)
+            showToast({
+              message: `Post pronto: esce quando ${p.awaiting.pending.length > 1 ? "le persone approvano" : `${p.awaiting.pending[0]?.displayName.split(" ")[0] ?? "la persona"} approva`} foto e video. Se dicono no, esce solo il testo.`,
+            });
           router.replace(`/p/${p.id}`);
         },
       },
@@ -337,7 +354,7 @@ export default function NewPostScreen() {
                 minHeight: 88,
                 borderRadius: 16,
                 backgroundColor: c.fill,
-                boxShadow: touched && errors.body ? `0 0 0 2px ${c.bad}` : storyFocused ? "0 0 0 2px rgba(107, 79, 216, 0.4)" : undefined,
+                boxShadow: (touched || offense) && errors.body ? `0 0 0 2px ${c.bad}` : storyFocused ? "0 0 0 2px rgba(107, 79, 216, 0.4)" : undefined,
               }}
             >
               <TextInput
@@ -366,7 +383,12 @@ export default function NewPostScreen() {
                 {body.length}/{LIMITS.postBodyMax}
               </Txt>
             </View>
-            {touched && errors.body ? <Txt style={{ marginTop: 6, paddingHorizontal: 4, fontSize: 14, fontWeight: "600", color: c.badInk }}>{errors.body}</Txt> : null}
+            {(touched || offense) && errors.body ? <Txt style={{ marginTop: 6, paddingHorizontal: 4, fontSize: 14, fontWeight: "600", color: c.badInk }}>{errors.body}</Txt> : null}
+            {needsConsent && !((touched || offense) && errors.body) ? (
+              <Txt style={{ marginTop: 6, paddingHorizontal: 4, fontSize: 14, color: c.muted }}>
+                📸 Con foto o video di {names || "altri"} il post aspetta il loro sì. Se dicono no, esce solo il testo.
+              </Txt>
+            ) : null}
           </View>
 
           {create.error ? <ErrorBox message={create.error.message} /> : null}

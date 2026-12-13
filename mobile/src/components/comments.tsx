@@ -1,4 +1,5 @@
 import { mentionAtCaret, splitMentions } from "@shared/mentions";
+import { offenseError } from "@shared/moderation";
 import { LIMITS } from "@shared/schemas";
 import type { Comment, Post, UserPublic } from "@shared/types";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -152,7 +153,9 @@ export function Comments({ post, canModerate, onInputFocus, onInputBlur }: { pos
 
   const list = comments.data;
   const visible = list?.filter((x) => !pending.has(x.id)).length ?? 0;
-  const canSend = !!text.trim() && !add.isPending;
+  // Filtro dei testi offensivi (dalla 0.20.0): l'avviso compare mentre si scrive.
+  const offense = offenseError(text, "Il commento");
+  const canSend = !!text.trim() && !offense && !add.isPending;
 
   return (
     <Section title={visible > 0 ? `Commenti · ${visible}` : "Commenti"}>
@@ -299,6 +302,7 @@ export function Comments({ post, canModerate, onInputFocus, onInputBlur }: { pos
             {add.isPending ? <Spinner size={20} color="#fff" /> : <ArrowUpIcon size={20} color="#fff" strokeWidth={2.6} />}
           </Pressable>
         </View>
+        {offense ? <Txt style={{ marginTop: 6, paddingHorizontal: 4, fontSize: 14, fontWeight: "600", color: c.badInk }}>{offense}</Txt> : null}
         {add.error ? (
           <View style={{ marginTop: 12 }}>
             <ErrorBox message={add.error.message} />

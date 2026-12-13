@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { extractMentions, mentionAtCaret, splitMentions } from "../src/shared/mentions";
 import type { AppNotification, Comment, Page, Post } from "../src/shared/types";
 import { pushContent } from "../src/worker/services/push";
-import { befriend, circle, newUser, type User } from "./helpers";
+import { approveMedia, befriend, circle, newUser, type User } from "./helpers";
 
 // PNG minimo valido (1x1)
 const PNG = Uint8Array.from(
@@ -29,9 +29,9 @@ describe("più foto per post (2.18.0)", () => {
     const [a, b, c] = await circle(3);
     const stranger = await newUser();
     const keys = await uploadPhotos(a!, 3);
-    const res = await a!.post<{ post: Post }>("/posts", { targetUserIds: [c!.id], body: "", proposedValue: "10", imageKeys: keys });
+    const res = await a!.post<{ post: Post }>("/posts", { targetUserIds: [c!.id], body: "x", proposedValue: "10", imageKeys: keys });
     expect(res.status).toBe(201);
-    const post = res.body.post;
+    const post = await approveMedia(res.body.post, c!);
     expect(post.media?.map((m) => m.url)).toEqual(keys.map((k) => `/api/files/${k}`));
     expect(post.media?.every((m) => m.type === "image")).toBe(true);
     expect(post.imageUrl).toBe(`/api/files/${keys[0]}`);

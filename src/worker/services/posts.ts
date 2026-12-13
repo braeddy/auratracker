@@ -1,6 +1,6 @@
 import { sortReactions } from "../../shared/emoji";
 import { LIMITS } from "../../shared/schemas";
-import type { Post, PostStatus, ReactionCount, UserPublic } from "../../shared/types";
+import type { MediaConsentStatus, Post, PostAwaiting, PostStatus, ReactionCount, UserPublic } from "../../shared/types";
 import { ApiError } from "../lib/errors";
 import { toUserPublic, type UserRow } from "../types";
 import { FRIEND_IDS_SQL } from "./friends";
@@ -8,6 +8,9 @@ import { mediaTypeOfKey } from "./uploads";
 
 /** Numero massimo di persone in un post (dalla 1.7.0). */
 export const MAX_POST_PEOPLE = LIMITS.postPeopleMax;
+
+/** Quanto aspetta un post il sì su foto e video (dalla 2.23.0): dopo, chi non ha risposto conta come un no. */
+export const CONSENT_WINDOW_MS = 7 * 24 * 60 * 60 * 1000;
 
 /**
  * L'utente `param` (es. "?2") è una delle persone del post con alias `p`:
@@ -46,10 +49,12 @@ const blockedWithPostSql = (viewer: string) =>
  * Dalla 2.16.0 gli altri (amici delle persone) non lo vedono se hanno un blocco con l'autore o con una persona.
  * Dalla 2.19.0 un post archiviato dall'autore (`hidden_at`) lo vede solo l'autore; feed e numeri lo escludono anche per lui
  * (`NOT_HIDDEN_SQL`), tranne l'elenco «Archiviati».
+ * Dalla 2.23.0 un post in attesa del consenso per foto e video (`awaiting_at`) lo vedono solo l'autore e le persone.
  * SQL booleano sul post con alias `p`; ?1 = utente che guarda.
  */
 export const NOT_HIDDEN_SQL = "p.hidden_at IS NULL";
-export const VISIBLE_SQL = `(p.archived_at IS NULL AND p.audience <> 'close' AND (p.hidden_at IS NULL OR p.author_id = ?1) AND (p.author_id = ?1 OR ${personSql("?1")}
+export const VISIBLE_SQL = `(p.archived_at IS NULL AND p.audience <> 'close' AND (p.hidden_at IS NULL OR p.author_id = ?1)
+   AND (p.awaiting_at IS NULL OR p.author_id = ?1 OR ${personSql("?1")}) AND (p.author_id = ?1 OR ${personSql("?1")}
    OR ((${FRIEND_OF_A_PERSON_SQL}
         OR EXISTS (SELECT 1 FROM feed_post_voters fv WHERE fv.post_id = p.id AND fv.user_id = ?1))
        AND NOT ${blockedWithPostSql("?1")})))`;
@@ -69,6 +74,7 @@ interface PostRow {
   created_at: number;
   archived_at: number | null;
   hidden_at: number | null;
+  awaiting_at: number | null;
   edited_at: number | null;
   result_avg: string | null;
   result_voters: number | null;
@@ -94,7 +100,7 @@ interface PostRow {
 // votes_agg: quante persone hanno dato aura e il totale in un solo passaggio sui voti («n:totale»). Dalla 2.22.1:
 // prima erano due sottoquery che leggevano due volte le stesse righe (un terzo delle righe lette dal feed).
 const POST_SELECT = `
-  SELECT p.id, p.body, p.image_key, p.proposed_value, p.status, p.created_at, p.archived_at, p.hidden_at, p.edited_at,
+  SELECT p.id, p.body, p.image_key, p.proposed_value, p.status, p.created_at, p.archived_at, p.hidden_at, p.awaiting_at, p.edited_at,
          p.result_avg, p.result_voters, p.result_min, p.result_max,
          a.id AS a_id, a.username AS a_username, a.display_name AS a_display_name, a.avatar_key AS a_avatar_key,
          t.id AS t_id, t.username AS t_username, t.display_name AS t_display_name, t.avatar_key AS t_avatar_key,
@@ -112,7 +118,7 @@ interface ExtraPerson {
   isFriend: boolean;
 }
 
-function serialize(r: PostRow, reactions: ReactionCount[], extra: ExtraPerson[], extraMedia: string[]): Post {
+function serialize(r: PostRow, reactions: ReactionCount[], extra: ExtraPerson[], extraMedia: string[], awaiting: PostAwaiting | null, meId: string): Post {
   const open = r.status === "open";
   const sep = r.votes_agg.indexOf(":");
   const giversCount = Number(r.votes_agg.slice(0, sep));
@@ -136,7 +142,9 @@ function serialize(r: PostRow, reactions: ReactionCount[], extra: ExtraPerson[],
     auraTotal: open ? givenTotal || "0" : (r.result_avg ?? "0"),
     giversCount: open ? giversCount : (r.result_voters ?? giversCount),
     myAura: r.my_vote,
-    canGive: open && r.archived_at === null && r.hidden_at === null && recipientIds.length > 0,
+    canGive: open && r.archived_at === null && r.hidden_at === null && r.awaiting_at === null && recipientIds.length > 0,
+    awaiting,
+    canRemoveMedia: r.awaiting_at === null && r.archived_at === null && (!!r.am_person || r.a_id === meId) && (r.image_key !== null || extraMedia.length > 0),
     archived: r.archived_at !== null,
     hidden: r.hidden_at !== null,
     editedAt: r.edited_at,
@@ -202,6 +210,36 @@ async function loadExtraMedia(db: D1Database, postIds: string[]) {
   return map;
 }
 
+/** Chi deve ancora decidere su foto e video dei post in attesa, e la decisione di chi guarda (dalla 2.23.0). */
+async function loadAwaiting(db: D1Database, rows: PostRow[], meId: string) {
+  const map = new Map<string, PostAwaiting>();
+  const waiting = rows.filter((r) => r.awaiting_at !== null);
+  if (waiting.length === 0) return map;
+  const { results } = await db
+    .prepare(
+      `SELECT c.post_id, c.status, c.kept_keys, u.id, u.username, u.display_name, u.avatar_key
+         FROM post_media_consents c JOIN users u ON u.id = c.user_id
+        WHERE c.post_id IN (${waiting.map((_, i) => `?${i + 1}`).join(",")})`,
+    )
+    .bind(...waiting.map((r) => r.id))
+    .all<UserRow & { post_id: string; status: MediaConsentStatus; kept_keys: string | null }>();
+  const extra = await loadExtraMedia(db, waiting.map((r) => r.id));
+  for (const r of waiting) map.set(r.id, { pending: [], mine: null, mineKept: null, expiresAt: r.awaiting_at! + CONSENT_WINDOW_MS });
+  for (const c of results) {
+    const a = map.get(c.post_id)!;
+    if (c.status === "pending") a.pending.push(toUserPublic(c));
+    if (c.id !== meId) continue;
+    a.mine = c.status;
+    if (c.kept_keys) {
+      const row = waiting.find((r) => r.id === c.post_id)!;
+      const all = [row.image_key, ...(extra.get(c.post_id) ?? [])].filter((k): k is string => !!k);
+      const kept = new Set(JSON.parse(c.kept_keys) as string[]);
+      a.mineKept = all.flatMap((k, i) => (kept.has(k) ? [i] : []));
+    }
+  }
+  return map;
+}
+
 /** Tutte le chiavi dei media di un post: la prima (image_key) e le altre (dalla 2.18.0). */
 export async function postMediaKeys(db: D1Database, postId: string, imageKey: string | null): Promise<string[]> {
   const { results } = await db.prepare("SELECT media_key FROM feed_post_media WHERE post_id = ? ORDER BY position").bind(postId).all<{ media_key: string }>();
@@ -217,8 +255,13 @@ export async function queryPosts(db: D1Database, meId: string, where: string, bi
   const sql = `${POST_SELECT} WHERE ${VISIBLE_SQL} AND (${where})${tail}`;
   const { results } = await db.prepare(sql).bind(meId, ...binds).all<PostRow>();
   const ids = results.map((r) => r.id);
-  const [reactions, extra, media] = await Promise.all([loadReactions(db, ids, meId), loadExtraPeople(db, ids, meId), loadExtraMedia(db, ids)]);
-  return results.map((r) => serialize(r, reactions.get(r.id) ?? [], extra.get(r.id) ?? [], media.get(r.id) ?? []));
+  const [reactions, extra, media, awaiting] = await Promise.all([
+    loadReactions(db, ids, meId),
+    loadExtraPeople(db, ids, meId),
+    loadExtraMedia(db, ids),
+    loadAwaiting(db, results, meId),
+  ]);
+  return results.map((r) => serialize(r, reactions.get(r.id) ?? [], extra.get(r.id) ?? [], media.get(r.id) ?? [], awaiting.get(r.id) ?? null, meId));
 }
 
 export async function getPost(db: D1Database, meId: string, postId: string): Promise<Post | null> {
@@ -229,9 +272,9 @@ export async function getPost(db: D1Database, meId: string, postId: string): Pro
 /** Il post esiste e l'utente può vederlo, altrimenti 404 (non diciamo se esiste). */
 export async function requireVisiblePost(db: D1Database, meId: string, postId: string) {
   const row = await db
-    .prepare(`SELECT p.id, p.author_id, p.target_user_id, p.status, p.archived_at, p.hidden_at, p.image_key, p.body FROM feed_posts p WHERE p.id = ?2 AND ${VISIBLE_SQL}`)
+    .prepare(`SELECT p.id, p.author_id, p.target_user_id, p.status, p.archived_at, p.hidden_at, p.awaiting_at, p.image_key, p.body FROM feed_posts p WHERE p.id = ?2 AND ${VISIBLE_SQL}`)
     .bind(meId, postId)
-    .first<{ id: string; author_id: string; target_user_id: string; status: PostStatus; archived_at: number | null; hidden_at: number | null; image_key: string | null; body: string }>();
+    .first<{ id: string; author_id: string; target_user_id: string; status: PostStatus; archived_at: number | null; hidden_at: number | null; awaiting_at: number | null; image_key: string | null; body: string }>();
   if (!row) throw new ApiError("NOT_FOUND", "Post non trovato.");
   return row;
 }
