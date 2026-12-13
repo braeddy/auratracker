@@ -9,6 +9,14 @@ export const APP_VERSION: string = appJson.expo.version;
  */
 export const APP_CHANGELOG: Array<{ version: string; date: string; items: string[] }> = [
   {
+    version: "0.22.0",
+    date: "2026-12-13",
+    items: [
+      "🔔 Notifiche anche ad app chiusa: le attivi in Impostazioni → Notifiche (o dalla campanella) e ti avvisiamo quando si parla della tua aura.",
+      "👉 Toccando una notifica si apre subito il post, la richiesta d'amicizia o la pagina giusta.",
+    ],
+  },
+  {
     version: "0.21.0",
     date: "2026-12-13",
     items: [

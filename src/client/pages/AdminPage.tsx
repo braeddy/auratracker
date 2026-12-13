@@ -170,6 +170,8 @@ function OverviewTab({ onReports }: { onReports: () => void }) {
           <Check ok={h.orphanUploads === 0}>Foto mai pubblicate da cancellare: {h.orphanUploads}</Check>
           <Check ok={h.errors24h === 0}>Errori nelle ultime 24 ore: {h.errors24h}</Check>
           <Check ok={h.pushConfigured}>{h.pushConfigured ? "Push: chiave VAPID presente" : "Push: manca la chiave VAPID"}</Check>
+          <Check ok={!!h.appPush?.ios}>{h.appPush?.ios ? "Push app iOS: chiave APNs presente" : "Push app iOS: manca la chiave APNs"}</Check>
+          <Check ok={!!h.appPush?.android}>{h.appPush?.android ? "Push app Android: account FCM presente" : "Push app Android: manca l'account FCM"}</Check>
         </ul>
       </Section>
 

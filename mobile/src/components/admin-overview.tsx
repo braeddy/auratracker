@@ -115,6 +115,8 @@ export function OverviewTab({ onReports }: { onReports: () => void }) {
           <Check ok={h.orphanUploads === 0} text={`Foto mai pubblicate da cancellare: ${h.orphanUploads}`} />
           <Check ok={h.errors24h === 0} text={`Errori nelle ultime 24 ore: ${h.errors24h}`} />
           <Check ok={h.pushConfigured} text={h.pushConfigured ? "Push: chiave VAPID presente" : "Push: manca la chiave VAPID"} />
+          <Check ok={!!h.appPush?.ios} text={h.appPush?.ios ? "Push app iOS: chiave APNs presente" : "Push app iOS: manca la chiave APNs"} />
+          <Check ok={!!h.appPush?.android} text={h.appPush?.android ? "Push app Android: account FCM presente" : "Push app Android: manca l'account FCM"} />
         </RowList>
         <Note>Gli stessi controlli di /salute del bot Telegram.</Note>
       </Sheet>

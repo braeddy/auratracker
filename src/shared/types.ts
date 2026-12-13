@@ -295,6 +295,8 @@ export interface AdminHealth {
   errors24h: number;
   lastError: AdminErrorEntry | null;
   pushConfigured: boolean;
+  /** Chiavi delle push dell'app (dalla 2.26.0): APNs per iOS, FCM per Android. Facoltativo per i server più vecchi. */
+  appPush?: { ios: boolean; android: boolean };
   /** Le cose che non vanno, in parole; vuoto se è tutto a posto. */
   problems: string[];
 }

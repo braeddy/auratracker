@@ -15,6 +15,7 @@ import type {
   AdminWeekDay,
 } from "../../shared/types";
 import { personSql } from "./posts";
+import { apnsConfig, fcmConfig } from "./nativePush";
 
 const HOUR = 60 * 60 * 1000;
 const DAY = 24 * HOUR;
@@ -51,7 +52,7 @@ export async function statsData(db: D1Database, now = Date.now()): Promise<Admin
       count(db, "SELECT COUNT(*) AS n FROM friendships WHERE status = 'accepted' AND accepted_at > ?", d1),
       count(db, ACTIVE_SQL, d1),
       count(db, ACTIVE_SQL, d7),
-      count(db, "SELECT COUNT(*) AS n FROM push_subscriptions"),
+      count(db, "SELECT (SELECT COUNT(*) FROM push_subscriptions) + (SELECT COUNT(*) FROM device_push_tokens) AS n"),
       count(db, "SELECT COUNT(*) AS n FROM groups"),
     ]);
   return { users, users24h, users7d, posts, posts24h, posts7d, votes24h, comments24h, friendships24h, active24h, active7d, pushDevices, groups };
@@ -80,7 +81,7 @@ export async function userInfoData(db: D1Database, rawUsername: string): Promise
     count(db, `SELECT COUNT(*) AS n FROM feed_posts p WHERE p.author_id = ?1 AND NOT ${personSql("?1")} AND p.archived_at IS NULL`, u.id),
     count(db, "SELECT COUNT(*) AS n FROM feed_votes WHERE user_id = ?", u.id),
     db.prepare("SELECT MAX(created_at) AS t FROM sessions WHERE user_id = ?").bind(u.id).first<{ t: number | null }>(),
-    count(db, "SELECT COUNT(*) AS n FROM push_subscriptions WHERE user_id = ?", u.id),
+    count(db, "SELECT (SELECT COUNT(*) FROM push_subscriptions WHERE user_id = ?1) + (SELECT COUNT(*) FROM device_push_tokens WHERE user_id = ?1) AS n", u.id),
   ]);
   return { ...toUserRow(u), aura: u.aura, lastLoginAt: lastSession?.t ?? null, friends, postsAbout, postsWritten, auraGiven, pushDevices };
 }
@@ -152,6 +153,7 @@ export async function healthData(env: Env, now = Date.now()): Promise<AdminHealt
     errors24h,
     lastError: lastError ?? null,
     pushConfigured: Boolean((env as Env & { VAPID_PRIVATE_KEY?: string }).VAPID_PRIVATE_KEY),
+    appPush: { ios: apnsConfig(env) !== null, android: fcmConfig(env) !== null },
   };
   return { ...health, problems: problemsOf(health, now) };
 }

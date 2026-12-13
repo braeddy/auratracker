@@ -199,6 +199,21 @@ export const pushSubscriptionSchema = z.object({
   keys: z.object({ p256dh: z.string().min(20).max(200), auth: z.string().min(8).max(100) }),
 });
 
+/** Token di un dispositivo dell'app (dalla 2.26.0): APNs su iOS (esadecimale), FCM su Android. */
+export const deviceTokenSchema = z.discriminatedUnion("platform", [
+  z.object({
+    platform: z.literal("ios"),
+    token: z.string().regex(/^[0-9a-fA-F]{32,200}$/, "Token del dispositivo non valido.").transform((t) => t.toLowerCase()),
+    /** Token dell'ambiente di prova di APNs (build di sviluppo). */
+    sandbox: z.boolean().optional().default(false),
+  }),
+  z.object({
+    platform: z.literal("android"),
+    token: z.string().regex(/^[A-Za-z0-9_:-]{20,4096}$/, "Token del dispositivo non valido."),
+    sandbox: z.boolean().optional().default(false),
+  }),
+]);
+
 export const markReadSchema = z.object({
   ids: z.array(z.string().max(64)).max(200).optional(),
   /** Dalla 2.1.0: le notifiche di questi post (visti scorrendo il feed o aperti). */

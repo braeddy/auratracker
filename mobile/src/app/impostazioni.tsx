@@ -2,13 +2,16 @@ import { NOTIFY_TYPES, type UserSettings } from "@shared/schemas";
 import { Image } from "expo-image";
 import { router, useLocalSearchParams } from "expo-router";
 import { useEffect, useState } from "react";
-import { AccessibilityInfo, ScrollView, View } from "react-native";
+import { useMutation } from "@tanstack/react-query";
+import { AccessibilityInfo, Linking, ScrollView, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { RowList } from "@/components/friend-row";
 import { Segmented, Toggle } from "@/components/settings-ui";
-import { ErrorBox, Section, Spinner, TOP_BAR_HEIGHT, TopBar, Txt, Wordmark } from "@/components/ui";
+import { Button, ErrorBox, Section, Spinner, TOP_BAR_HEIGHT, TopBar, Txt, Wordmark } from "@/components/ui";
 import { useSaveSettings, useSettings } from "@/lib/account";
 import { APP_CHANGELOG, APP_VERSION } from "@/lib/changelog";
+import { post } from "@/lib/api";
+import { disablePush, enablePush, pushAvailable, usePushState } from "@/lib/push";
 import { setPrefs, usePrefs, type TextSize, type Theme } from "@/lib/prefs";
 import { useColors } from "@/theme/colors";
 
@@ -136,6 +139,43 @@ const TYPE_LABELS: Record<(typeof NOTIFY_TYPES)[number], { label: string; hint: 
   mentions: { label: "Menzioni", hint: "Quando qualcuno ti cita con @ in un commento." },
 };
 
+/** Le notifiche push di questo telefono (dalla 0.22.0): attiva, prova, disattiva, o il rimando alle Impostazioni di iOS. */
+function PhonePush() {
+  const c = useColors();
+  const state = usePushState();
+  const enable = useMutation({ mutationFn: enablePush });
+  const disable = useMutation({ mutationFn: disablePush });
+  const test = useMutation({ mutationFn: () => post<{ sent: number }>("/push/test", {}) });
+  const error = enable.error ?? disable.error ?? test.error;
+  // Ogni pulsante cancella l'esito degli altri: un errore della «Prova» non resta dopo «Disattiva».
+  const run = (m: typeof enable | typeof disable | typeof test) => {
+    for (const other of [enable, disable, test]) if (other !== m) other.reset();
+    m.mutate();
+  };
+  return (
+    <View style={{ borderRadius: 16, backgroundColor: c.card, padding: 16, gap: 12 }}>
+      <Txt style={{ color: c.muted }}>
+        {state === "denied"
+          ? "Hai bloccato le notifiche per AuraTracker. Riattivale dalle Impostazioni del telefono, nella voce AuraTracker."
+          : state === "on"
+            ? "Attive su questo telefono."
+            : "Ricevi un avviso anche ad app chiusa quando si parla della tua aura."}
+      </Txt>
+      {state === "denied" ? (
+        <Button title="Apri le Impostazioni" variant="secondary" onPress={() => void Linking.openSettings()} />
+      ) : state === "on" ? (
+        <View style={{ flexDirection: "row", gap: 8 }}>
+          <Button title={test.isSuccess ? "Inviata ✓" : "Prova"} variant="secondary" loading={test.isPending} onPress={() => run(test)} style={{ flex: 1 }} />
+          <Button title="Disattiva" variant="secondary" loading={disable.isPending} onPress={() => run(disable)} style={{ flex: 1 }} />
+        </View>
+      ) : (
+        <Button title="Attiva le notifiche" loading={enable.isPending} onPress={() => run(enable)} />
+      )}
+      {error ? <ErrorBox message={error.message} /> : null}
+    </View>
+  );
+}
+
 function NotificationsTab() {
   const c = useColors();
   const settings = useSettings();
@@ -143,12 +183,16 @@ function NotificationsTab() {
   return (
     <>
       <Section title="Sul telefono">
-        <View style={{ borderRadius: 16, backgroundColor: c.card, padding: 16 }}>
-          <Txt style={{ color: c.muted }}>
-            Le notifiche dell'app ad app chiusa arrivano con la prossima versione. Intanto le trovi tutte nella campanella in alto, e quelle che scegli qui
-            arrivano dove hai attivato le notifiche della webapp.
-          </Txt>
-        </View>
+        {pushAvailable ? (
+          <PhonePush />
+        ) : (
+          <View style={{ borderRadius: 16, backgroundColor: c.card, padding: 16 }}>
+            <Txt style={{ color: c.muted }}>
+              Questa versione dell'app non può ricevere notifiche ad app chiusa: arriveranno con quella dell'App Store. Intanto le trovi tutte nella
+              campanella in alto.
+            </Txt>
+          </View>
+        )}
       </Section>
       <Section title="Cosa ricevere">
         {settings.isPending ? (

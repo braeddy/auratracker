@@ -4,6 +4,7 @@ import * as SplashScreen from "expo-splash-screen";
 import { useEffect, useState } from "react";
 import { StatusBar } from "expo-status-bar";
 import { AppState, View, useColorScheme } from "react-native";
+import { PushHost } from "@/components/push-host";
 import { ToastHost } from "@/components/toast";
 import { TutorialHost } from "@/components/tutorial";
 import { ApiError } from "@/lib/api";
@@ -32,7 +33,7 @@ function makeQueryClient() {
 }
 
 function RootStack() {
-  const { status } = useAuth();
+  const { status, user } = useAuth();
   const scheme = useColorScheme();
   const c = useColors();
   const wall = useWall();
@@ -82,6 +83,8 @@ function RootStack() {
       {/* gli avvisi in basso (showToast), sopra tutte le schermate */}
       <ToastHost />
       {signedIn ? <TutorialHost /> : null}
+      {/* le notifiche push native (dalla 0.22.0) */}
+      {signedIn ? <PushHost userId={user?.id ?? ""} /> : null}
     </ThemeProvider>
     </View>
   );

@@ -8,6 +8,7 @@ import { buildPushHTTPRequest } from "@pushforge/builder";
 import { DEFAULT_SETTINGS, userSettingsSchema, type UserSettings } from "../../shared/schemas";
 import { nameAndOthers } from "../../shared/people";
 import type { NotificationType } from "../../shared/types";
+import { nativePushConfigured, sendNativeToUser } from "./nativePush";
 
 type PushEnv = Env & { VAPID_PRIVATE_KEY?: string; VAPID_SUBJECT?: string };
 
@@ -114,8 +115,19 @@ export function pushContent(n: Pick<PendingRow, "type" | "post_id" | "actor_name
   }
 }
 
-/** Invia un payload a tutti i dispositivi di un utente; elimina gli abbonamenti scaduti. Restituisce quanti invii sono riusciti. */
+/** Ci sono push da inviare da qualche parte: web (VAPID) o app (APNs/FCM, dalla 2.26.0). */
+export const pushConfigured = (env: Env) => privateKey(env) !== null || nativePushConfigured(env);
+
+/**
+ * Invia un payload a tutti i dispositivi di un utente: browser e PWA (Web Push) e, dalla 2.26.0, l'app (APNs e FCM).
+ * Elimina abbonamenti e token scaduti. Restituisce quanti invii sono riusciti.
+ */
 export async function sendToUser(env: Env, userId: string, payload: PushPayload): Promise<number> {
+  const [web, app] = await Promise.all([sendWebToUser(env, userId, payload), sendNativeToUser(env, userId, payload)]);
+  return web + app;
+}
+
+async function sendWebToUser(env: Env, userId: string, payload: PushPayload): Promise<number> {
   const jwk = privateKey(env);
   if (!jwk) return 0;
   const { results: subs } = await env.DB.prepare("SELECT endpoint, p256dh, auth FROM push_subscriptions WHERE user_id = ?")
@@ -151,7 +163,7 @@ const prefKey = (t: NotificationType): keyof UserSettings["push"] =>
 
 /** Inoltra come push le notifiche non ancora inviate (ognuna una volta sola: reclamate in modo atomico). */
 export async function flushPush(env: Env, now = Date.now()): Promise<number> {
-  if (!privateKey(env)) return 0;
+  if (!pushConfigured(env)) return 0;
   const claim = (table: string) =>
     env.DB.prepare(
       `UPDATE ${table} SET pushed_at = ?1
@@ -186,6 +198,10 @@ export async function flushPush(env: Env, now = Date.now()): Promise<number> {
   return sent;
 }
 
+/** Chi riceve la notifica ha almeno un dispositivo: un browser abbonato o l'app (dalla 2.26.0). */
+const HAS_DEVICE = `(EXISTS (SELECT 1 FROM push_subscriptions s WHERE s.user_id = n.user_id)
+         OR EXISTS (SELECT 1 FROM device_push_tokens d WHERE d.user_id = n.user_id))`;
+
 /** Le menzioni appena reclamate, con il testo del commento (dalla 2.18.0). */
 async function loadMentions(env: Env, ids: string[]): Promise<PendingRow[]> {
   if (ids.length === 0) return [];
@@ -196,7 +212,7 @@ async function loadMentions(env: Env, ids: string[]): Promise<PendingRow[]> {
        LEFT JOIN users a ON a.id = n.actor_id
        LEFT JOIN feed_comments c ON c.id = n.comment_id
       WHERE n.id IN (${ids.map((_, i) => `?${i + 1}`).join(",")})
-        AND EXISTS (SELECT 1 FROM push_subscriptions s WHERE s.user_id = n.user_id)`,
+        AND ${HAS_DEVICE}`,
   )
     .bind(...ids)
     .all<PendingRow>();
@@ -211,7 +227,7 @@ async function loadConsents(env: Env, ids: string[]): Promise<PendingRow[]> {
        FROM post_media_consents n
        LEFT JOIN users a ON a.id = n.actor_id
       WHERE n.id IN (${ids.map((_, i) => `?${i + 1}`).join(",")}) AND n.status = 'pending'
-        AND EXISTS (SELECT 1 FROM push_subscriptions s WHERE s.user_id = n.user_id)`,
+        AND ${HAS_DEVICE}`,
   )
     .bind(...ids)
     .all<PendingRow>();
@@ -229,7 +245,7 @@ async function loadPending(env: Env, ids: string[]): Promise<PendingRow[]> {
        LEFT JOIN feed_posts p ON p.id = n.post_id
        LEFT JOIN users t ON t.id = p.target_user_id
       WHERE n.id IN (${ids.map((_, i) => `?${i + 1}`).join(",")})
-        AND EXISTS (SELECT 1 FROM push_subscriptions s WHERE s.user_id = n.user_id)`,
+        AND ${HAS_DEVICE}`,
   )
     .bind(...ids)
     .all<PendingRow>();

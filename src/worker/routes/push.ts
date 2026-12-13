@@ -1,8 +1,10 @@
 import { Hono } from "hono";
-import { pushSubscriptionSchema, userSettingsSchema } from "../../shared/schemas";
+import { deviceTokenSchema, pushSubscriptionSchema, userSettingsSchema } from "../../shared/schemas";
+import { z } from "zod";
 import { ApiError } from "../lib/errors";
 import { hitLimit } from "../lib/ratelimit";
 import { readJson } from "../lib/validate";
+import { apnsConfig, fcmConfig } from "../services/nativePush";
 import { parseSettings, sendToUser, vapidPublicKey } from "../services/push";
 import type { AppEnv } from "../types";
 
@@ -38,6 +40,44 @@ pushRoutes.post("/subscribe", async (c) => {
 pushRoutes.post("/unsubscribe", async (c) => {
   const { endpoint } = await readJson(c, pushSubscriptionSchema.pick({ endpoint: true }));
   await c.env.DB.prepare("DELETE FROM push_subscriptions WHERE endpoint = ? AND user_id = ?").bind(endpoint, c.get("user").id).run();
+  return c.json({ ok: true });
+});
+
+/** App mobile (dalla 2.26.0): quali piattaforme hanno le chiavi sul server. */
+pushRoutes.get("/app", (c) => c.json({ ios: apnsConfig(c.env) !== null, android: fcmConfig(c.env) !== null }));
+
+/**
+ * L'app registra il token del dispositivo a ogni apertura (anche senza chiavi sul server: partirà quando ci saranno).
+ * Il token è legato alla sessione: uscendo dall'account, o con la sessione scaduta, sparisce in cascata.
+ */
+pushRoutes.post("/app/register", async (c) => {
+  const d = await readJson(c, deviceTokenSchema);
+  const me = c.get("user");
+  const now = Date.now();
+  const known = await c.env.DB.prepare("SELECT 1 FROM device_push_tokens WHERE token = ? AND user_id = ?").bind(d.token, me.id).first();
+  if (!known) {
+    // Come per i browser: al massimo 10 dispositivi, si tolgono quelli usati meno di recente.
+    await c.env.DB.prepare(
+      `DELETE FROM device_push_tokens WHERE token IN (
+         SELECT token FROM device_push_tokens WHERE user_id = ?1 ORDER BY updated_at DESC LIMIT -1 OFFSET 9)`,
+    )
+      .bind(me.id)
+      .run();
+  }
+  await c.env.DB.prepare(
+    `INSERT INTO device_push_tokens (token, user_id, session_id, platform, sandbox, created_at, updated_at) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?6)
+     ON CONFLICT (token) DO UPDATE SET user_id = excluded.user_id, session_id = excluded.session_id, platform = excluded.platform,
+       sandbox = excluded.sandbox, updated_at = excluded.updated_at`,
+  )
+    .bind(d.token, me.id, me.sessionId, d.platform, d.sandbox ? 1 : 0, now)
+    .run();
+  return c.json({ ok: true }, 201);
+});
+
+/** L'app toglie il token (notifiche spente dal telefono). */
+pushRoutes.post("/app/unregister", async (c) => {
+  const { token } = await readJson(c, z.object({ token: z.string().min(1).max(4096) }));
+  await c.env.DB.prepare("DELETE FROM device_push_tokens WHERE (token = ?1 OR token = lower(?1)) AND user_id = ?2").bind(token, c.get("user").id).run();
   return c.json({ ok: true });
 });
 

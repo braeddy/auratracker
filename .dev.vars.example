@@ -12,3 +12,11 @@ VAPID_PRIVATE_KEY=
 TELEGRAM_BOT_TOKEN=
 TELEGRAM_CHAT_ID=
 TELEGRAM_WEBHOOK_SECRET=
+
+# Notifiche dell'app per iPhone e Android (facoltative, vedi README «Notifiche dell'app», dalla 2.26.0).
+# APNS_KEY: contenuto del file .p8 di Apple su una riga, con \n al posto degli a capo.
+# FCM_SERVICE_ACCOUNT: il JSON dell'account di servizio Firebase su una riga.
+APNS_KEY=
+APNS_KEY_ID=
+APNS_TEAM_ID=
+FCM_SERVICE_ACCOUNT=

@@ -3,6 +3,7 @@ import type { LoginInput, RegisterInput } from "@shared/schemas";
 import type { UserPublic } from "@shared/types";
 import { createContext, use, useEffect, useState, type ReactNode } from "react";
 import { ApiError, get, onUnauthorized, post } from "./api";
+import { forgetPushToken } from "./push";
 import { clearToken, loadToken, saveToken } from "./token";
 import { markTutorialPending } from "./tutorial";
 
@@ -75,6 +76,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     () =>
       onUnauthorized(() => {
         void clearToken();
+        forgetPushToken();
         qc.clear();
         setUser(null);
         setStatus("signedOut");
@@ -106,7 +108,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     },
     logout: async () => {
       // Cancella la sessione anche sul server; se non c'è rete il token si dimentica lo stesso.
+      // Il server toglie anche il token delle notifiche di questo telefono (è legato alla sessione).
       await post("/auth/logout").catch(() => undefined);
+      forgetPushToken();
       await clearToken();
       qc.clear();
       setUser(null);

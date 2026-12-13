@@ -1,11 +1,13 @@
 import { nameAndOthers } from "@shared/people";
 import type { AppNotification } from "@shared/types";
 import { router } from "expo-router";
+import { useMutation } from "@tanstack/react-query";
 import { useEffect, useState, type ReactNode } from "react";
 import { FlatList, Pressable, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { Avatar, EmptyState, ErrorBox, Spinner, TOP_BAR_HEIGHT, TopBar, Txt } from "@/components/ui";
+import { Avatar, Button, EmptyState, ErrorBox, Spinner, TOP_BAR_HEIGHT, TopBar, Txt } from "@/components/ui";
 import { useCurrentUser } from "@/lib/auth";
+import { enablePush, pushAvailable, usePushState } from "@/lib/push";
 import { useMarkRead, useNotifications } from "@/lib/notifications";
 import { useOpenProfile } from "@/lib/profile-link";
 import { timeAgo, useNow } from "@/lib/time";
@@ -94,9 +96,12 @@ export default function NotificationsScreen() {
           if (list.hasNextPage && !list.isFetchingNextPage) void list.fetchNextPage();
         }}
         ListHeaderComponent={
-          <Txt accessibilityRole="header" style={{ fontSize: 34, lineHeight: 42, fontWeight: "800", letterSpacing: -0.85, paddingBottom: 12 }}>
-            Notifiche
-          </Txt>
+          <>
+            <Txt accessibilityRole="header" style={{ fontSize: 34, lineHeight: 42, fontWeight: "800", letterSpacing: -0.85, paddingBottom: 12 }}>
+              Notifiche
+            </Txt>
+            <PushNotice />
+          </>
         }
         renderItem={({ item: n, index }) => {
           const d = describe(n, me.id);
@@ -168,6 +173,22 @@ export default function NotificationsScreen() {
         }
       />
       <TopBar title="Notifiche" back bell={false} smallTitle={scrolled} scrolled={scrolled} />
+    </View>
+  );
+}
+
+/** «Vuoi saperlo anche ad app chiusa?» (dalla 0.22.0, come la webapp): solo finché le notifiche del telefono sono spente. */
+function PushNotice() {
+  const c = useColors();
+  const state = usePushState();
+  const enable = useMutation({ mutationFn: enablePush });
+  if (state !== "off" || !pushAvailable) return null;
+  return (
+    <View style={{ marginBottom: 12, borderRadius: 16, backgroundColor: c.card, padding: 16, gap: 12 }}>
+      <Txt style={{ fontWeight: "600" }}>Vuoi saperlo anche ad app chiusa?</Txt>
+      <Txt style={{ color: c.muted }}>Ricevi un avviso quando si parla della tua aura.</Txt>
+      <Button title="Attiva le notifiche" loading={enable.isPending} onPress={() => enable.mutate()} />
+      {enable.error ? <ErrorBox message={enable.error.message} /> : null}
     </View>
   );
 }

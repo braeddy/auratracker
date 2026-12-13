@@ -99,7 +99,7 @@ npm run db:migrate:remote    # = npx wrangler d1 migrations apply auratracker-db
 npx wrangler d1 migrations list auratracker-db --remote
 ```
 
-Per crearne una nuova: `npx wrangler d1 migrations create auratracker-db descrizione_breve`. Ad oggi: `0001_init`, `0002_uploads` (registro dei file su R2) `0003_vote_rev` (contatore usato per chiudere le votazioni senza perdere voti) `0004_push_settings` (abbonamenti push e impostazioni) `0005_friendships` (amicizie) `0006_friend_notifications` (notifiche di amicizia, in una tabella a parte per non modificare quella esistente) `0007_social_amici` (passaggio dai gruppi agli amici, vedi sotto) `0008_voti_solo_amici` (nei post vecchi ancora aperti votano gli amici della persona più chi aveva già votato) `0009_aura_diretta` (niente più votazioni: storico `aura_events` con più movimenti per post e colonna `feed_votes.applied`, vedi sotto) `0010_azzeramento_aura` (tutti a 0, post esistenti archiviati come ricordo: colonna `feed_posts.archived_at`, tabella `aura_seasons`) `0011_piu_persone` (post su più persone: le persone oltre la prima in `feed_post_people`, e in `feed_vote_shares` quanto di ogni aggiunta deve arrivare e quanto è già arrivato a ciascuna), `0012`–`0015` (monitoraggio e bacheca del team) e `0016_amici_stretti` (tabella `close_friends` e colonna `feed_posts.audience`, `'friends'` o `'close'`; non più usate dalla 2.12.0) `0017_segnalazioni_blocchi` (tabelle `user_blocks` e `reports`, colonna `users.terms_accepted_at`) e `0018_piu_foto_menzioni` (foto e video oltre il primo in `feed_post_media`; notifiche delle menzioni nei commenti in `mention_notifications`, a parte perché il CHECK sui tipi di `user_notifications` non si può cambiare) e `0019_archivio_segnala_aura` (colonne `feed_posts.hidden_at`, post archiviati dall'autore, e `reports.vote_post_id`, segnalazioni dell'aura data) e `0020_modifica_testo_post` (colonna `feed_posts.edited_at`, quando l'autore ha cambiato il testo) e `0021_mi_piace_commenti` (tabella `feed_comment_likes`, i «mi piace» ai commenti) e `0022_indici_letture` (solo indici, per leggere meno righe dal database) e `0023_consenso_foto` (colonna `feed_posts.awaiting_at` e tabella `post_media_consents`: un post con foto o video di altre persone aspetta il loro sì; `kept_keys` = le foto tenute in un carosello).
+Per crearne una nuova: `npx wrangler d1 migrations create auratracker-db descrizione_breve`. Ad oggi: `0001_init`, `0002_uploads` (registro dei file su R2) `0003_vote_rev` (contatore usato per chiudere le votazioni senza perdere voti) `0004_push_settings` (abbonamenti push e impostazioni) `0005_friendships` (amicizie) `0006_friend_notifications` (notifiche di amicizia, in una tabella a parte per non modificare quella esistente) `0007_social_amici` (passaggio dai gruppi agli amici, vedi sotto) `0008_voti_solo_amici` (nei post vecchi ancora aperti votano gli amici della persona più chi aveva già votato) `0009_aura_diretta` (niente più votazioni: storico `aura_events` con più movimenti per post e colonna `feed_votes.applied`, vedi sotto) `0010_azzeramento_aura` (tutti a 0, post esistenti archiviati come ricordo: colonna `feed_posts.archived_at`, tabella `aura_seasons`) `0011_piu_persone` (post su più persone: le persone oltre la prima in `feed_post_people`, e in `feed_vote_shares` quanto di ogni aggiunta deve arrivare e quanto è già arrivato a ciascuna), `0012`–`0015` (monitoraggio e bacheca del team) e `0016_amici_stretti` (tabella `close_friends` e colonna `feed_posts.audience`, `'friends'` o `'close'`; non più usate dalla 2.12.0) `0017_segnalazioni_blocchi` (tabelle `user_blocks` e `reports`, colonna `users.terms_accepted_at`) e `0018_piu_foto_menzioni` (foto e video oltre il primo in `feed_post_media`; notifiche delle menzioni nei commenti in `mention_notifications`, a parte perché il CHECK sui tipi di `user_notifications` non si può cambiare) e `0019_archivio_segnala_aura` (colonne `feed_posts.hidden_at`, post archiviati dall'autore, e `reports.vote_post_id`, segnalazioni dell'aura data) e `0020_modifica_testo_post` (colonna `feed_posts.edited_at`, quando l'autore ha cambiato il testo) e `0021_mi_piace_commenti` (tabella `feed_comment_likes`, i «mi piace» ai commenti) e `0022_indici_letture` (solo indici, per leggere meno righe dal database) e `0023_consenso_foto` (colonna `feed_posts.awaiting_at` e tabella `post_media_consents`: un post con foto o video di altre persone aspetta il loro sì; `kept_keys` = le foto tenute in un carosello) e `0024_push_app` (tabella `device_push_tokens`: i token delle notifiche dell'app per iPhone e Android, legati alla sessione).
 
 #### La migrazione 0009: aura diretta
 
@@ -183,6 +183,36 @@ Come funzionano:
 - **Attivazione.** Ognuno le attiva da **Profilo → Notifiche push** e sceglie quali ricevere: post su di sé, nuove votazioni, risultati.
 - **iPhone.** Le push arrivano solo se AuraTracker è stato **aggiunto alla schermata Home** (iOS 16.4 o successivo).
 - **Invio.** Le notifiche partono subito dopo l'azione che le genera, con un ripasso ogni 5 minuti dal cron. Ogni notifica viene inviata una volta sola.
+
+### Notifiche dell'app per iPhone e Android (dalla 2.26.0)
+
+L'app mobile non usa VAPID né l'Expo Push Service: il Worker parla direttamente con **APNs** (Apple) e **FCM** (Google). Servono gli account sviluppatore; senza questi segreti l'app funziona lo stesso, senza push (la dashboard admin dice cosa manca).
+
+**Apple** (developer.apple.com → Certificates, Identifiers & Profiles → Keys → nuova chiave con «Apple Push Notifications service»; si scarica una volta sola un file `AuthKey_XXXXXXXXXX.p8`):
+
+```bash
+npx wrangler secret put APNS_KEY        # incolla tutto il contenuto del file .p8, righe BEGIN/END comprese
+```
+
+```bash
+npx wrangler secret put APNS_KEY_ID     # le 10 lettere del nome del file (Key ID)
+```
+
+```bash
+npx wrangler secret put APNS_TEAM_ID    # il Team ID (in alto a destra su developer.apple.com)
+```
+
+`APNS_TOPIC` è facoltativo (predefinito `it.auratracker.app`, il bundle id).
+
+**Google** (console.firebase.google.com → progetto → aggiungi l'app Android `it.auratracker.app`; poi Impostazioni progetto → Account di servizio → «Genera nuova chiave privata», un file JSON):
+
+```bash
+npx wrangler secret put FCM_SERVICE_ACCOUNT   # incolla tutto il JSON dell'account di servizio
+```
+
+Dallo stesso progetto Firebase si scarica `google-services.json` e si copia in `mobile/` (git lo ignora): serve alla build Android.
+
+Il file `.p8` e il JSON dell'account di servizio non vanno mai nel repository. In locale, per provarle, si mettono in `.dev.vars` con gli stessi nomi.
 
 ## Bot Telegram di monitoraggio
 

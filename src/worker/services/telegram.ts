@@ -371,6 +371,8 @@ export async function buildHealth(env: TelegramEnv, now = Date.now()): Promise<s
     `${ok(h.orphanUploads === 0)} Foto mai pubblicate da cancellare: ${h.orphanUploads}`,
     `${ok(h.errors24h === 0)} Errori nelle 24 ore: ${h.errors24h}`,
     `${h.pushConfigured ? "✅ Push: chiave VAPID presente" : "⚠️ Push: manca la chiave VAPID"}`,
+    `${h.appPush?.ios ? "✅ Push app iOS: chiave APNs presente" : "⚠️ Push app iOS: manca la chiave APNs"}`,
+    `${h.appPush?.android ? "✅ Push app Android: account FCM presente" : "⚠️ Push app Android: manca l'account FCM"}`,
   ];
   if (h.lastError) {
     lines.push("", `Ultimo errore ${minutesAgo(h.lastError.at, now)}:`, `<code>${escapeHtml(h.lastError.source)}</code> ${escapeHtml(truncate(h.lastError.message, 200))}`);

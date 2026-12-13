@@ -1,6 +1,13 @@
 /** Novità dell'app, dalla più recente. Aggiornare insieme alla "version" in package.json. */
 export const CHANGELOG: Array<{ version: string; date: string; items: string[] }> = [
   {
+    version: "2.26.0",
+    date: "2026-12-13",
+    items: [
+      "🔔 Le notifiche arrivano anche sull'app per iPhone e Android, ad app chiusa: le scelte di Impostazioni → Notifiche valgono ovunque.",
+    ],
+  },
+  {
     version: "2.25.0",
     date: "2026-12-13",
     items: [

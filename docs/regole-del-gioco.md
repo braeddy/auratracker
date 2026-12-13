@@ -2,7 +2,7 @@
 
 Dettagli su come funziona oggi il gioco, con la storia delle scelte («dalla x.y.z»). Indice e regole di lavoro in [../CLAUDE.md](../CLAUDE.md).
 
-## Le regole del gioco oggi (versione 2.25.0)
+## Le regole del gioco oggi (versione 2.26.0)
 
 - Social tra amici: amicizie con richiesta e accettazione. **Ricerca** (`GET /api/users/search`, in `routes/friends.ts`): dalla 2.5.0 per nome o username (richiesta dell'utente: «la ricerca per nome non funziona»; prima solo username). Trova chi ha lo username che inizia con il testo o una parola del nome che inizia così (`display_name LIKE 'q%'` o `'% q%'`); con la @ davanti solo lo username. Ordine: username esatto, username che inizia così, amici, poi gli altri. Al massimo 20.
 - **Amici suggeriti** (dalla 1.8.0): `GET /api/friends/suggestions` (in `routes/friends.ts`, prima delle rotte con `:userId`) restituisce al massimo 10 `FriendSuggestion`.
