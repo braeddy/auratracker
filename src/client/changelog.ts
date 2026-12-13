@@ -1,6 +1,11 @@
 /** Novità dell'app, dalla più recente. Aggiornare insieme alla "version" in package.json. */
 export const CHANGELOG: Array<{ version: string; date: string; items: string[] }> = [
   {
+    version: "2.22.1",
+    date: "2026-12-12",
+    items: ["⚡ Il feed e la classifica consumano ancora meno: l'aura dei post si conta in un passaggio solo e l'andamento della settimana va dritto all'ultimo valore."],
+  },
+  {
     version: "2.22.0",
     date: "2026-12-12",
     items: [

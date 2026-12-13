@@ -18,6 +18,17 @@ interface LbRow extends UserRow {
 }
 
 /**
+ * Aura di `u` 7 giorni fa (?2) nella stagione (da ?3): l'ultimo evento di aura_events fino ad allora.
+ * Dalla 2.22.1 si cerca prima il suo istante con l'indice (user_id, created_at), una riga per amico,
+ * invece di leggere e ordinare tutti i suoi eventi della stagione; a pari istante vince l'ultimo inserito.
+ */
+const WEEK_AGO_SQL = `(SELECT l.total_after FROM aura_events l
+                WHERE l.user_id = u.id
+                  AND l.created_at = (SELECT MAX(m.created_at) FROM aura_events m
+                                       WHERE m.user_id = u.id AND m.created_at <= ?2 AND m.created_at >= ?3)
+                ORDER BY l.rowid DESC LIMIT 1)`;
+
+/**
  * Classifica del gruppo sull'aura TOTALE dei membri (ordinata con BigInt: aura_sort REAL serve solo all'indice).
  * L'andamento confronta con le posizioni di 7 giorni fa, calcolate dallo storico unico (aura_events).
  */
@@ -27,9 +38,7 @@ export async function leaderboard(db: D1Database, groupId: string, now = Date.no
   const { results } = await db
     .prepare(
       `SELECT u.id, u.username, u.display_name, u.avatar_key, u.aura, gm.role, gm.joined_at,
-              (SELECT l.total_after FROM aura_events l
-                WHERE l.user_id = u.id AND l.created_at <= ?2 AND l.created_at >= ?3
-                ORDER BY l.rowid DESC LIMIT 1) AS week_ago
+              ${WEEK_AGO_SQL} AS week_ago
          FROM group_members gm JOIN users u ON u.id = gm.user_id
         WHERE gm.group_id = ?1
         ORDER BY u.aura_sort DESC`,
@@ -52,9 +61,7 @@ export async function friendsLeaderboard(db: D1Database, meId: string, now = Dat
     .prepare(
       `SELECT u.id, u.username, u.display_name, u.avatar_key, u.aura, 'member' AS role,
               CASE WHEN u.id = ?1 THEN u.created_at ELSE COALESCE(f.accepted_at, f.created_at) END AS joined_at,
-              (SELECT l.total_after FROM aura_events l
-                WHERE l.user_id = u.id AND l.created_at <= ?2 AND l.created_at >= ?3
-                ORDER BY l.rowid DESC LIMIT 1) AS week_ago
+              ${WEEK_AGO_SQL} AS week_ago
          FROM users u
          LEFT JOIN friendships f ON f.user_a = MIN(u.id, ?1) AND f.user_b = MAX(u.id, ?1) AND f.status = 'accepted'
         WHERE u.id IN (SELECT ?1 UNION ALL ${FRIEND_IDS_SQL})`,

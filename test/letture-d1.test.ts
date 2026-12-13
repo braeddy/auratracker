@@ -3,8 +3,8 @@ import { describe, expect, it } from "vitest";
 import type { Page, Post } from "../src/shared/types";
 import { befriend, circle, createPost, newUser, type User } from "./helpers";
 
-// Dalla 2.22.0 il feed sceglie prima i post candidati (CANDIDATE_SQL) e poi controlla la visibilità:
-// i candidati devono comprendere tutti i post visibili, qualunque sia la strada per cui lo sono.
+// Il feed (riscritto nella 2.22.0 e ancora nella 2.22.1) deve trovare tutti i post visibili,
+// qualunque sia la strada per cui lo sono.
 const feedIds = async (u: User, qs = "") => (await u.get<Page<Post>>(`/feed${qs}`)).body.items.map((p) => p.id);
 
 describe("feed con meno righe lette (dalla 2.22.0)", () => {

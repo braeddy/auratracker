@@ -82,8 +82,8 @@ interface PostRow {
   t_username: string;
   t_display_name: string;
   t_avatar_key: string | null;
-  givers_count: number;
-  given_total: string | null;
+  /** «quanti:totale» (totale vuoto senza voti), vedi `POST_SELECT`. */
+  votes_agg: string;
   my_vote: string | null;
   is_friend: number;
   am_person: number;
@@ -91,13 +91,14 @@ interface PostRow {
 }
 
 /** SELECT dei post con tutto il necessario per la scheda. ?1 = id dell'utente corrente. */
+// votes_agg: quante persone hanno dato aura e il totale in un solo passaggio sui voti («n:totale»). Dalla 2.22.1:
+// prima erano due sottoquery che leggevano due volte le stesse righe (un terzo delle righe lette dal feed).
 const POST_SELECT = `
   SELECT p.id, p.body, p.image_key, p.proposed_value, p.status, p.created_at, p.archived_at, p.hidden_at, p.edited_at,
          p.result_avg, p.result_voters, p.result_min, p.result_max,
          a.id AS a_id, a.username AS a_username, a.display_name AS a_display_name, a.avatar_key AS a_avatar_key,
          t.id AS t_id, t.username AS t_username, t.display_name AS t_display_name, t.avatar_key AS t_avatar_key,
-         (SELECT COUNT(*) FROM feed_votes v WHERE v.post_id = p.id) AS givers_count,
-         (SELECT CAST(SUM(CAST(v.value AS INTEGER)) AS TEXT) FROM feed_votes v WHERE v.post_id = p.id) AS given_total,
+         (SELECT COUNT(*) || ':' || COALESCE(CAST(SUM(CAST(v.value AS INTEGER)) AS TEXT), '') FROM feed_votes v WHERE v.post_id = p.id) AS votes_agg,
          (SELECT v.value FROM feed_votes v WHERE v.post_id = p.id AND v.user_id = ?1) AS my_vote,
          p.target_user_id IN (${FRIEND_IDS_SQL}) AS is_friend,
          ${personSql("?1")} AS am_person,
@@ -113,6 +114,9 @@ interface ExtraPerson {
 
 function serialize(r: PostRow, reactions: ReactionCount[], extra: ExtraPerson[], extraMedia: string[]): Post {
   const open = r.status === "open";
+  const sep = r.votes_agg.indexOf(":");
+  const giversCount = Number(r.votes_agg.slice(0, sep));
+  const givenTotal = r.votes_agg.slice(sep + 1);
   const target = toUserPublic({ id: r.t_id, username: r.t_username, display_name: r.t_display_name, avatar_key: r.t_avatar_key });
   // A chi va la mia aura: le persone del post di cui sono amico (nessuna se ci sono anch'io).
   const recipientIds = r.am_person ? [] : [...(r.is_friend ? [target.id] : []), ...extra.filter((e) => e.isFriend).map((e) => e.user.id)];
@@ -129,8 +133,8 @@ function serialize(r: PostRow, reactions: ReactionCount[], extra: ExtraPerson[],
     status: r.status,
     createdAt: r.created_at,
     // Post nuovi: somma delle aggiunte. Post vecchi: il risultato della votazione (0 se non valida).
-    auraTotal: open ? (r.given_total ?? "0") : (r.result_avg ?? "0"),
-    giversCount: open ? r.givers_count : (r.result_voters ?? r.givers_count),
+    auraTotal: open ? givenTotal || "0" : (r.result_avg ?? "0"),
+    giversCount: open ? giversCount : (r.result_voters ?? giversCount),
     myAura: r.my_vote,
     canGive: open && r.archived_at === null && r.hidden_at === null && recipientIds.length > 0,
     archived: r.archived_at !== null,
@@ -205,30 +209,12 @@ export async function postMediaKeys(db: D1Database, postId: string, imageKey: st
 }
 
 /**
- * Superinsieme dei post che ?1 può vedere (dalla 2.22.0): quelli scritti da lui, su di lui o sui suoi amici
- * (anche come persona in più) e quelli delle vecchie votazioni. Si trova con gli indici per persona, così una pagina
- * del feed non scorre più tutti i post: le righe lette crescono con i post degli amici, non con quelli di tutti.
- * Copre ogni caso «sì» di `VISIBLE_SQL`, che resta comunque da applicare.
- */
-const CANDIDATE_SQL = `p.id IN (
-  SELECT id FROM feed_posts WHERE author_id = ?1
-  UNION SELECT id FROM feed_posts WHERE target_user_id = ?1 OR target_user_id IN (${FRIEND_IDS_SQL})
-  UNION SELECT post_id FROM feed_post_people WHERE user_id = ?1 OR user_id IN (${FRIEND_IDS_SQL})
-  UNION SELECT post_id FROM feed_post_voters WHERE user_id = ?1)`;
-
-/**
  * Post che soddisfano `where` (parametri da ?2 in poi) e che `meId` può vedere, già serializzati.
- * Con `limit` (le pagine del feed, dal più recente) prima si scelgono gli id e poi si calcolano conteggi e persone
- * solo per quelli (dalla 2.22.0).
+ * Con `limit`: le pagine del feed, dal più recente (si scorre l'indice per data e ci si ferma ai primi visibili).
  */
 export async function queryPosts(db: D1Database, meId: string, where: string, binds: unknown[], limit?: number): Promise<Post[]> {
-  const sql =
-    limit === undefined
-      ? `${POST_SELECT} WHERE ${VISIBLE_SQL} AND (${where})`
-      : `${POST_SELECT} WHERE p.id IN (
-           SELECT p.id FROM feed_posts p WHERE ${VISIBLE_SQL} AND ${CANDIDATE_SQL} AND (${where})
-            ORDER BY p.created_at DESC, p.id DESC LIMIT ${Math.trunc(limit)})
-         ORDER BY p.created_at DESC, p.id DESC`;
+  const tail = limit === undefined ? "" : ` ORDER BY p.created_at DESC, p.id DESC LIMIT ${Math.trunc(limit)}`;
+  const sql = `${POST_SELECT} WHERE ${VISIBLE_SQL} AND (${where})${tail}`;
   const { results } = await db.prepare(sql).bind(meId, ...binds).all<PostRow>();
   const ids = results.map((r) => r.id);
   const [reactions, extra, media] = await Promise.all([loadReactions(db, ids, meId), loadExtraPeople(db, ids, meId), loadExtraMedia(db, ids)]);
