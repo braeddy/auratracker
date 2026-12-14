@@ -1,7 +1,7 @@
 import { createExecutionContext, createScheduledController, waitOnExecutionContext } from "cloudflare:test";
 import { env } from "cloudflare:workers";
 import { describe, expect, it } from "vitest";
-import { endsInLabel, nextSeason, quarterStart, seasonAt, seasonEnd, seasonKeyString, seasonName, tierFor } from "../src/shared/seasons";
+import { assignTiers, endsInLabel, nextSeason, quarterStart, seasonAt, seasonEnd, seasonKeyString, seasonName, TIER_RULES } from "../src/shared/seasons";
 import type { LeaderboardEntry, Post, SeasonRecap, SeasonStatus, UserProfile } from "../src/shared/types";
 import worker from "../src/worker/index";
 import { downsample } from "../src/worker/services/season";
@@ -30,17 +30,29 @@ describe("calendario delle stagioni", () => {
     expect(endsInLabel(1000 + 3 * 86_400_000, 1000)).toBe("Finisce tra 3 giorni");
   });
 
-  it("fasce ai confini", () => {
-    expect(tierFor("40000")).toBe("diamond");
-    expect(tierFor("39999")).toBe("gold");
-    expect(tierFor("15000")).toBe("gold");
-    expect(tierFor("5000")).toBe("silver");
-    expect(tierFor("1000")).toBe("bronze");
-    expect(tierFor("999")).toBeNull();
-    expect(tierFor("0")).toBeNull();
-    expect(tierFor("-4999")).toBeNull();
-    expect(tierFor("-5000")).toBe("cursed");
-    expect(tierFor("1000000000000000000000")).toBe("diamond");
+  it("fasce a percentili tra chi ha giocato (dalla 2.28.0)", () => {
+    const tiers = (auras: string[]) => {
+      const m = assignTiers(auras.map((aura, i) => ({ id: String(i), aura })));
+      return auras.map((_, i) => m.get(String(i)) ?? null);
+    };
+    // 20 giocatori da +20 a +1: Diamante 1 posto (5%), Oro fino al 3° (15%), Argento fino al 6° (30%), Bronzo fino al 10° (50%)
+    const twenty = tiers(Array.from({ length: 20 }, (_, i) => String(20 - i)));
+    expect(twenty.slice(0, 11)).toEqual(["diamond", "gold", "gold", "silver", "silver", "silver", "bronze", "bronze", "bronze", "bronze", null]);
+    expect(twenty.slice(10).every((t) => t === null)).toBe(true);
+    // a pari merito la stessa fascia, la migliore; chi viene dopo conta i posti occupati
+    expect(tiers(["5", "5", "4", "1", "1", "1", "1", "1", "1", "1", "1", "1", "1", "1", "1", "1", "1", "1", "1", "1"]).slice(0, 4)).toEqual(["diamond", "diamond", "gold", "silver"]);
+    // l'ordine conta l'aura esatta (BigInt), non l'ordine di arrivo
+    expect(tiers(["1", "1000000000000000000001", "1000000000000000000000"])).toEqual([null, "diamond", null]);
+    // fasce buone solo sopra 0, Maledetto solo sotto 0 e nell'ultimo 5%
+    expect(tiers(["0", "0", "0"])).toEqual([null, null, null]);
+    expect(tiers(["-1", "-2", "-3"])).toEqual([null, null, "cursed"]);
+    expect(tiers(["100", ...Array(18).fill("0"), "-5000"])).toEqual(["diamond", ...Array(18).fill(null), "cursed"]);
+    expect(assignTiers([]).size).toBe(0);
+    // 42 giocatori: 2 Diamanti (il 5% per difetto), 6 nel primo 15%, 12 nel 30%, 21 nella metà, 2 Maledetti
+    const many = tiers(Array.from({ length: 42 }, (_, i) => String(21 - i)));
+    const count = (t: string) => many.filter((x) => x === t).length;
+    expect([count("diamond"), count("gold"), count("silver"), count("bronze"), count("cursed")]).toEqual([2, 4, 6, 9, 2]);
+    expect(TIER_RULES).toBe("💎 primo 5%, 🥇 primo 15%, 🥈 primo 30%, 🥉 prima metà");
   });
 
   it("lo storico ridotto tiene inizio, fine e picchi", () => {
@@ -99,8 +111,11 @@ describe("fine della stagione", () => {
       .bind(closed.id)
       .all<{ user_id: string; aura: string; tier: string | null; friends_rank: number; friends_count: number; seen_at: number | null }>();
     const of = (id: string) => res.results.find((r) => r.user_id === id)!;
-    expect(of(b!.id)).toMatchObject({ aura: "1500", tier: "bronze", friends_rank: 1, friends_count: 3, seen_at: null });
-    expect(of(a!.id)).toMatchObject({ aura: "-500", tier: null, friends_rank: 3 });
+    // 3 giocatori (chi non ha giocato non conta): il primo è nel primo 5%, l'ultimo con aura negativa nell'ultimo 5%
+    expect(of(b!.id)).toMatchObject({ aura: "1500", tier: "diamond", friends_rank: 1, friends_count: 3, seen_at: null });
+    expect(of(a!.id)).toMatchObject({ aura: "-500", tier: "cursed", friends_rank: 3 });
+    expect(of(c!.id)).toMatchObject({ aura: "0", tier: null });
+    expect(of(lonely.id).tier).toBeNull();
     // chi non ha giocato non ha il bilancio da vedere
     expect(of(lonely.id).seen_at).not.toBeNull();
 
@@ -126,7 +141,7 @@ describe("fine della stagione", () => {
     const status = (await b!.get<SeasonStatus>("/seasons/current")).body;
     expect(status.unseenRecap?.id).toBe(closed.id);
     const recap = (await b!.get<SeasonRecap>(`/seasons/${closed.id}/recap`)).body;
-    expect(recap).toMatchObject({ aura: "1500", tier: "bronze", friendsRank: 1, friendsCount: 3, peak: "1500", low: "0", moves: 2, postsAbout: 1, given: "-200" });
+    expect(recap).toMatchObject({ aura: "1500", tier: "diamond", friendsRank: 1, friendsCount: 3, peak: "1500", low: "0", moves: 2, postsAbout: 1, given: "-200" });
     expect(recap.topGiver?.user.id).toBe(a!.id);
     expect(recap.topGiver?.total).toBe("1000");
     expect(recap.bestPost?.delta).toBe("1500");
@@ -148,12 +163,12 @@ describe("fine della stagione", () => {
 
     // trofei e cornice, pubblici
     const profile = (await intruder.get<UserProfile>(`/users/${b!.id}/profile`)).body;
-    expect(profile.frame).toBe("bronze");
+    expect(profile.frame).toBe("diamond");
     expect(profile.trophies).toHaveLength(1);
-    expect(profile.trophies![0]).toMatchObject({ tier: "bronze", aura: "1500" });
+    expect(profile.trophies![0]).toMatchObject({ tier: "diamond", aura: "1500" });
     const lb = (await c!.get<{ leaderboard: LeaderboardEntry[] }>("/leaderboard")).body.leaderboard;
-    expect(lb.find((e) => e.user.id === b!.id)?.frame).toBe("bronze");
-    expect(lb.find((e) => e.user.id === a!.id)?.frame).toBeNull();
+    expect(lb.find((e) => e.user.id === b!.id)?.frame).toBe("diamond");
+    expect(lb.find((e) => e.user.id === a!.id)?.frame).toBe("cursed");
 
     // un secondo giro non chiude di nuovo né cambia i risultati
     await runCron();

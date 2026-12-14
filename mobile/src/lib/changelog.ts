@@ -9,6 +9,16 @@ export const APP_VERSION: string = appJson.expo.version;
  */
 export const APP_CHANGELOG: Array<{ version: string; date: string; items: string[] }> = [
   {
+    version: "0.24.0",
+    date: "2026-12-14",
+    items: [
+      "✨ Le novità importanti compaiono in cima alla Home, come nel sito: le chiudi con la croce e non tornano più.",
+      "👇 Una foto aperta a tutto schermo si chiude trascinandola verso il basso.",
+      "🔠 La scritta auratracker in cima alla Home è grande come i titoli di Amici e Classifica.",
+      "🏆 Le fasce di fine stagione vanno per posizione tra chi ha giocato: 💎 primo 5%, 🥇 primo 15%, 🥈 primo 30%, 🥉 prima metà, 💀 ultimo 5% sotto zero.",
+    ],
+  },
+  {
     version: "0.23.0",
     date: "2026-12-14",
     items: [

@@ -6,6 +6,7 @@ import { ApiError, get, onUnauthorized, post } from "./api";
 import { forgetPushToken } from "./push";
 import { clearToken, loadToken, saveToken } from "./token";
 import { markTutorialPending } from "./tutorial";
+import { markAnnouncementSeen } from "./announcement";
 
 type Status = "loading" | "signedOut" | "signedIn";
 
@@ -104,6 +105,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       const res = await post<{ user: UserPublic; token: string }>("/auth/register", input);
       // il tutorial si apre da solo la prima volta (solo su questo telefono), come nella webapp
       markTutorialPending(res.user.id);
+      // e l'annuncio delle novità non serve: il tutorial le racconta già
+      markAnnouncementSeen();
       await enter(res);
     },
     logout: async () => {

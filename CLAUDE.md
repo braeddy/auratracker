@@ -48,7 +48,7 @@ Un solo Cloudflare Worker serve l'API (Hono, `basePath /api`) e la SPA React.
 | Database | D1 `auratracker-db`, migrazioni in `migrations/` (0001…0025) |
 | File | R2 `auratracker-media`, serviti da `/api/files/*` con controllo di visibilità |
 
-Versione della webapp oggi: **2.27.0**; app mobile: **0.23.0**.
+Versione della webapp oggi: **2.28.0**; app mobile: **0.24.0**.
 
 ## Comandi
 
@@ -69,7 +69,7 @@ A ogni rilascio:
 
 - aggiorna `version` in `package.json`, scegliendo il numero **dopo** l'ultimo `git pull` (l'altro PC pubblica spesso; ricontrolla anche prima del commit);
 - aggiungi la voce in cima a `src/client/changelog.ts`; **ogni voce comincia con un'emoji** (anche `APP_CHANGELOG` dell'app; dal 2026-12-08);
-- per le novità importanti aggiorna l'annuncio nella Home (`src/client/components/Announcement.tsx`) e la chiave `aura:annuncio:<versione>`;
+- per le novità importanti aggiorna l'annuncio nella Home (`src/shared/announcement.ts`, vale anche per l'app): nuovo testo e nuova `key`;
 - **aggiorna la documentazione nello stesso commit**, anche per i rilasci piccoli: la versione qui sopra e nel titolo di [docs/regole-del-gioco.md](docs/regole-del-gioco.md), e regole, meccanismi e file nuovi (con «dalla x.y.z») nel file `docs/` giusto. Questo CLAUDE.md cambia solo per regole di lavoro e indice: **tienilo sotto le 100 righe**;
 - l'app mobile ha versioni sue (vedi [docs/app-mobile.md](docs/app-mobile.md));
 - tieni il README allineato quando cambiano regole o migrazioni.

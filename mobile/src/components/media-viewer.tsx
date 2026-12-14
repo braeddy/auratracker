@@ -98,10 +98,14 @@ export function MediaViewer({ items, index = 0, onIndexChange, onClose }: { item
 function ViewerPage({ url, label, drag, onClose, onZoomChange }: { url: string; label: string; drag: Animated.Value; onClose: () => void; onZoomChange: (z: boolean) => void }) {
   const { width, height } = useWindowDimensions();
   const zoom = useRef(1);
+  const [zoomed, setZoomed] = useState(false);
   const setZoom = (z: number) => {
     const was = zoom.current > 1.01;
     zoom.current = z;
-    if (was !== z > 1.01) onZoomChange(z > 1.01);
+    if (was !== z > 1.01) {
+      setZoomed(z > 1.01);
+      onZoomChange(z > 1.01);
+    }
   };
   const [ratio, setRatio] = useState<number | null>(null);
   // solo Android: ingrandimento e spostamento fatti a mano
@@ -199,6 +203,12 @@ function ViewerPage({ url, label, drag, onClose, onZoomChange }: { url: string; 
           contentContainerStyle={{ width, height, alignItems: "center", justifyContent: "center" }}
           maximumZoomScale={4}
           minimumZoomScale={1}
+          // iOS: scorrevole solo con la foto ingrandita (per spostarla). Prima lo era sempre e rimbalzava in verticale:
+          // il trascinamento verso il basso lo prendeva lei e la foto non si chiudeva (dall'app 0.24.0).
+          // Il pizzico per ingrandire funziona lo stesso.
+          scrollEnabled={zoomed}
+          alwaysBounceVertical={false}
+          alwaysBounceHorizontal={false}
           centerContent
           showsHorizontalScrollIndicator={false}
           showsVerticalScrollIndicator={false}

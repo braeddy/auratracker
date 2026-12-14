@@ -1,6 +1,13 @@
 /** Novità dell'app, dalla più recente. Aggiornare insieme alla "version" in package.json. */
 export const CHANGELOG: Array<{ version: string; date: string; items: string[] }> = [
   {
+    version: "2.28.0",
+    date: "2026-12-14",
+    items: [
+      "🏆 Le fasce di fine stagione vanno per posizione, non più a soglie fisse: 💎 Diamante al primo 5% di chi ha giocato, 🥇 Oro al primo 15%, 🥈 Argento al primo 30%, 🥉 Bronzo alla prima metà (sempre con aura sopra zero), 💀 Maledetto all'ultimo 5% sotto zero. Più aura in giro non toglie valore ai premi.",
+    ],
+  },
+  {
     version: "2.27.0",
     date: "2026-12-14",
     items: [

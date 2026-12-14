@@ -1,5 +1,5 @@
 import { compareAura, formatFull } from "@shared/aura";
-import { TIER_LIST, tierInfo } from "@shared/seasons";
+import { TIER_RULES, tierInfo } from "@shared/seasons";
 import type { RecapPost, SeasonRecap } from "@shared/types";
 import { Image } from "expo-image";
 import { router, useLocalSearchParams } from "expo-router";
@@ -93,9 +93,7 @@ function buildSlides(r: SeasonRecap): Slide[] {
             </Tile>
           ) : (
             <Txt style={{ marginTop: 32, color: hero.muted, fontSize: 16 }}>
-              {`Niente fascia stavolta: ${TIER_LIST.filter((t) => t.tier !== "cursed")
-                .map((t) => `${t.emoji} da ${formatFull(t.threshold, true)}`)
-                .join(", ")}.`}
+              {`Niente fascia stavolta: ${TIER_RULES} di chi ha giocato.`}
             </Txt>
           )}
         </>

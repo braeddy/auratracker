@@ -8,7 +8,7 @@
 // Poi, anche in più giri, calcola fasce, posizioni tra amici e bilanci (recap) e manda una push a chi ha giocato.
 
 import { compareAura } from "../../shared/aura";
-import { parseSeasonKey, seasonAt, seasonEmoji, seasonEnd, seasonKeyString, seasonName, tierFor, type SeasonKey } from "../../shared/seasons";
+import { assignTiers, parseSeasonKey, seasonAt, seasonEmoji, seasonEnd, seasonKeyString, seasonName, type SeasonKey } from "../../shared/seasons";
 import type { SeasonInfo } from "../../shared/types";
 import { applyPendingContributions, guard, isGuardFailure } from "./contributions";
 import { sendToUser } from "./push";
@@ -192,6 +192,11 @@ async function finalizeSeason(db: D1Database, season: SeasonRow, now: number): P
   }
   for (const p of people) about.set(p.user_id, (about.get(p.user_id) ?? 0) + 1);
 
+  // Ha giocato chi ha ricevuto o dato aura, scritto un post o c'era dentro. Le fasce (dalla 2.28.0 a percentili)
+  // si calcolano tra loro, su tutta la stagione: uguali in ogni giro, anche se i bilanci si fanno a gruppi.
+  const played = (id: string) => received.has(id) || givenBy.has(id) || about.has(id) || written.has(id);
+  const tiers = assignTiers(all.filter((r) => played(r.user_id)).map((r) => ({ id: r.user_id, aura: r.aura })));
+
   const stmts: D1PreparedStatement[] = [];
   for (const r of todo) {
     // Posizione tra te e i tuoi amici di adesso, con l'aura di fine stagione.
@@ -242,7 +247,6 @@ async function finalizeSeason(db: D1Database, season: SeasonRow, now: number): P
       postsWritten: written.get(r.user_id) ?? 0,
     };
     // Chi non ha giocato (niente aura, niente post) non riceve né banner né push.
-    const played = mine.length > 0 || (givenBy.get(r.user_id)?.length ?? 0) > 0 || recap.postsAbout > 0 || recap.postsWritten > 0;
     stmts.push(
       db
         .prepare(
@@ -250,7 +254,7 @@ async function finalizeSeason(db: D1Database, season: SeasonRow, now: number): P
                   seen_at = CASE WHEN ? THEN seen_at ELSE ? END, notified_at = CASE WHEN ? THEN notified_at ELSE ? END
             WHERE season_id = ? AND user_id = ? AND recap IS NULL`,
         )
-        .bind(tierFor(r.aura), rank, circle.length + 1, JSON.stringify(recap), played ? 1 : 0, now, played ? 1 : 0, now, season.id, r.user_id),
+        .bind(tiers.get(r.user_id) ?? null, rank, circle.length + 1, JSON.stringify(recap), played(r.user_id) ? 1 : 0, now, played(r.user_id) ? 1 : 0, now, season.id, r.user_id),
     );
   }
   for (let i = 0; i < stmts.length; i += 50) await db.batch(stmts.slice(i, i + 50));

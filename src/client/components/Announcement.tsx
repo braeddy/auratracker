@@ -1,9 +1,13 @@
 import { useState } from "react";
 import { Link } from "react-router";
+import { ANNOUNCEMENT, ANNOUNCEMENT_VERSION } from "../../shared/announcement";
 import { CloseIcon } from "./icons";
 
-/** Annuncio dell'ultima versione: compare nella Home finché non lo chiudi con la croce, poi mai più (su questo dispositivo). */
-const KEY = "aura:annuncio:2.27.0";
+/**
+ * Annuncio dell'ultima versione: compare nella Home finché non lo chiudi con la croce, poi mai più (su questo
+ * dispositivo). Il testo sta in `src/shared/announcement.ts` (dalla 2.28.0), lo stesso che mostra l'app.
+ */
+const KEY = `aura:annuncio:${ANNOUNCEMENT.key}`;
 
 function seen() {
   try {
@@ -31,7 +35,7 @@ export function Announcement() {
   };
   return (
     <section
-      aria-label="Novità della versione 2.27"
+      aria-label={`Novità della versione ${ANNOUNCEMENT_VERSION}`}
       className="animate-rise-in relative mb-6 rounded-2xl bg-brand-soft p-4 pr-14"
     >
       <button
@@ -43,30 +47,22 @@ export function Announcement() {
         <CloseIcon className="size-5" />
       </button>
       <p className="text-sm font-semibold text-brand-ink">
-        Novità · versione 2.27 ✨
+        Novità · versione {ANNOUNCEMENT_VERSION} ✨
       </p>
       <h2 className="mt-1 text-lg leading-snug font-bold">
-        Arrivano le stagioni dell'aura
+        {ANNOUNCEMENT.title}
       </h2>
       <ul className="mt-2 space-y-1 text-base leading-snug">
-        <li>
-          🍂 Ogni 3 mesi l'aura di tutti riparte da zero: Autunno 2026 finisce
-          a Capodanno, a mezzanotte.
-        </li>
-        <li>
-          🏆 Chi chiude con tanta aura vince una fascia (🥉 🥈 🥇 💎): trofeo
-          nel profilo e cornice intorno alla foto.
-        </li>
-        <li>
-          🎁 A fine stagione arriva il tuo bilancio, a schermate come le storie.
-        </li>
+        {ANNOUNCEMENT.items.map((item) => (
+          <li key={item}>{item}</li>
+        ))}
       </ul>
       <Link
-        to="/classifica"
+        to={ANNOUNCEMENT.link.to}
         onClick={close}
         className="mt-3 inline-flex min-h-11 items-center font-semibold text-brand-ink"
       >
-        Vedi quanto manca →
+        {ANNOUNCEMENT.link.label}
       </Link>
     </section>
   );

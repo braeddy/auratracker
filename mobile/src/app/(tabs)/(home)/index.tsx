@@ -4,6 +4,7 @@ import { useScrollToTop } from "expo-router";
 import { useEffect, useRef, useState } from "react";
 import { FlatList, View, type ListViewToken } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { Announcement } from "@/components/announcement";
 import { PostCard } from "@/components/post-card";
 import { SeasonBanner } from "@/components/season-banner";
 import { EmptyState, ErrorBox, Spinner, TOP_BAR_HEIGHT, TopBar, Txt, Wordmark, useTabBarSpace } from "@/components/ui";
@@ -84,6 +85,7 @@ export default function HomeScreen() {
               Ciao, {me.displayName.split(" ")[0]}
             </Txt>
             <SeasonBanner />
+            <Announcement />
           </View>
         }
         ListEmptyComponent={
@@ -109,7 +111,7 @@ export default function HomeScreen() {
           ) : undefined
         }
       />
-      <TopBar title={`Ciao, ${me.displayName.split(" ")[0]}`} left={<Wordmark size={26} />} scrolled={scrolled} />
+      <TopBar title={`Ciao, ${me.displayName.split(" ")[0]}`} left={<Wordmark size={32} />} scrolled={scrolled} />
     </View>
   );
 }

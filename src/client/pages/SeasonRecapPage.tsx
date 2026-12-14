@@ -1,7 +1,7 @@
 import { useEffect, useRef, type ReactNode } from "react";
 import { Link, useNavigate, useParams } from "react-router";
 import { compareAura, formatFull } from "../../shared/aura";
-import { TIER_LIST, tierInfo } from "../../shared/seasons";
+import { TIER_RULES, tierInfo } from "../../shared/seasons";
 import type { RecapPost, SeasonRecap } from "../../shared/types";
 import { useMarkRecapSeen, useSeasonRecap } from "../api/seasons";
 import { AuraChart } from "../components/AuraChart";
@@ -84,7 +84,7 @@ function buildSlides(r: SeasonRecap): Slide[] {
             </div>
           ) : (
             <p className="mt-8 text-base text-white/75">
-              Niente fascia stavolta: {TIER_LIST.filter((t) => t.tier !== "cursed").map((t) => `${t.emoji} da ${formatFull(t.threshold, true)}`).join(", ")}.
+              Niente fascia stavolta: {TIER_RULES} di chi ha giocato.
             </p>
           )}
         </>
