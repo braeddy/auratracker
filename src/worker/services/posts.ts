@@ -86,10 +86,12 @@ interface PostRow {
   a_username: string;
   a_display_name: string;
   a_avatar_key: string | null;
+  a_verified_at: number | null;
   t_id: string;
   t_username: string;
   t_display_name: string;
   t_avatar_key: string | null;
+  t_verified_at: number | null;
   /** «quanti:totale» (totale vuoto senza voti), vedi `POST_SELECT`. */
   votes_agg: string;
   my_vote: string | null;
@@ -104,8 +106,8 @@ interface PostRow {
 const POST_SELECT = `
   SELECT p.id, p.body, p.image_key, p.proposed_value, p.status, p.created_at, p.archived_at, p.hidden_at, p.awaiting_at, p.edited_at, p.season_closed_at,
          p.result_avg, p.result_voters, p.result_min, p.result_max,
-         a.id AS a_id, a.username AS a_username, a.display_name AS a_display_name, a.avatar_key AS a_avatar_key,
-         t.id AS t_id, t.username AS t_username, t.display_name AS t_display_name, t.avatar_key AS t_avatar_key,
+         a.id AS a_id, a.username AS a_username, a.display_name AS a_display_name, a.avatar_key AS a_avatar_key, a.verified_at AS a_verified_at,
+         t.id AS t_id, t.username AS t_username, t.display_name AS t_display_name, t.avatar_key AS t_avatar_key, t.verified_at AS t_verified_at,
          (SELECT COUNT(*) || ':' || COALESCE(CAST(SUM(CAST(v.value AS INTEGER)) AS TEXT), '') FROM feed_votes v WHERE v.post_id = p.id) AS votes_agg,
          (SELECT v.value FROM feed_votes v WHERE v.post_id = p.id AND v.user_id = ?1) AS my_vote,
          p.target_user_id IN (${FRIEND_IDS_SQL}) AS is_friend,
@@ -125,12 +127,12 @@ function serialize(r: PostRow, reactions: ReactionCount[], extra: ExtraPerson[],
   const sep = r.votes_agg.indexOf(":");
   const giversCount = Number(r.votes_agg.slice(0, sep));
   const givenTotal = r.votes_agg.slice(sep + 1);
-  const target = toUserPublic({ id: r.t_id, username: r.t_username, display_name: r.t_display_name, avatar_key: r.t_avatar_key });
+  const target = toUserPublic({ id: r.t_id, username: r.t_username, display_name: r.t_display_name, avatar_key: r.t_avatar_key, verified_at: r.t_verified_at });
   // A chi va la mia aura: le persone del post di cui sono amico (nessuna se ci sono anch'io).
   const recipientIds = r.am_person ? [] : [...(r.is_friend ? [target.id] : []), ...extra.filter((e) => e.isFriend).map((e) => e.user.id)];
   return {
     id: r.id,
-    author: toUserPublic({ id: r.a_id, username: r.a_username, display_name: r.a_display_name, avatar_key: r.a_avatar_key }),
+    author: toUserPublic({ id: r.a_id, username: r.a_username, display_name: r.a_display_name, avatar_key: r.a_avatar_key, verified_at: r.a_verified_at }),
     target,
     people: [target, ...extra.map((e) => e.user)],
     recipientIds,
@@ -187,7 +189,7 @@ async function loadExtraPeople(db: D1Database, postIds: string[], meId: string) 
   const placeholders = postIds.map((_, i) => `?${i + 2}`).join(",");
   const { results } = await db
     .prepare(
-      `SELECT pp.post_id, u.id, u.username, u.display_name, u.avatar_key, u.id IN (${FRIEND_IDS_SQL}) AS is_friend
+      `SELECT pp.post_id, u.id, u.username, u.display_name, u.avatar_key, u.verified_at, u.id IN (${FRIEND_IDS_SQL}) AS is_friend
          FROM feed_post_people pp JOIN users u ON u.id = pp.user_id
         WHERE pp.post_id IN (${placeholders}) ORDER BY pp.post_id, pp.position`,
     )
@@ -220,7 +222,7 @@ async function loadAwaiting(db: D1Database, rows: PostRow[], meId: string) {
   if (waiting.length === 0) return map;
   const { results } = await db
     .prepare(
-      `SELECT c.post_id, c.status, c.kept_keys, u.id, u.username, u.display_name, u.avatar_key
+      `SELECT c.post_id, c.status, c.kept_keys, u.id, u.username, u.display_name, u.avatar_key, u.verified_at
          FROM post_media_consents c JOIN users u ON u.id = c.user_id
         WHERE c.post_id IN (${waiting.map((_, i) => `?${i + 1}`).join(",")})`,
     )

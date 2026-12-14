@@ -58,22 +58,33 @@ export async function statsData(db: D1Database, now = Date.now()): Promise<Admin
   return { users, users24h, users7d, posts, posts24h, posts7d, votes24h, comments24h, friendships24h, active24h, active7d, pushDevices, groups };
 }
 
-type UserDbRow = { id: string; username: string; display_name: string; created_at: number };
-const toUserRow = (u: UserDbRow): AdminUserRow => ({ id: u.id, username: u.username, displayName: u.display_name, createdAt: u.created_at });
+type UserDbRow = { id: string; username: string; display_name: string; created_at: number; verified_at?: number | null };
+const toUserRow = (u: UserDbRow): AdminUserRow => ({
+  id: u.id,
+  username: u.username,
+  displayName: u.display_name,
+  createdAt: u.created_at,
+  ...(u.verified_at != null ? { verified: true } : {}),
+});
 
 export async function recentUsersData(db: D1Database, limit = 10): Promise<AdminUserRow[]> {
   const n = Math.min(Math.max(Math.trunc(limit) || 10, 1), 50);
-  const { results } = await db.prepare("SELECT id, username, display_name, created_at FROM users ORDER BY created_at DESC LIMIT ?").bind(n).all<UserDbRow>();
+  const { results } = await db.prepare("SELECT id, username, display_name, created_at, verified_at FROM users ORDER BY created_at DESC LIMIT ?").bind(n).all<UserDbRow>();
   return results.map(toUserRow);
 }
 
-export async function userInfoData(db: D1Database, rawUsername: string): Promise<AdminUserInfo | null> {
+export async function userInfoData(
+  db: D1Database,
+  rawUsername: string,
+  /** Admin fisso, aggiunto o no (services/team.ts, dalla 2.29.0): dipende da ADMIN_USERNAMES. */
+  adminOf: (username: string, adminAt: number | null) => AdminUserInfo["admin"] = (_u, a) => (a != null ? "added" : null),
+): Promise<AdminUserInfo | null> {
   const username = rawUsername.trim().replace(/^@/, "");
   if (!username) return null;
   const u = await db
-    .prepare("SELECT id, username, display_name, aura, created_at FROM users WHERE username = ? COLLATE NOCASE")
+    .prepare("SELECT id, username, display_name, aura, created_at, verified_at, admin_at FROM users WHERE username = ? COLLATE NOCASE")
     .bind(username)
-    .first<UserDbRow & { aura: string }>();
+    .first<UserDbRow & { aura: string; verified_at: number | null; admin_at: number | null }>();
   if (!u) return null;
   const [friends, postsAbout, postsWritten, auraGiven, lastSession, pushDevices] = await Promise.all([
     count(db, "SELECT COUNT(*) AS n FROM friendships WHERE status = 'accepted' AND (user_a = ?1 OR user_b = ?1)", u.id),
@@ -83,7 +94,12 @@ export async function userInfoData(db: D1Database, rawUsername: string): Promise
     db.prepare("SELECT MAX(created_at) AS t FROM sessions WHERE user_id = ?").bind(u.id).first<{ t: number | null }>(),
     count(db, "SELECT (SELECT COUNT(*) FROM push_subscriptions WHERE user_id = ?1) + (SELECT COUNT(*) FROM device_push_tokens WHERE user_id = ?1) AS n", u.id),
   ]);
-  return { ...toUserRow(u), aura: u.aura, lastLoginAt: lastSession?.t ?? null, friends, postsAbout, postsWritten, auraGiven, pushDevices };
+  return {
+    ...toUserRow(u),
+    aura: u.aura,
+    verified: u.verified_at != null,
+    admin: adminOf(u.username, u.admin_at),
+    lastLoginAt: lastSession?.t ?? null, friends, postsAbout, postsWritten, auraGiven, pushDevices };
 }
 
 /** Tutti gli utenti dall'aura più alta (l'ordine vero si fa con compareAura, non con aura_sort). */
@@ -234,7 +250,7 @@ export async function weekData(db: D1Database, now = Date.now()): Promise<AdminW
 export async function mostActiveData(db: D1Database, now = Date.now()): Promise<AdminActiveUser[]> {
   const { results } = await db
     .prepare(
-      `SELECT u.id, u.username, u.display_name, u.created_at, COUNT(*) AS actions,
+      `SELECT u.id, u.username, u.display_name, u.created_at, u.verified_at, COUNT(*) AS actions,
               SUM(a.kind = 'p') AS posts, SUM(a.kind = 'v') AS votes, SUM(a.kind = 'c') AS comments
          FROM (
            SELECT author_id AS uid, 'p' AS kind FROM feed_posts WHERE created_at > ?1
@@ -259,7 +275,7 @@ export async function lonelyData(db: D1Database, limit = 15): Promise<{ total: n
       `SELECT COUNT(*) AS n ${lonely} AND EXISTS (
          SELECT 1 FROM friendships f WHERE f.status <> 'accepted' AND (f.user_a = u.id OR f.user_b = u.id))`,
     ),
-    db.prepare(`SELECT u.id, u.username, u.display_name, u.created_at ${lonely} ORDER BY u.created_at DESC LIMIT ?`).bind(limit).all<UserDbRow>(),
+    db.prepare(`SELECT u.id, u.username, u.display_name, u.created_at, u.verified_at ${lonely} ORDER BY u.created_at DESC LIMIT ?`).bind(limit).all<UserDbRow>(),
   ]);
   return { total, pending, users: rows.results.map(toUserRow) };
 }
@@ -271,7 +287,7 @@ export async function searchUsersData(db: D1Database, rawQuery: string): Promise
   const like = `%${query.replace(/[\\%_]/g, (ch) => `\\${ch}`)}%`;
   const { results } = await db
     .prepare(
-      `SELECT id, username, display_name, aura, created_at FROM users
+      `SELECT id, username, display_name, aura, created_at, verified_at FROM users
         WHERE username LIKE ?1 ESCAPE '\\' OR display_name LIKE ?1 ESCAPE '\\'
         ORDER BY created_at DESC LIMIT 15`,
     )

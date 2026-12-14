@@ -1,7 +1,7 @@
 import { useState, type FormEvent, type ReactNode } from "react";
 import { Link, useSearchParams } from "react-router";
 import { TASK_TITLE_MAX } from "../../shared/schemas";
-import type { AdminLabel, AdminReport, AdminTask, AdminTeamMember, AdminTaskStatus, AdminUserRow, AdminWeekDay } from "../../shared/types";
+import type { AdminLabel, AdminReport, AdminTask, AdminTeamMember, AdminTaskStatus, AdminUserInfo, AdminUserRow, AdminWeekDay } from "../../shared/types";
 import {
   useAdminAccess,
   useAdminBoard,
@@ -14,13 +14,15 @@ import {
   useCreateTask,
   useDeleteLabel,
   useDeleteTask,
+  useSetUserFlag,
   useUpdateTask,
 } from "../api/admin";
 import { useAdminReports, useResolveReport } from "../api/reports";
 import { AuraNumber } from "../components/AuraNumber";
 import { Avatar } from "../components/Avatar";
+import { UserName } from "../components/Badges";
 import { Hero, HeroLabel, heroNumberClass } from "../components/Hero";
-import { Button, Card, EmptyState, ErrorBox, Field, FullScreenSpinner, Notice, Page, RowList, Section, Segmented, Spinner, TopBar, chipClass, cx, inputClass, noAutofill } from "../components/ui";
+import { Button, Card, EmptyState, ErrorBox, Field, FullScreenSpinner, Notice, Page, RowList, Section, Segmented, Spinner, Toggle, TopBar, chipClass, cx, inputClass, noAutofill } from "../components/ui";
 import { timeAgo, useNow } from "../lib/time";
 import { useToast } from "../lib/toast";
 import { useMe } from "../api/auth";
@@ -28,7 +30,7 @@ import { ErrorPage } from "./ErrorPage";
 
 /**
  * Dashboard admin (dalla 2.8.0): quello che fa il bot Telegram, in una pagina.
- * La vedono solo gli username in ADMIN_USERNAMES; per gli altri è «Pagina non trovata», come un indirizzo che non esiste.
+ * La vedono solo gli username in ADMIN_USERNAMES e chi un admin ha aggiunto (dalla 2.29.0); per gli altri è «Pagina non trovata», come un indirizzo che non esiste.
  */
 
 const TABS = ["panoramica", "segnalazioni", "bacheca", "utenti", "community"] as const;
@@ -810,7 +812,7 @@ function LabelsSection({ labels }: { labels: Array<AdminLabel & { open: number }
   );
 }
 
-/** Le persone del team (ADMIN_USERNAMES): da Telegram con l'account collegato agiscono come nell'app. */
+/** Le persone del team (ADMIN_USERNAMES e, dalla 2.29.0, chi è stato aggiunto dalla scheda Utenti). */
 function TeamSection({ team }: { team: AdminTeamMember[] }) {
   if (!team.length) return null;
   return (
@@ -949,7 +951,9 @@ function UserList({
             className="flex min-h-14 w-full items-center gap-3 px-4 py-3 text-left text-base transition-colors hover:bg-fill/60 active:bg-fill"
           >
             <span className="min-w-0 flex-1">
-              <span className="block font-semibold break-words">{u.displayName}</span>
+              <span className="block font-semibold break-words">
+                <UserName user={u} />
+              </span>
               <span className="block text-sm text-muted">
                 @{u.username}
                 {sub && <> · {sub(u)}</>}
@@ -980,14 +984,69 @@ function UserDetail({ username }: { username: string }) {
     ["Notifiche push", u.pushDevices ? `sì (${u.pushDevices})` : "no"],
   ];
   return (
-    <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5 bg-fill/50 px-4 py-3 text-base">
-      {facts.map(([k, v]) => (
-        <div key={k} className="contents">
-          <dt className="text-muted">{k}</dt>
-          <dd className="text-right font-semibold tabular-nums">{v}</dd>
-        </div>
-      ))}
-    </dl>
+    <div className="bg-fill/50">
+      <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5 px-4 py-3 text-base">
+        {facts.map(([k, v]) => (
+          <div key={k} className="contents">
+            <dt className="text-muted">{k}</dt>
+            <dd className="text-right font-semibold tabular-nums">{v}</dd>
+          </div>
+        ))}
+      </dl>
+      <UserFlags user={u} />
+    </div>
+  );
+}
+
+/** Badge «verificato» e accesso alla dashboard (dalla 2.29.0). */
+function UserFlags({ user }: { user: AdminUserInfo }) {
+  const me = useMe().data;
+  const setFlag = useSetUserFlag();
+  const toast = useToast();
+  const isMe = me?.username.toLowerCase() === user.username.toLowerCase();
+  const change = (flag: "verified" | "admin", value: boolean) => {
+    if (flag === "admin" && value && !confirm(`Dare a ${user.displayName} l'accesso alla dashboard admin? Vedrà statistiche, segnalazioni e bacheca, e potrà aggiungere altri admin.`)) return;
+    setFlag.mutate(
+      { username: user.username, flag, value },
+      {
+        onSuccess: () =>
+          toast({
+            message:
+              flag === "verified"
+                ? value
+                  ? `${user.displayName} ora è verificato.`
+                  : `Badge tolto a ${user.displayName}.`
+                : value
+                  ? `${user.displayName} ora è admin.`
+                  : `${user.displayName} non è più admin.`,
+          }),
+        onError: (e) => toast({ message: e.message }),
+      },
+    );
+  };
+  const adminHint =
+    user.admin === "fixed"
+      ? "Admin fisso (ADMIN_USERNAMES): si toglie solo da wrangler.jsonc."
+      : isMe
+        ? "Non puoi toglierti da solo."
+        : "Entra nella dashboard. Nel profilo ha il badge «Team».";
+  return (
+    <div className="border-t border-line">
+      <Toggle
+        label="Verificato"
+        hint="Spunta viola accanto al nome, ovunque nell'app."
+        checked={user.verified}
+        disabled={setFlag.isPending}
+        onChange={(v) => change("verified", v)}
+      />
+      <Toggle
+        label="Admin"
+        hint={adminHint}
+        checked={user.admin !== null}
+        disabled={setFlag.isPending || user.admin === "fixed" || (isMe && user.admin !== null)}
+        onChange={(v) => change("admin", v)}
+      />
+    </div>
   );
 }
 
@@ -1006,7 +1065,9 @@ function CommunityTab() {
     <div key={u.id} className="flex min-h-14 items-center gap-3 px-4 py-2.5">
       <span className="w-7 shrink-0 text-center font-extrabold text-muted tabular-nums">{u.rank}</span>
       <span className="min-w-0 flex-1">
-        <span className="block font-semibold break-words">{u.displayName}</span>
+        <span className="block font-semibold break-words">
+                <UserName user={u} />
+              </span>
         <span className="block text-sm text-muted">@{u.username}</span>
       </span>
       <AuraNumber value={u.aura} signed colored className="shrink-0 font-bold" />

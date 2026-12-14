@@ -9,6 +9,8 @@ export interface UserPublic {
   username: string;
   displayName: string;
   avatarUrl: string | null;
+  /** Badge «verificato» accanto al nome, dato da un admin (dalla 2.29.0). Assente se non verificato. */
+  verified?: boolean;
 }
 
 export interface ApiErrorBody {
@@ -207,6 +209,8 @@ export interface UserProfile {
   frame?: SeasonTier | null;
   /** Le fasce delle stagioni finite, dalla più recente (dalla 2.27.0). Le vede chiunque apra il profilo. */
   trophies?: Trophy[];
+  /** Fa parte del team (admin della dashboard): badge solo nel profilo (dalla 2.29.0). Assente se no. */
+  admin?: boolean;
 }
 
 // ── Stagioni (dalla 2.27.0) ──────────────────────────────────────────────────────────────────────────
@@ -425,6 +429,8 @@ export interface AdminUserRow {
   username: string;
   displayName: string;
   createdAt: number;
+  /** Badge «verificato» anche negli elenchi della dashboard (dalla 2.29.0). */
+  verified?: boolean;
 }
 
 export interface AdminActiveUser extends AdminUserRow {
@@ -436,6 +442,13 @@ export interface AdminActiveUser extends AdminUserRow {
 
 export interface AdminUserInfo extends AdminUserRow {
   aura: string;
+  /** Badge «verificato» (dalla 2.29.0). */
+  verified: boolean;
+  /**
+   * Accesso alla dashboard (dalla 2.29.0): "fixed" = in ADMIN_USERNAMES (non si toglie dalla dashboard),
+   * "added" = dato da un admin dalla dashboard, null = no.
+   */
+  admin: "fixed" | "added" | null;
   lastLoginAt: number | null;
   friends: number;
   postsAbout: number;

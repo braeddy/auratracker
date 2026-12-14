@@ -53,7 +53,7 @@ export async function loadSession<E extends { Bindings: Env }>(c: Context<E>): P
   const id = await sha256Hex(token);
   const now = Date.now();
   const row = await c.env.DB.prepare(
-    `SELECT s.expires_at, u.id, u.username, u.display_name, u.avatar_key
+    `SELECT s.expires_at, u.id, u.username, u.display_name, u.avatar_key, u.verified_at
        FROM sessions s JOIN users u ON u.id = s.user_id
       WHERE s.id = ?`,
   )

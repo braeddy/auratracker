@@ -114,7 +114,7 @@ groupRoutes.get("/:groupId/members", async (c) => {
   const groupId = c.req.param("groupId");
   await requireMember(c.env.DB, groupId, c.get("user").id);
   const { results } = await c.env.DB.prepare(
-    `SELECT u.id, u.username, u.display_name, u.avatar_key, gm.role, gm.aura, gm.joined_at
+    `SELECT u.id, u.username, u.display_name, u.avatar_key, u.verified_at, gm.role, gm.aura, gm.joined_at
        FROM group_members gm JOIN users u ON u.id = gm.user_id
       WHERE gm.group_id = ?
       ORDER BY gm.role = 'admin' DESC, u.display_name COLLATE NOCASE`,

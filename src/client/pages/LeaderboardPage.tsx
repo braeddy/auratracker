@@ -11,6 +11,7 @@ import { ArrowDownIcon, ArrowUpIcon } from "../components/icons";
 import { EmptyState, ErrorBox, Page, Section, Spinner, TopBar, cx } from "../components/ui";
 import { useCurrentUser } from "../lib/currentUser";
 import { useNow } from "../lib/time";
+import { UserName } from "../components/Badges";
 
 /**
  * Andamento rispetto a 7 giorni fa, piccolo sotto l'aura: solo la freccia col numero (mai solo il colore),
@@ -42,7 +43,7 @@ function Row({ e, mine, badge }: { e: LeaderboardEntry; mine: boolean; badge?: {
       <Avatar user={e.user} size={40} frame={e.frame} />
       <span className="min-w-0 flex-1">
         <span className="block truncate font-semibold">
-          {e.user.displayName} {mine && <span className="font-normal text-muted">(tu)</span>}
+          <UserName user={e.user} /> {mine && <span className="font-normal text-muted">(tu)</span>}
         </span>
         {badge && (
           <span className="block text-sm text-muted">

@@ -26,6 +26,7 @@ import { AuraPicker, type VoteParse } from "./aura-picker";
 import { MediaConsentBox } from "./media-consent";
 import { MediaViewer } from "./media-viewer";
 import { authSource, Avatar, Button, ErrorBox, scaleText, Txt } from "./ui";
+import { UserName } from "./badges";
 
 /**
  * Scheda del post del feed, copiata da PostCard.tsx della webapp: persone e autore, testo, foto o video,
@@ -78,13 +79,13 @@ export function PostHeader({ post, onDark = false, linkNames = false }: { post: 
   const openProfile = useOpenProfile();
   const sameUser = post.people.length === 1 && post.people[0]!.id === post.author.id;
   const ink = onDark ? "#fff" : c.ink;
-  const name = (u: { id: string; displayName: string }, key?: string) =>
+  const name = (u: { id: string; displayName: string; verified?: boolean }, key?: string) =>
     linkNames ? (
       <Txt key={key} onPress={() => openProfile(u.id)} accessibilityRole="link" suppressHighlighting={false} style={{ fontWeight: "600", color: ink }}>
-        {u.displayName}
+        <UserName user={u} onDark={onDark} />
       </Txt>
     ) : (
-      u.displayName
+      <UserName key={key} user={u} onDark={onDark} />
     );
   const people = post.people.flatMap((u, i) => [i === 0 ? "" : i === post.people.length - 1 ? " e " : ", ", name(u, u.id)]);
   const avatars = <PeopleAvatars post={post} onDark={onDark} />;
@@ -98,7 +99,7 @@ export function PostHeader({ post, onDark = false, linkNames = false }: { post: 
         avatars
       )}
       <View style={{ flex: 1, minWidth: 0 }}>
-        <Txt style={{ fontWeight: "600", color: ink }}>{linkNames ? people : joinNames(post.people.map((u) => u.displayName))}</Txt>
+        <Txt style={{ fontWeight: "600", color: ink }}>{people}</Txt>
         <Txt style={{ fontSize: 14, color: onDark ? hero.muted : c.muted }}>
           {sameUser ? "su sé stesso" : <>da {name(post.author)}</>} · {timeAgo(post.createdAt, now)}
           {post.editedAt ? " · modificato" : null}

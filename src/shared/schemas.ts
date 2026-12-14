@@ -305,6 +305,9 @@ export const adminTaskUpdateSchema = z
   })
   .refine((v) => Object.values(v).some((x) => x !== undefined), "Niente da cambiare.");
 
+/** Badge «verificato» e accesso admin dalla dashboard (dalla 2.29.0). */
+export const adminFlagSchema = z.object({ value: z.boolean() });
+
 export const adminLabelSchema = z.object({
   name: z.string().max(40),
   emoji: z.string().max(16).optional(),

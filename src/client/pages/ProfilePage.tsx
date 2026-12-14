@@ -10,6 +10,7 @@ import { CameraIcon } from "../components/icons";
 import { Button, ErrorBox, Field, Page, RowButton, RowLink, RowList, Section, Spinner, TopBar } from "../components/ui";
 import { useCurrentUser } from "../lib/currentUser";
 import { useToast } from "../lib/toast";
+import { UserName } from "../components/Badges";
 
 /** /profilo/modifica — foto, nome, impostazioni dell'app e uscita. Il profilo vero e proprio sta su /profilo. */
 export function ProfileSettingsPage() {
@@ -56,7 +57,7 @@ export function ProfileSettingsPage() {
             />
           </label>
           <div className="min-w-0 flex-1">
-            <p className="text-[1.25rem] leading-tight font-bold break-words">{me.displayName}</p>
+            <p className="text-[1.25rem] leading-tight font-bold break-words"><UserName user={me} /></p>
             <p className="text-base text-muted">@{me.username}</p>
             {me.avatarUrl && (
               <button className="mt-1 min-h-11 text-[0.9375rem] font-semibold text-brand-ink disabled:opacity-50" disabled={removeAvatar.isPending} onClick={() => removeAvatar.mutate()}>

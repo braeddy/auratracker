@@ -16,6 +16,7 @@ import { ReactionBar } from "./ReactionBar";
 import { Button, ErrorBox, cx } from "./ui";
 import { AuraPicker, type VoteParse } from "./AuraPicker";
 import { MediaConsentBox } from "./MediaConsent";
+import { UserName } from "./Badges";
 
 export const postLink = (post: Post) => `/p/${post.id}`;
 export const profileLink = (userId: string) => `/u/${userId}`;
@@ -81,12 +82,12 @@ export function PostHeader({ post, onDark = false, linkNames = true }: { post: P
           {post.people.map((u, i) => (
             <Fragment key={u.id}>
               {i > 0 && (i === post.people.length - 1 ? " e " : ", ")}
-              {linkNames ? <Link to={profileLink(u.id)}>{u.displayName}</Link> : u.displayName}
+              {linkNames ? <Link to={profileLink(u.id)}><UserName user={u} onDark={onDark} /></Link> : <UserName user={u} onDark={onDark} />}
             </Fragment>
           ))}
         </p>
         <p className={cx("text-sm", onDark ? "text-white/75" : "text-muted")}>
-          {sameUser ? "su sé stesso" : <>da {linkNames ? <Link to={profileLink(post.author.id)}>{post.author.displayName}</Link> : post.author.displayName}</>} ·{" "}
+          {sameUser ? "su sé stesso" : <>da {linkNames ? <Link to={profileLink(post.author.id)}><UserName user={post.author} onDark={onDark} /></Link> : <UserName user={post.author} onDark={onDark} />}</>} ·{" "}
           {timeAgo(post.createdAt, now)}
           {/* descrizione cambiata dall'autore (dalla 2.20.0) */}
           {post.editedAt ? " · modificato" : null}

@@ -16,6 +16,7 @@ import { UpdateBanner } from "./UpdateBanner";
 import { Wordmark } from "./Wordmark";
 import { cx, ErrorBox, FullScreenSpinner } from "./ui";
 import { TutorialHost } from "./Tutorial";
+import { UserName } from "./Badges";
 
 /** Protegge le rotte: senza sessione rimanda al login con ?next=. */
 export function RequireAuth() {
@@ -219,7 +220,7 @@ function Sidebar() {
       <Link to="/profilo" className="mt-auto flex items-center gap-3 rounded-full p-2 hover:bg-ink/[.05]">
         <Avatar user={me} size={40} />
         <span className="min-w-0">
-          <span className="block truncate font-semibold">{me.displayName}</span>
+          <span className="block truncate font-semibold"><UserName user={me} /></span>
           <span className="block truncate text-sm text-muted">@{me.username}</span>
         </span>
       </Link>

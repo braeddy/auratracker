@@ -44,6 +44,13 @@ export const TrophyIcon = icon(
     <Path d="M17 5h3v2a3 3 0 0 1-3 3M7 5H4v2a3 3 0 0 0 3 3" />
   </>,
 );
+/** Scudo con la spunta: badge «Team AuraTracker» nel profilo degli admin (dalla 0.25.0). */
+export const ShieldIcon = icon(
+  <>
+    <Path d="M12 22s8-3.5 8-10V5l-8-3-8 3v7c0 6.5 8 10 8 10z" />
+    <Path d="m9 12 2 2 4-4" />
+  </>,
+);
 export const PlusIcon = icon(<Path d="M12 5v14M5 12h14" />);
 export const CommentIcon = icon(<Path d="M21 12a8 8 0 0 1-11.6 7.1L3 21l1.9-6.4A8 8 0 1 1 21 12z" />);
 export const LoaderIcon = icon(<Path d="M21 12a9 9 0 1 1-6.22-8.56" />);

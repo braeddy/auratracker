@@ -11,7 +11,7 @@ import { AuraChart } from "../components/AuraChart";
 import { AuraNumber } from "../components/AuraNumber";
 import { Avatar } from "../components/Avatar";
 import { HeroLabel, heroNumberClass } from "../components/Hero";
-import { ArchiveIcon, BlockIcon, ChevronRightIcon, FlagIcon, SettingsIcon } from "../components/icons";
+import { ArchiveIcon, BlockIcon, ChevronRightIcon, FlagIcon, SettingsIcon, ShieldIcon } from "../components/icons";
 import { ReportSheet } from "../components/ReportSheet";
 import { useToast } from "../lib/toast";
 import { LoadMore } from "../components/InfiniteList";
@@ -20,6 +20,7 @@ import { PostGrid } from "../components/PostGrid";
 import { Button, EmptyState, ErrorBox, FullScreenSpinner, Page, Section, Segmented, Spinner, TopBar, buttonClass, cx } from "../components/ui";
 import { randomAuraPhrase } from "../../shared/auraPhrases";
 import { useCurrentUser } from "../lib/currentUser";
+import { UserName } from "../components/Badges";
 
 type Tab = "su" | "scritti" | "aura";
 const TABS: Tab[] = ["su", "scritti", "aura"];
@@ -237,11 +238,20 @@ function ProfileHero({ p, first, onTab }: { p: UserProfile; first: string; onTab
         )}
         {photoOpen && p.user.avatarUrl && <MediaViewer items={[{ src: p.user.avatarUrl, alt: `Foto di ${p.user.displayName}` }]} onClose={() => setPhotoOpen(false)} />}
         <div className="min-w-0">
-          <h2 className="text-[1.5rem] leading-tight font-extrabold tracking-[-0.02em] break-words">{p.user.displayName}</h2>
+          <h2 className="text-[1.5rem] leading-tight font-extrabold tracking-[-0.02em] break-words">
+            <UserName user={p.user} onDark />
+          </h2>
           <p className="text-base text-white/75">
             @{p.user.username}
             {p.friendship === "friends" && " · amici"}
           </p>
+          {/* badge «Team» solo qui nel profilo (dalla 2.29.0): chi gestisce AuraTracker */}
+          {p.admin && (
+            <span className="mt-2 inline-flex h-7 items-center gap-1.5 rounded-full bg-white/15 px-3 text-sm font-semibold text-white ring-1 ring-white/25 backdrop-blur-sm">
+              <ShieldIcon className="size-4" />
+              Team AuraTracker
+            </span>
+          )}
         </div>
       </div>
 

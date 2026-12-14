@@ -38,7 +38,7 @@ userRoutes.get("/search", async (c) => {
   // nome: dall'inizio o dall'inizio di una parola («luca» trova «Gian Luca»)
   const nameLike = onlyUsername ? null : `% ${esc}%`;
   const { results } = await c.env.DB.prepare(
-    `SELECT u.id, u.username, u.display_name, u.avatar_key, f.status, f.requested_by
+    `SELECT u.id, u.username, u.display_name, u.avatar_key, u.verified_at, f.status, f.requested_by
        FROM users u
        LEFT JOIN friendships f
          ON f.user_a = MIN(u.id, ?1) AND f.user_b = MAX(u.id, ?1)
@@ -66,7 +66,7 @@ export const friendRoutes = new Hono<AppEnv>();
 friendRoutes.get("/", async (c) => {
   const me = c.get("user");
   const { results } = await c.env.DB.prepare(
-    `SELECT u.id, u.username, u.display_name, u.avatar_key, f.status, f.requested_by
+    `SELECT u.id, u.username, u.display_name, u.avatar_key, u.verified_at, f.status, f.requested_by
        FROM friendships f
        JOIN users u ON u.id = CASE WHEN f.user_a = ?1 THEN f.user_b ELSE f.user_a END
       WHERE f.user_a = ?1 OR f.user_b = ?1
@@ -102,7 +102,7 @@ friendRoutes.get("/suggestions", async (c) => {
               SELECT CASE WHEN f.user_a = m.id THEN f.user_b ELSE f.user_a END AS cand, m.id AS via
                 FROM mine m JOIN friendships f ON (f.user_a = m.id OR f.user_b = m.id) AND f.status = 'accepted'
             )
-       SELECT u.id, u.username, u.display_name, u.avatar_key, COUNT(DISTINCT c.via) AS mutual
+       SELECT u.id, u.username, u.display_name, u.avatar_key, u.verified_at, COUNT(DISTINCT c.via) AS mutual
          FROM fof c JOIN users u ON u.id = c.cand
         WHERE u.id <> ?1
           AND NOT EXISTS (SELECT 1 FROM friendships f WHERE f.user_a = MIN(u.id, ?1) AND f.user_b = MAX(u.id, ?1))
@@ -122,7 +122,7 @@ friendRoutes.get("/suggestions", async (c) => {
       .prepare(
         `WITH mine(id) AS (${FRIEND_IDS_SQL})
          SELECT CASE WHEN f.user_a = m.id THEN f.user_b ELSE f.user_a END AS cand,
-                u.id, u.username, u.display_name, u.avatar_key
+                u.id, u.username, u.display_name, u.avatar_key, u.verified_at
            FROM mine m
            JOIN friendships f ON (f.user_a = m.id OR f.user_b = m.id) AND f.status = 'accepted'
            JOIN users u ON u.id = m.id
@@ -231,7 +231,7 @@ userRoutes.delete("/:userId/block", async (c) => {
 /** GET /api/users/blocked — le persone che hai bloccato, dalla più recente. */
 userRoutes.get("/blocked", async (c) => {
   const { results } = await c.env.DB.prepare(
-    `SELECT u.id, u.username, u.display_name, u.avatar_key FROM user_blocks b JOIN users u ON u.id = b.blocked_id
+    `SELECT u.id, u.username, u.display_name, u.avatar_key, u.verified_at FROM user_blocks b JOIN users u ON u.id = b.blocked_id
       WHERE b.blocker_id = ? ORDER BY b.created_at DESC LIMIT 500`,
   )
     .bind(c.get("user").id)

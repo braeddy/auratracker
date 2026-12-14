@@ -1,6 +1,15 @@
 /** Novità dell'app, dalla più recente. Aggiornare insieme alla "version" in package.json. */
 export const CHANGELOG: Array<{ version: string; date: string; items: string[] }> = [
   {
+    version: "2.29.0",
+    date: "2026-12-14",
+    items: [
+      "✅ Arriva il badge «verificato»: una spunta viola accanto al nome, ovunque nell'app (post, commenti, classifica, amici, notifiche, profilo).",
+      "🛡️ Chi fa parte del team di AuraTracker ha il badge «Team AuraTracker» nel suo profilo.",
+      "🧑‍💼 Nella dashboard admin, dalla scheda di una persona: dai o togli la spunta e l'accesso da admin.",
+    ],
+  },
+  {
     version: "2.28.0",
     date: "2026-12-14",
     items: [

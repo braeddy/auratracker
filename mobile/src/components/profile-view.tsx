@@ -6,7 +6,7 @@ import { router } from "expo-router";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Alert, Animated, Pressable, ScrollView, View } from "react-native";
 import { AuraChart } from "./aura-chart";
-import { ArchiveIcon, BlockIcon, ChevronRightIcon, FlagIcon } from "./icons";
+import { ArchiveIcon, BlockIcon, ChevronRightIcon, FlagIcon, ShieldIcon } from "./icons";
 import { QuietButton, ReportSheet } from "./report-sheet";
 import { MediaViewer } from "./media-viewer";
 import { AuraNumber } from "./post-card";
@@ -18,6 +18,7 @@ import { useFriendAction } from "@/lib/friends";
 import { usePrefs } from "@/lib/prefs";
 import { useBlock } from "@/lib/reports";
 import { font, hero, useColors } from "@/theme/colors";
+import { UserName } from "./badges";
 
 export type ProfileTab = "su" | "scritti" | "aura";
 
@@ -133,12 +134,19 @@ function ProfileHero({ p, first, onTab }: { p: UserProfile; first: string; onTab
         )}
         <View style={{ flex: 1, minWidth: 0 }}>
           <Txt accessibilityRole="header" style={{ color: "#fff", fontSize: 24, lineHeight: 30, fontWeight: "800", letterSpacing: -0.48 }}>
-            {p.user.displayName}
+            <UserName user={p.user} onDark size={24} />
           </Txt>
           <Txt style={{ color: hero.muted }}>
             @{p.user.username}
             {p.friendship === "friends" ? " · amici" : ""}
           </Txt>
+          {/* badge degli admin, solo nel profilo (dalla 0.25.0) */}
+          {p.admin ? (
+            <View style={{ marginTop: 8, alignSelf: "flex-start", height: 28, flexDirection: "row", alignItems: "center", gap: 6, borderRadius: 14, paddingHorizontal: 12, backgroundColor: "rgba(255, 255, 255, 0.15)", borderWidth: 1, borderColor: "rgba(255, 255, 255, 0.25)" }}>
+              <ShieldIcon size={16} color="#fff" />
+              <Txt style={{ color: "#fff", fontSize: 14, fontWeight: "600" }}>Team AuraTracker</Txt>
+            </View>
+          ) : null}
         </View>
       </View>
       {photoOpen && p.user.avatarUrl ? <MediaViewer items={[{ url: p.user.avatarUrl, label: `Foto di ${p.user.displayName}` }]} onClose={() => setPhotoOpen(false)} /> : null}

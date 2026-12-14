@@ -2,7 +2,11 @@
 
 Dettagli su come funziona oggi il gioco, con la storia delle scelte («dalla x.y.z»). Indice e regole di lavoro in [../CLAUDE.md](../CLAUDE.md).
 
-## Le regole del gioco oggi (versione 2.28.0)
+## Le regole del gioco oggi (versione 2.29.0)
+
+- **Badge degli account** (dalla 2.29.0 e app 0.25.0, migrazione 0026; richiesta dell'utente: «un badge da mettere nel profilo di un utente "verificato"… direttamente dalla dashboard admin», «il badge deve comparire ovunque», «anche gli admin abbiano un badge, solo nel profilo quello però»). Due badge, che dà un admin dalla scheda di una persona nella dashboard (Utenti):
+  - **Verificato:** spunta viola su sigillo accanto al nome **ovunque** compaia (post, commenti e suggerimenti delle menzioni, classifica, amici, notifiche, aura data, bilancio, profilo, barra laterale). Sul riquadro scuro è bianca col segno viola. Viaggia come `UserPublic.verified` (presente solo se vero, lo aggiunge `toUserPublic` da `users.verified_at`): ogni query che costruisce un `UserPublic` legge anche `verified_at`. Componenti: `VerifiedBadge` e `UserName` in `src/client/components/Badges.tsx` e `mobile/src/components/badges.tsx` (la spunta resta attaccata all'ultima parola del nome). Nella dashboard stessa gli elenchi non la mostrano. Tutorial e landing (persone di esempio) no.
+  - **Team AuraTracker** (admin): chip con lo scudo **solo nel profilo** (`UserProfile.admin`, sotto l'@username), per gli admin fissi e quelli aggiunti dalla dashboard. Non compare accanto al nome altrove.
 
 - Social tra amici: amicizie con richiesta e accettazione. **Ricerca** (`GET /api/users/search`, in `routes/friends.ts`): dalla 2.5.0 per nome o username (richiesta dell'utente: «la ricerca per nome non funziona»; prima solo username). Trova chi ha lo username che inizia con il testo o una parola del nome che inizia così (`display_name LIKE 'q%'` o `'% q%'`); con la @ davanti solo lo username. Ordine: username esatto, username che inizia così, amici, poi gli altri. Al massimo 20.
 - **Amici suggeriti** (dalla 1.8.0): `GET /api/friends/suggestions` (in `routes/friends.ts`, prima delle rotte con `:userId`) restituisce al massimo 10 `FriendSuggestion`.

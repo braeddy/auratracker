@@ -7,6 +7,7 @@ import { requireMember } from "../lib/membership";
 import { blockDirection, FRIEND_IDS_SQL, friendIdsSql, friendStatus } from "../services/friends";
 import { personSql, VISIBLE_SQL } from "../services/posts";
 import { seasonInfo, seasonStart, type SeasonRow } from "../services/season";
+import { adminKind } from "../services/team";
 import { toUserPublic, type AppEnv, type UserRow } from "../types";
 
 const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
@@ -43,7 +44,7 @@ export async function leaderboard(db: D1Database, groupId: string, now = Date.no
   const since = await seasonStart(db);
   const { results } = await db
     .prepare(
-      `SELECT u.id, u.username, u.display_name, u.avatar_key, u.aura, gm.role, gm.joined_at,
+      `SELECT u.id, u.username, u.display_name, u.avatar_key, u.verified_at, u.aura, gm.role, gm.joined_at,
               ${WEEK_AGO_SQL} AS week_ago, ${FRAME_SQL} AS frame
          FROM group_members gm JOIN users u ON u.id = gm.user_id
         WHERE gm.group_id = ?1
@@ -65,7 +66,7 @@ export async function friendsLeaderboard(db: D1Database, meId: string, now = Dat
   const since = await seasonStart(db);
   const { results } = await db
     .prepare(
-      `SELECT u.id, u.username, u.display_name, u.avatar_key, u.aura, 'member' AS role,
+      `SELECT u.id, u.username, u.display_name, u.avatar_key, u.verified_at, u.aura, 'member' AS role,
               CASE WHEN u.id = ?1 THEN u.created_at ELSE COALESCE(f.accepted_at, f.created_at) END AS joined_at,
               ${WEEK_AGO_SQL} AS week_ago, ${FRAME_SQL} AS frame
          FROM users u
@@ -136,8 +137,13 @@ userProfileRoutes.get("/:userId/profile", async (c) => {
   const me = c.get("user");
   const userId = c.req.param("userId");
   const db = c.env.DB;
-  const user = await db.prepare("SELECT id, username, display_name, avatar_key, aura FROM users WHERE id = ?").bind(userId).first<UserRow & { aura: string }>();
+  const user = await db
+    .prepare("SELECT id, username, display_name, avatar_key, verified_at, admin_at, aura FROM users WHERE id = ?")
+    .bind(userId)
+    .first<UserRow & { aura: string; admin_at: number | null }>();
   if (!user) throw new ApiError("NOT_FOUND", "Utente non trovato.");
+  // Badge «admin» solo nel profilo (dalla 2.29.0): fa parte del team, fisso o aggiunto dalla dashboard.
+  const adminBadge = adminKind(c.env, user.username, user.admin_at) ? { admin: true } : {};
   // Dalla 2.16.0: chi ti ha bloccato per te non esiste; chi hai bloccato lo vedi privato, per poterlo sbloccare.
   const block = userId === me.id ? null : await blockDirection(db, me.id, userId);
   if (block === "theirs") throw new ApiError("NOT_FOUND", "Utente non trovato.");
@@ -164,6 +170,7 @@ userProfileRoutes.get("/:userId/profile", async (c) => {
       worstLoss: null,
       // i premi sono pubblici: si vedono anche nei profili privati
       ...(await seasonTrophies(db, userId)),
+      ...adminBadge,
     };
     return c.json(profile);
   }
@@ -208,6 +215,7 @@ userProfileRoutes.get("/:userId/profile", async (c) => {
     bestGain: best ? { postId: best.post_id, delta: best.delta } : null,
     worstLoss: worst ? { postId: worst.post_id, delta: worst.delta } : null,
     ...(await seasonTrophies(db, userId)),
+    ...adminBadge,
   };
   return c.json(profile);
 });

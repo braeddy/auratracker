@@ -26,7 +26,7 @@ postSocialRoutes.get("/:postId/comments", async (c) => {
   const postId = c.req.param("postId");
   await requireVisiblePost(c.env.DB, me.id, postId);
   const { results } = await c.env.DB.prepare(
-    `SELECT c.id, c.body, c.created_at, u.id AS uid, u.username, u.display_name, u.avatar_key,
+    `SELECT c.id, c.body, c.created_at, u.id AS uid, u.username, u.display_name, u.avatar_key, u.verified_at,
             -- «mi piace» (dalla 2.21.0): quanti, e se c'è il tuo
             (SELECT COUNT(*) FROM feed_comment_likes l WHERE l.comment_id = c.id) AS likes,
             EXISTS (SELECT 1 FROM feed_comment_likes l WHERE l.comment_id = c.id AND l.user_id = ?2) AS liked
@@ -45,7 +45,7 @@ postSocialRoutes.get("/:postId/comments", async (c) => {
     id: r.id,
     body: r.body,
     createdAt: r.created_at,
-    author: toUserPublic({ id: r.uid, username: r.username, display_name: r.display_name, avatar_key: r.avatar_key }),
+    author: toUserPublic({ id: r.uid, username: r.username, display_name: r.display_name, avatar_key: r.avatar_key, verified_at: r.verified_at }),
     mentions: mentionsIn(r.body, mentioned),
     likes: r.likes,
     liked: !!r.liked,

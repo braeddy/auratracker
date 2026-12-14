@@ -16,6 +16,7 @@ import { pickFromSystem, SYSTEM_PICKER } from "@/lib/gallery";
 import { APP_VERSION } from "@/lib/changelog";
 import { openTutorial } from "@/lib/tutorial";
 import { useColors } from "@/theme/colors";
+import { UserName } from "@/components/badges";
 
 /**
  * «Modifica profilo», come ProfileSettingsPage della webapp (/profilo/modifica): si apre dall'ingranaggio del profilo.
@@ -96,7 +97,9 @@ export default function EditProfileScreen() {
             </View>
           </Pressable>
           <View style={{ flex: 1, minWidth: 0 }}>
-            <Txt style={{ fontSize: 20, lineHeight: 24, fontWeight: "700" }}>{me.displayName}</Txt>
+            <Txt style={{ fontSize: 20, lineHeight: 24, fontWeight: "700" }}>
+              <UserName user={me} size={20} />
+            </Txt>
             <Txt style={{ color: c.muted }}>@{me.username}</Txt>
             {me.avatarUrl ? (
               <Pressable onPress={() => remove.mutate(undefined, { onSuccess: () => showToast({ message: "Foto rimossa" }) })} disabled={remove.isPending} accessibilityRole="button" style={{ minHeight: 44, justifyContent: "center", alignSelf: "flex-start", opacity: remove.isPending ? 0.5 : 1 }}>

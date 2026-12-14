@@ -60,7 +60,7 @@ seasonRoutes.get("/:id/recap", async (c) => {
   // Persone: chi è stato eliminato o ti ha bloccato non compare.
   const person = async (id: string | undefined): Promise<UserPublic | null> => {
     if (!id) return null;
-    const u = await db.prepare("SELECT id, username, display_name, avatar_key FROM users WHERE id = ?").bind(id).first<UserRow>();
+    const u = await db.prepare("SELECT id, username, display_name, avatar_key, verified_at FROM users WHERE id = ?").bind(id).first<UserRow>();
     if (!u || (await blockDirection(db, me.id, id)) === "theirs") return null;
     return toUserPublic(u);
   };

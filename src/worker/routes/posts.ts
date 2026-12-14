@@ -253,7 +253,7 @@ postRoutes.get("/:postId/aura", async (c) => {
   const post = await requireVisiblePost(c.env.DB, me.id, postId);
   if (post.status === "invalid") return c.json({ votes: [] satisfies VoteEntry[] });
   const { results } = await c.env.DB.prepare(
-    `SELECT u.id, u.username, u.display_name, u.avatar_key, v.value
+    `SELECT u.id, u.username, u.display_name, u.avatar_key, u.verified_at, v.value
        FROM feed_votes v JOIN users u ON u.id = v.user_id
       WHERE v.post_id = ?
       ORDER BY v.updated_at DESC`,

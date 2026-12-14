@@ -17,6 +17,7 @@ import { useNow } from "@/lib/time";
 import { onTabRefresh } from "@/lib/home-refresh";
 import { usePullRefresh } from "@/lib/use-pull-refresh";
 import { hero, useColors } from "@/theme/colors";
+import { UserName } from "@/components/badges";
 
 /**
  * Andamento rispetto a 7 giorni fa, piccolo sotto l'aura: solo la freccia col numero, come Trend della webapp.
@@ -65,7 +66,7 @@ function Row({ e, first, badge }: { e: LeaderboardEntry; first: boolean; badge?:
       <Avatar user={e.user} size={40} frame={e.frame} />
       <View style={{ flex: 1, minWidth: 0 }}>
         <Txt numberOfLines={1} style={{ fontWeight: "600" }}>
-          {e.user.displayName}
+          <UserName user={e.user} />
           {mine ? <Txt style={{ fontWeight: "400", color: c.muted }}> (tu)</Txt> : null}
         </Txt>
         {badge ? <Txt style={{ fontSize: 14, color: c.muted }}>{`${badge.label} · ${e.rank}°`}</Txt> : null}

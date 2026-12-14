@@ -41,7 +41,7 @@ export async function mentionedUsers(db: D1Database, bodies: string[]): Promise<
   const map = new Map<string, UserPublic>();
   if (names.length === 0) return map;
   const { results } = await db
-    .prepare(`SELECT id, username, display_name, avatar_key FROM users WHERE LOWER(username) IN (${names.map((_, i) => `?${i + 1}`).join(",")})`)
+    .prepare(`SELECT id, username, display_name, avatar_key, verified_at FROM users WHERE LOWER(username) IN (${names.map((_, i) => `?${i + 1}`).join(",")})`)
     .bind(...names)
     .all<UserRow>();
   for (const r of results) map.set(r.username.toLowerCase(), toUserPublic(r));

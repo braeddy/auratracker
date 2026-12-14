@@ -4,6 +4,7 @@ import { Pressable, View } from "react-native";
 import { useOpenProfile } from "@/lib/profile-link";
 import { useColors } from "@/theme/colors";
 import { Avatar, Txt } from "./ui";
+import { UserName } from "./badges";
 
 /**
  * Riga di una persona con la sua foto profilo (FriendRow della webapp): `detail` prende il posto dell'@username.
@@ -22,7 +23,9 @@ export function FriendRow({ user, action, detail }: { user: UserPublic; action?:
       >
         <Avatar user={user} size={48} />
         <View style={{ flex: 1, minWidth: 0 }}>
-          <Txt style={{ fontSize: 16, fontWeight: "600" }}>{user.displayName}</Txt>
+          <Txt style={{ fontSize: 16, fontWeight: "600" }}>
+            <UserName user={user} />
+          </Txt>
           <Txt style={{ fontSize: 14, color: c.muted }}>{detail ?? `@${user.username}`}</Txt>
         </View>
       </Pressable>

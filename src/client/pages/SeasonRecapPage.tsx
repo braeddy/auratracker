@@ -13,6 +13,7 @@ import { Story, type StorySlide } from "../components/Story";
 import { Button, ErrorBox, FullScreenSpinner, Page, TopBar, cx } from "../components/ui";
 import { shareOrCopy } from "../lib/share";
 import { useToast } from "../lib/toast";
+import { UserName } from "../components/Badges";
 
 /** «2026-12-24» → «24 dicembre» (il giorno è già in ora italiana). */
 function dayLabel(date: string) {
@@ -150,7 +151,7 @@ function buildSlides(r: SeasonRecap): Slide[] {
                 <Avatar user={r.topGiver.user} size={52} />
                 <span className="min-w-0 flex-1">
                   <span className="block text-sm text-white/75">Ti ha dato più aura</span>
-                  <span className="block truncate text-lg font-bold text-white">{r.topGiver.user.displayName}</span>
+                  <span className="block truncate text-lg font-bold text-white"><UserName user={r.topGiver.user} onDark /></span>
                 </span>
                 <AuraNumber value={r.topGiver.total} signed colored compact className="text-lg font-extrabold" />
               </Link>
@@ -160,7 +161,7 @@ function buildSlides(r: SeasonRecap): Slide[] {
                 <Avatar user={r.topReceiver.user} size={52} />
                 <span className="min-w-0 flex-1">
                   <span className="block text-sm text-white/75">Hai dato più aura a</span>
-                  <span className="block truncate text-lg font-bold text-white">{r.topReceiver.user.displayName}</span>
+                  <span className="block truncate text-lg font-bold text-white"><UserName user={r.topReceiver.user} onDark /></span>
                 </span>
                 <AuraNumber value={r.topReceiver.total} signed colored compact className="text-lg font-extrabold" />
               </Link>

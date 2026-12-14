@@ -126,10 +126,12 @@ interface ReportRow {
   r_username: string | null;
   r_display_name: string | null;
   r_avatar_key: string | null;
+  r_verified_at: number | null;
   t_id: string | null;
   t_username: string | null;
   t_display_name: string | null;
   t_avatar_key: string | null;
+  t_verified_at: number | null;
   post_id: string | null;
   same_target: number;
 }
@@ -139,8 +141,8 @@ export async function listReports(db: D1Database, open: boolean): Promise<AdminR
   const { results } = await db
     .prepare(
       `SELECT r.id, r.kind, r.vote_post_id, r.target_id, r.reason, r.note, r.snapshot, r.status, r.created_at, r.resolved_at, r.resolved_by,
-              ru.id AS r_id, ru.username AS r_username, ru.display_name AS r_display_name, ru.avatar_key AS r_avatar_key,
-              tu.id AS t_id, tu.username AS t_username, tu.display_name AS t_display_name, tu.avatar_key AS t_avatar_key,
+              ru.id AS r_id, ru.username AS r_username, ru.display_name AS r_display_name, ru.avatar_key AS r_avatar_key, ru.verified_at AS r_verified_at,
+              tu.id AS t_id, tu.username AS t_username, tu.display_name AS t_display_name, tu.avatar_key AS t_avatar_key, tu.verified_at AS t_verified_at,
               CASE r.kind
                 WHEN 'post' THEN (SELECT p.id FROM feed_posts p WHERE p.id = r.target_id)
                 WHEN 'comment' THEN (SELECT c.post_id FROM feed_comments c WHERE c.id = r.target_id)
@@ -156,8 +158,8 @@ export async function listReports(db: D1Database, open: boolean): Promise<AdminR
         LIMIT 100`,
     )
     .all<ReportRow>();
-  const user = (id: string | null, username: string | null, name: string | null, avatar: string | null) =>
-    id ? toUserPublic({ id, username: username!, display_name: name!, avatar_key: avatar } satisfies UserRow) : null;
+  const user = (id: string | null, username: string | null, name: string | null, avatar: string | null, verified: number | null) =>
+    id ? toUserPublic({ id, username: username!, display_name: name!, avatar_key: avatar, verified_at: verified } satisfies UserRow) : null;
   return results.map((r) => ({
     id: r.id,
     kind: r.vote_post_id ? "vote" : r.kind,
@@ -172,8 +174,8 @@ export async function listReports(db: D1Database, open: boolean): Promise<AdminR
     createdAt: r.created_at,
     resolvedAt: r.resolved_at,
     resolvedBy: r.resolved_by,
-    reporter: user(r.r_id, r.r_username, r.r_display_name, r.r_avatar_key),
-    targetUser: user(r.t_id, r.t_username, r.t_display_name, r.t_avatar_key),
+    reporter: user(r.r_id, r.r_username, r.r_display_name, r.r_avatar_key, r.r_verified_at),
+    targetUser: user(r.t_id, r.t_username, r.t_display_name, r.t_avatar_key, r.t_verified_at),
     sameTarget: r.same_target,
   }));
 }

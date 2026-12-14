@@ -88,3 +88,16 @@ export const useCreateLabel = () =>
   useBoardMutation((v: { name: string; emoji?: string }) => post<{ label: AdminLabel }>("/admin/board/labels", v).then((r) => r.label));
 
 export const useDeleteLabel = () => useBoardMutation((id: number) => del<{ ok: true }>(`/admin/board/labels/${id}`));
+
+/**
+ * Badge «verificato» e accesso alla dashboard (dalla 2.29.0). Ricarica tutto: il badge compare in feed, profili,
+ * classifica e amici, e il team cambia anche nella bacheca.
+ */
+export function useSetUserFlag() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ username, flag, value }: { username: string; flag: "verified" | "admin"; value: boolean }) =>
+      post<{ ok: true }>(`/admin/users/${encodeURIComponent(username)}/${flag}`, { value }),
+    onSettled: () => qc.invalidateQueries(),
+  });
+}

@@ -13,6 +13,7 @@ import { font, useColors } from "@/theme/colors";
 import { ArrowUpIcon, FlagIcon, HeartFilledIcon, HeartIcon, TrashIcon } from "./icons";
 import { ReportSheet } from "./report-sheet";
 import { Avatar, ErrorBox, glassTint, Section, Spinner, Txt } from "./ui";
+import { UserName } from "./badges";
 
 /** Il testo del commento con le «@username» viola e toccabili, se la persona esiste (come la webapp 2.18.0). */
 function CommentBody({ comment, onOpen }: { comment: Comment; onOpen: (id: string) => void }) {
@@ -181,7 +182,7 @@ export function Comments({ post, canModerate, onInputFocus, onInputBlur }: { pos
                   <View style={{ flex: 1, minWidth: 0 }}>
                     <Txt style={{ fontSize: 14 }}>
                       <Txt onPress={() => openProfile(x.author.id)} accessibilityRole="link" style={{ fontSize: 14, fontWeight: "600" }}>
-                        {x.author.displayName}
+                        <UserName user={x.author} size={14} />
                       </Txt>
                       <Txt style={{ fontSize: 14, color: c.muted }}> · {timeAgo(x.createdAt, now)}</Txt>
                     </Txt>
@@ -240,7 +241,9 @@ export function Comments({ post, canModerate, onInputFocus, onInputBlur }: { pos
               >
                 <Avatar user={u} size={32} />
                 <Txt numberOfLines={1} style={{ flex: 1, fontSize: 15 }}>
-                  <Txt style={{ fontSize: 15, fontWeight: "600" }}>{u.displayName}</Txt>
+                  <Txt style={{ fontSize: 15, fontWeight: "600" }}>
+                    <UserName user={u} size={15} />
+                  </Txt>
                   <Txt style={{ fontSize: 15, color: c.muted }}> @{u.username}</Txt>
                 </Txt>
               </Pressable>

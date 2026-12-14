@@ -9,9 +9,10 @@ import { EmptyState, ErrorBox, Notice, Page, Spinner, TopBar, cx } from "../comp
 import { useCurrentUser } from "../lib/currentUser";
 import { timeAgo, useNow } from "../lib/time";
 import { usePushState } from "../lib/usePushState";
+import { UserName } from "../components/Badges";
 
 function describe(n: AppNotification, meId: string) {
-  const who = n.actor?.displayName ?? "Qualcuno";
+  const who = n.actor ? <UserName user={n.actor} /> : "Qualcuno";
   const about = !n.target ? "un amico" : nameAndOthers(n.target.id === meId ? "te" : n.target.displayName, n.othersCount ?? 0);
   switch (n.type) {
     case "post_about_you":

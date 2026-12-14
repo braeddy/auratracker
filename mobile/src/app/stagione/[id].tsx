@@ -12,6 +12,7 @@ import { Story, type StorySlide } from "@/components/story";
 import { Avatar, Button, ErrorBox, heroSurface, Spinner, Txt } from "@/components/ui";
 import { useMarkRecapSeen, useSeasonRecap } from "@/lib/seasons";
 import { hero, useColors } from "@/theme/colors";
+import { UserName } from "@/components/badges";
 
 const APP_URL = "https://auratracker.it/";
 const BIG: TextStyle = { fontSize: 56, lineHeight: 62, letterSpacing: -2 };
@@ -148,7 +149,7 @@ function buildSlides(r: SeasonRecap): Slide[] {
         <View style={{ flex: 1, minWidth: 0 }}>
           <Txt style={small}>{label}</Txt>
           <Txt numberOfLines={1} style={{ color: "#fff", fontSize: 18, fontWeight: "700" }}>
-            {p.user.displayName}
+            <UserName user={p.user} onDark size={18} />
           </Txt>
         </View>
         <AuraNumber value={p.total} up={hero.upInk} down={hero.downInk} style={{ fontSize: 18 }} />

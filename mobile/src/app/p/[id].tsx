@@ -52,6 +52,7 @@ import { useOpenProfile } from "@/lib/profile-link";
 import { commentsKey } from "@/lib/social";
 import { usePullRefresh } from "@/lib/use-pull-refresh";
 import { font, hero, useColors, useWall } from "@/theme/colors";
+import { UserName } from "@/components/badges";
 
 /**
  * Pagina del post (PostPage della webapp): nel riquadro scuro persone, autore e aura portata; sotto il testo,
@@ -539,7 +540,7 @@ export default function PostScreen() {
                           <Txt
                             style={{ flex: 1, minWidth: 0, fontWeight: "600" }}
                           >
-                            {v.user.displayName}
+                            <UserName user={v.user} />
                             {/* le reazioni della stessa persona (dalla 0.17.0) */}
                             {v.reactions && v.reactions.length > 0 ? (
                               <Txt style={{ fontWeight: "400" }}>

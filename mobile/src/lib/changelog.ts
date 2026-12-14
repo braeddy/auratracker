@@ -9,6 +9,15 @@ export const APP_VERSION: string = appJson.expo.version;
  */
 export const APP_CHANGELOG: Array<{ version: string; date: string; items: string[] }> = [
   {
+    version: "0.25.0",
+    date: "2026-12-14",
+    items: [
+      "✅ Arriva il badge «verificato»: una spunta viola accanto al nome, ovunque nell'app (post, commenti, classifica, amici, profilo).",
+      "🛡️ Chi fa parte del team di AuraTracker ha il badge «Team AuraTracker» nel suo profilo.",
+      "🧑‍💼 Nella dashboard admin, dalla scheda di una persona: dai o togli la spunta e l'accesso da admin.",
+    ],
+  },
+  {
     version: "0.24.0",
     date: "2026-12-14",
     items: [

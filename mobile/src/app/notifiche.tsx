@@ -13,6 +13,7 @@ import { useOpenProfile } from "@/lib/profile-link";
 import { timeAgo, useNow } from "@/lib/time";
 import { usePullRefresh } from "@/lib/use-pull-refresh";
 import { useColors, useWall } from "@/theme/colors";
+import { UserName } from "@/components/badges";
 
 /** Nome in grassetto dentro il testo. */
 function B({ children }: { children: ReactNode }) {
@@ -21,7 +22,7 @@ function B({ children }: { children: ReactNode }) {
 
 /** Icona e testo di ogni notifica: gli stessi di `describe` nella webapp (NotificationsPage). */
 function describe(n: AppNotification, meId: string): { icon: string; text: ReactNode } {
-  const who = n.actor?.displayName ?? "Qualcuno";
+  const who = n.actor ? <UserName user={n.actor} /> : "Qualcuno";
   const about = !n.target ? "un amico" : nameAndOthers(n.target.id === meId ? "te" : n.target.displayName, n.othersCount ?? 0);
   switch (n.type) {
     case "post_about_you":

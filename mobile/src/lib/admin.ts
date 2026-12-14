@@ -42,6 +42,16 @@ export function useAdminUser(username: string | null) {
   });
 }
 
+/** Badge «verificato» e accesso admin di una persona (dalla 0.25.0): cambiano nomi e profili ovunque, si ricarica tutto. */
+export function useSetUserFlag() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (v: { username: string; flag: "verified" | "admin"; value: boolean }) =>
+      post<{ ok: true }>(`/admin/users/${encodeURIComponent(v.username)}/${v.flag}`, { value: v.value }),
+    onSettled: () => qc.invalidateQueries(),
+  });
+}
+
 export function useAdminCommunity() {
   return useQuery({ queryKey: adminKeys.community, queryFn: ({ signal }) => get<AdminCommunity>("/admin/community", signal) });
 }

@@ -52,7 +52,7 @@ authRoutes.post("/login", async (c) => {
   if (await countLoginAttempt(c.env.DB, ip, input.username)) throw new ApiError("RATE_LIMITED");
 
   const row = await c.env.DB.prepare(
-    `SELECT id, username, display_name, avatar_key, password_hash, password_salt, password_iterations
+    `SELECT id, username, display_name, avatar_key, verified_at, password_hash, password_salt, password_iterations
        FROM users WHERE username = ? COLLATE NOCASE`,
   )
     .bind(input.username)

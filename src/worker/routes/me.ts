@@ -82,7 +82,7 @@ meRoutes.post("/username", async (c) => {
     if (String(err).includes("UNIQUE")) throw new ApiError("CONFLICT", "Questo username è già in uso.", { username: "Username già in uso." });
     throw err;
   }
-  const user = await c.env.DB.prepare("SELECT id, username, display_name, avatar_key FROM users WHERE id = ?").bind(me.id).first<UserRow>();
+  const user = await c.env.DB.prepare("SELECT id, username, display_name, avatar_key, verified_at FROM users WHERE id = ?").bind(me.id).first<UserRow>();
   return c.json({ user: toUserPublic(user!) });
 });
 
@@ -95,7 +95,7 @@ async function replaceAvatar(env: Env, userId: string, newKey: string | null) {
     ...(old?.avatar_key ? [env.DB.prepare("DELETE FROM uploads WHERE key = ?").bind(old.avatar_key)] : []),
   ]);
   if (old?.avatar_key) await env.BUCKET.delete(old.avatar_key);
-  const row = await env.DB.prepare("SELECT id, username, display_name, avatar_key FROM users WHERE id = ?").bind(userId).first<UserRow>();
+  const row = await env.DB.prepare("SELECT id, username, display_name, avatar_key, verified_at FROM users WHERE id = ?").bind(userId).first<UserRow>();
   return toUserPublic(row!);
 }
 

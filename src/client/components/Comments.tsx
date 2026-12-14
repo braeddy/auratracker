@@ -13,6 +13,7 @@ import { Avatar } from "./Avatar";
 import { ArrowUpIcon, FlagIcon, HeartIcon, TrashIcon } from "./icons";
 import { ReportSheet } from "./ReportSheet";
 import { ErrorBox, Section, Spinner, cx, inputClass, noAutofill } from "./ui";
+import { UserName } from "./Badges";
 
 /** Testo del commento con le «@username» toccabili, se la persona esiste (dalla 2.18.0). Sempre testo: niente HTML. */
 function CommentBody({ comment }: { comment: Comment }) {
@@ -156,7 +157,7 @@ export function Comments({ post, canModerate }: { post: Post; canModerate: boole
                 <Avatar user={c.author} size={40} />
                 <div className="min-w-0 flex-1">
                   <p className="text-sm">
-                    <span className="font-semibold">{c.author.displayName}</span> <span className="text-muted">· {timeAgo(c.createdAt, now)}</span>
+                    <span className="font-semibold"><UserName user={c.author} /></span> <span className="text-muted">· {timeAgo(c.createdAt, now)}</span>
                   </p>
                   {/* Testo sempre come testo: React fa l'escape. */}
                   <p className="text-base leading-snug whitespace-pre-wrap [overflow-wrap:anywhere]">
@@ -207,7 +208,7 @@ export function Comments({ post, canModerate }: { post: Post; canModerate: boole
                 >
                   <Avatar user={u} size={32} />
                   <span className="min-w-0 flex-1 truncate">
-                    <span className="font-semibold">{u.displayName}</span> <span className="text-muted">@{u.username}</span>
+                    <span className="font-semibold"><UserName user={u} /></span> <span className="text-muted">@{u.username}</span>
                   </span>
                 </button>
               </li>

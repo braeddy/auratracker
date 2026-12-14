@@ -1,15 +1,18 @@
-import type { AdminUserRow } from "@shared/types";
+import type { AdminUserInfo, AdminUserRow } from "@shared/types";
 import { useState, type ReactNode } from "react";
-import { Pressable, TextInput, View } from "react-native";
-import { useAdminCommunity, useAdminUser, useAdminUserSearch, useAdminUsers } from "@/lib/admin";
+import { Alert, Pressable, TextInput, View } from "react-native";
+import { useAdminCommunity, useAdminUser, useAdminUserSearch, useAdminUsers, useSetUserFlag } from "@/lib/admin";
+import { useCurrentUser } from "@/lib/auth";
 import { useOpenProfile } from "@/lib/profile-link";
 import { timeAgo } from "@/lib/time";
 import { font, useColors } from "@/theme/colors";
 import { Fact, Loading, Note, Sheet, formatDateTime } from "./admin-ui";
 import { RowList } from "./friend-row";
 import { SearchIcon } from "./icons";
+import { UserName } from "./badges";
 import { AuraNumber } from "./post-card";
-import { Segmented } from "./settings-ui";
+import { Segmented, Toggle } from "./settings-ui";
+import { showToast } from "./toast";
 import { Button, EmptyState, ErrorBox, Section, Txt } from "./ui";
 
 /**
@@ -222,7 +225,7 @@ function UserList({ users, onPick, right, sub }: { users: AdminUserRow[]; onPick
         >
           <View style={{ flex: 1, minWidth: 0 }}>
             <Txt numberOfLines={1} style={{ fontWeight: "600" }}>
-              {u.displayName}
+              <UserName user={u} size={14} />
             </Txt>
             <Txt numberOfLines={1} style={{ fontSize: 14, color: c.muted }}>
               @{u.username}
@@ -266,6 +269,9 @@ function UserSheet({ username, onClose }: { username: string | null; onClose: ()
               <Fact label="Notifiche push">{u.pushDevices ? `sì (${u.pushDevices})` : "no"}</Fact>
             </RowList>
           </Section>
+          <Section>
+            <UserFlags user={u} />
+          </Section>
           <Button
             title="Apri profilo"
             variant="secondary"
@@ -278,5 +284,65 @@ function UserSheet({ username, onClose }: { username: string | null; onClose: ()
         </>
       ) : null}
     </Sheet>
+  );
+}
+
+/** Badge «verificato» e accesso alla dashboard (dalla 0.25.0): come UserFlags nella webapp (AdminPage). */
+function UserFlags({ user }: { user: AdminUserInfo }) {
+  const me = useCurrentUser();
+  const setFlag = useSetUserFlag();
+  const isMe = me.username.toLowerCase() === user.username.toLowerCase();
+  const send = (flag: "verified" | "admin", value: boolean) =>
+    setFlag.mutate(
+      { username: user.username, flag, value },
+      {
+        onSuccess: () =>
+          showToast({
+            message:
+              flag === "verified"
+                ? value
+                  ? `${user.displayName} ora è verificato.`
+                  : `Badge tolto a ${user.displayName}.`
+                : value
+                  ? `${user.displayName} ora è admin.`
+                  : `${user.displayName} non è più admin.`,
+          }),
+        onError: (e) => showToast({ message: e.message }),
+      },
+    );
+  const change = (flag: "verified" | "admin", value: boolean) => {
+    if (flag !== "admin" || !value) return send(flag, value);
+    Alert.alert(
+      `Dare a ${user.displayName} l'accesso alla dashboard admin?`,
+      "Vedrà statistiche, segnalazioni e bacheca, e potrà aggiungere altri admin.",
+      [
+        { text: "Annulla", style: "cancel" },
+        { text: "Rendi admin", onPress: () => send(flag, value) },
+      ],
+    );
+  };
+  const adminHint =
+    user.admin === "fixed"
+      ? "Admin fisso (ADMIN_USERNAMES): si toglie solo da wrangler.jsonc."
+      : isMe
+        ? "Non puoi toglierti da solo."
+        : "Entra nella dashboard. Nel profilo ha il badge «Team».";
+  return (
+    <RowList>
+      <Toggle
+        label="Verificato"
+        hint="Spunta viola accanto al nome, ovunque nell'app."
+        checked={user.verified}
+        disabled={setFlag.isPending}
+        onChange={(v) => change("verified", v)}
+      />
+      <Toggle
+        label="Admin"
+        hint={adminHint}
+        checked={user.admin !== null}
+        disabled={setFlag.isPending || user.admin === "fixed" || (isMe && user.admin !== null)}
+        onChange={(v) => change("admin", v)}
+      />
+    </RowList>
   );
 }

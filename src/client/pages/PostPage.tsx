@@ -18,6 +18,7 @@ import { ArchiveIcon, FlagIcon, PencilIcon } from "../components/icons";
 import { Button, ErrorBox, FullScreenSpinner, Page, Section, Spinner, TopBar, cx, noAutofill } from "../components/ui";
 import { useCurrentUser } from "../lib/currentUser";
 import { useToast } from "../lib/toast";
+import { UserName } from "../components/Badges";
 
 export function PostPage() {
   const { postId = "" } = useParams();
@@ -221,7 +222,7 @@ export function PostPage() {
                       <Link to={`/u/${v.user.id}`} className={cx("flex min-h-14 min-w-0 flex-1 items-center gap-3 py-3 pl-4 hover:bg-fill/60 active:bg-fill", canReport ? "pr-1" : "pr-4")}>
                         <Avatar user={v.user} size={36} />
                         <span className="min-w-0 flex-1 font-semibold break-words">
-                          {v.user.displayName}
+                          <UserName user={v.user} />
                           {/* le reazioni della stessa persona (dalla 2.21.0) */}
                           {v.reactions && v.reactions.length > 0 && (
                             <span className="ml-1.5 font-normal" aria-label={`Reazioni: ${v.reactions.join(" ")}`}>
