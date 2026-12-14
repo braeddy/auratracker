@@ -134,7 +134,7 @@ function ProfileHero({ p, first, onTab }: { p: UserProfile; first: string; onTab
         )}
         <View style={{ flex: 1, minWidth: 0 }}>
           <Txt accessibilityRole="header" style={{ color: "#fff", fontSize: 24, lineHeight: 30, fontWeight: "800", letterSpacing: -0.48 }}>
-            <UserName user={p.user} onDark size={24} />
+            <UserName user={p.user} onDark size={24} nudge={0} />
           </Txt>
           <Txt style={{ color: hero.muted }}>
             @{p.user.username}

@@ -98,7 +98,7 @@ export default function EditProfileScreen() {
           </Pressable>
           <View style={{ flex: 1, minWidth: 0 }}>
             <Txt style={{ fontSize: 20, lineHeight: 24, fontWeight: "700" }}>
-              <UserName user={me} size={20} />
+              <UserName user={me} size={20} nudge={2} />
             </Txt>
             <Txt style={{ color: c.muted }}>@{me.username}</Txt>
             {me.avatarUrl ? (
