@@ -1,8 +1,9 @@
 import { joinNames } from "@shared/people";
 import type { FriendStatus, FriendSuggestion, UserPublic } from "@shared/types";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { Alert, Platform, Pressable, ScrollView, Share, TextInput, View } from "react-native";
+import { Alert, Platform, Pressable, ScrollView, Share, TextInput, View, type ScrollViewInstance } from "react-native";
+import { useScrollToTop } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { FriendRow, RowList } from "@/components/friend-row";
 import { CloseIcon } from "@/components/icons";
@@ -10,6 +11,7 @@ import { showToast } from "@/components/toast";
 import { EmptyState, ErrorBox, Section, Spinner, TOP_BAR_HEIGHT, TopBar, Txt, useTabBarSpace } from "@/components/ui";
 import { useCurrentUser } from "@/lib/auth";
 import { friendKeys, readHiddenSuggestions, saveHiddenSuggestions, useFriendAction, useFriends, useFriendSuggestions, useUserSearch } from "@/lib/friends";
+import { onTabRefresh } from "@/lib/home-refresh";
 import { usePullRefresh } from "@/lib/use-pull-refresh";
 import { font, useColors } from "@/theme/colors";
 
@@ -40,10 +42,15 @@ export default function FriendsScreen() {
 
   const top = insets.top + TOP_BAR_HEIGHT;
   // tirando giù: amici, richieste, suggeriti e ricerche (friendKeys.all), con la rotellina per almeno REFRESH_MIN_MS
-  const { refreshControl, scrollProps } = usePullRefresh(() => qc.refetchQueries({ queryKey: friendKeys.all, type: "active" }), top);
+  const { refresh, refreshControl, scrollProps } = usePullRefresh(() => qc.refetchQueries({ queryKey: friendKeys.all, type: "active" }), top);
+  // tocco su «Amici» quando sei già qui: torna in cima e aggiorna, come la Home (dalla 0.23.0)
+  const scroller = useRef<ScrollViewInstance>(null);
+  useScrollToTop(scroller);
+  useEffect(() => onTabRefresh("amici", () => void refresh()), [refresh]);
   return (
     <View style={{ flex: 1 }}>
       <ScrollView
+        ref={scroller}
         contentContainerStyle={{ paddingTop: top + 8, paddingHorizontal: 16, paddingBottom: tabBarSpace }}
         scrollIndicatorInsets={{ top: TOP_BAR_HEIGHT, bottom: tabBarSpace }}
         refreshControl={refreshControl}

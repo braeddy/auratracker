@@ -1,9 +1,9 @@
 import { useState } from "react";
-import { openTutorial } from "../lib/tutorial";
+import { Link } from "react-router";
 import { CloseIcon } from "./icons";
 
 /** Annuncio dell'ultima versione: compare nella Home finché non lo chiudi con la croce, poi mai più (su questo dispositivo). */
-const KEY = "aura:annuncio:2.0.0";
+const KEY = "aura:annuncio:2.27.0";
 
 function seen() {
   try {
@@ -31,7 +31,7 @@ export function Announcement() {
   };
   return (
     <section
-      aria-label="Novità della versione 2.0"
+      aria-label="Novità della versione 2.27"
       className="animate-rise-in relative mb-6 rounded-2xl bg-brand-soft p-4 pr-14"
     >
       <button
@@ -43,34 +43,31 @@ export function Announcement() {
         <CloseIcon className="size-5" />
       </button>
       <p className="text-sm font-semibold text-brand-ink">
-        Novità · versione 2.0 ✨
+        Novità · versione 2.27 ✨
       </p>
       <h2 className="mt-1 text-lg leading-snug font-bold">
-        Una classifica con tutti i tuoi amici
+        Arrivano le stagioni dell'aura
       </h2>
       <ul className="mt-2 space-y-1 text-base leading-snug">
         <li>
-          🏆 I gruppi non ci sono più: in «Classifica» ci sei tu con tutti i
-          tuoi amici, con il podio e l'andamento della settimana.
+          🍂 Ogni 3 mesi l'aura di tutti riparte da zero: Autunno 2026 finisce
+          a Capodanno, a mezzanotte.
         </li>
         <li>
-          🤝 In Amici trovi «Persone che potresti conoscere»: gli amici dei tuoi
-          amici.
+          🏆 Chi chiude con tanta aura vince una fascia (🥉 🥈 🥇 💎): trofeo
+          nel profilo e cornice intorno alla foto.
         </li>
         <li>
-          🧭 Il tutorial resta in «Modifica profilo» → «Come funziona».
+          🎁 A fine stagione arriva il tuo bilancio, a schermate come le storie.
         </li>
       </ul>
-      <button
-        type="button"
-        onClick={() => {
-          close();
-          openTutorial();
-        }}
+      <Link
+        to="/classifica"
+        onClick={close}
         className="mt-3 inline-flex min-h-11 items-center font-semibold text-brand-ink"
       >
-        Guarda il tutorial →
-      </button>
+        Vedi quanto manca →
+      </Link>
     </section>
   );
 }

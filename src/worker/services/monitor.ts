@@ -132,12 +132,12 @@ export async function healthData(env: Env, now = Date.now()): Promise<AdminHealt
     count(
       db,
       `SELECT COUNT(*) AS n FROM feed_votes v JOIN feed_posts p ON p.id = v.post_id
-        WHERE p.status = 'open' AND p.archived_at IS NULL AND v.applied IS NOT v.value`,
+        WHERE p.status = 'open' AND p.archived_at IS NULL AND p.season_closed_at IS NULL AND v.applied IS NOT v.value`,
     ),
     count(
       db,
       `SELECT COUNT(*) AS n FROM feed_vote_shares s JOIN feed_posts p ON p.id = s.post_id
-        WHERE p.status = 'open' AND p.archived_at IS NULL AND (s.applied IS NOT s.value OR s.value = '0')`,
+        WHERE p.status = 'open' AND p.archived_at IS NULL AND p.season_closed_at IS NULL AND (s.applied IS NOT s.value OR s.value = '0')`,
     ),
     count(db, "SELECT COUNT(*) AS n FROM user_notifications WHERE pushed_at IS NULL AND created_at < ?", now - 10 * 60 * 1000),
     count(db, "SELECT COUNT(*) AS n FROM uploads WHERE attached_at IS NULL AND created_at < ?", now - 2 * DAY),

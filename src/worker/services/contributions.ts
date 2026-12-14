@@ -19,6 +19,14 @@ export function guard(db: D1Database, condition: string, ...binds: unknown[]) {
   return db.prepare(`INSERT INTO batch_guard (ok) SELECT NULL WHERE NOT (${condition})`).bind(...binds);
 }
 
+/**
+ * Il post non è stato chiuso dalla fine della stagione (dalla 2.27.0). Se la stagione si chiude tra la lettura
+ * e il batch, il batch si annulla e al nuovo tentativo l'aggiunta non tocca più l'aura (la stagione nuova parte da 0).
+ */
+function seasonOpenGuard(db: D1Database, postId: string) {
+  return guard(db, "NOT EXISTS (SELECT 1 FROM feed_posts WHERE id = ? AND season_closed_at IS NOT NULL)", postId);
+}
+
 export function isGuardFailure(err: unknown) {
   return String(err).includes("batch_guard");
 }
@@ -39,17 +47,19 @@ async function applySingle(db: D1Database, postId: string, userId: string, now: 
   for (let attempt = 0; attempt < MAX_ATTEMPTS; attempt++) {
     const row = await db
       .prepare(
-        `SELECT v.value, v.applied, p.target_user_id, p.status, p.archived_at
+        `SELECT v.value, v.applied, p.target_user_id, p.status, p.archived_at, p.season_closed_at
            FROM feed_votes v JOIN feed_posts p ON p.id = v.post_id
           WHERE v.post_id = ? AND v.user_id = ?`,
       )
       .bind(postId, userId)
-      .first<{ value: string; applied: string | null; target_user_id: string; status: string; archived_at: number | null }>();
-    // I post vecchi (votazioni chiuse) e quelli di prima dell'azzeramento non toccano più l'aura.
-    if (!row || row.status !== "open" || row.archived_at !== null) return true;
+      .first<{ value: string; applied: string | null; target_user_id: string; status: string; archived_at: number | null; season_closed_at: number | null }>();
+    // I post vecchi (votazioni chiuse), quelli di prima dell'azzeramento e quelli di una stagione finita
+    // (dalla 2.27.0) non toccano più l'aura.
+    if (!row || row.status !== "open" || row.archived_at !== null || row.season_closed_at !== null) return true;
     const delta = BigInt(row.value) - BigInt(row.applied ?? "0");
     const stmts: D1PreparedStatement[] = [
       guard(db, "EXISTS (SELECT 1 FROM feed_votes WHERE post_id = ? AND user_id = ? AND value = ? AND applied IS ?)", postId, userId, row.value, row.applied),
+      seasonOpenGuard(db, postId),
     ];
     if (delta !== 0n) {
       stmts.push(
@@ -100,13 +110,13 @@ async function applyShares(db: D1Database, postId: string, voterId: string, now:
       .prepare(
         `SELECT s.user_id, s.value, s.applied
            FROM feed_vote_shares s JOIN feed_posts p ON p.id = s.post_id
-          WHERE s.post_id = ? AND s.voter_id = ? AND p.status = 'open' AND p.archived_at IS NULL
+          WHERE s.post_id = ? AND s.voter_id = ? AND p.status = 'open' AND p.archived_at IS NULL AND p.season_closed_at IS NULL
             AND (s.applied IS NOT s.value OR s.value = '0')`,
       )
       .bind(postId, voterId)
       .all<{ user_id: string; value: string; applied: string | null }>();
     if (rows.length === 0) return true;
-    const stmts: D1PreparedStatement[] = [];
+    const stmts: D1PreparedStatement[] = [seasonOpenGuard(db, postId)];
     for (const row of rows) {
       const delta = BigInt(row.value) - BigInt(row.applied ?? "0");
       stmts.push(
@@ -160,7 +170,7 @@ export async function applyPendingContributions(db: D1Database, limit = 300) {
     .prepare(
       // CROSS JOIN: si parte dalle sole aggiunte in sospeso (indice parziale, migrazione 0022), non da tutti i post aperti
       `SELECT v.post_id, v.user_id FROM feed_votes v CROSS JOIN feed_posts p ON p.id = v.post_id
-        WHERE p.status = 'open' AND p.archived_at IS NULL AND v.applied IS NOT v.value
+        WHERE p.status = 'open' AND p.archived_at IS NULL AND p.season_closed_at IS NULL AND v.applied IS NOT v.value
         ORDER BY v.updated_at LIMIT ?`,
     )
     .bind(limit)
@@ -169,7 +179,7 @@ export async function applyPendingContributions(db: D1Database, limit = 300) {
     .prepare(
       `SELECT s.post_id, s.voter_id AS user_id FROM feed_vote_shares s CROSS JOIN feed_posts p ON p.id = s.post_id
         WHERE s.rowid IN (SELECT rowid FROM feed_vote_shares WHERE applied IS NOT value OR value = '0')
-          AND p.status = 'open' AND p.archived_at IS NULL
+          AND p.status = 'open' AND p.archived_at IS NULL AND p.season_closed_at IS NULL
         GROUP BY s.post_id, s.voter_id ORDER BY MIN(s.updated_at) LIMIT ?`,
     )
     .bind(limit)

@@ -1,7 +1,8 @@
 import { useMemo, useState } from "react";
 import { Link, Navigate, useLocation, useParams, useSearchParams } from "react-router";
 import { formatFull } from "../../shared/aura";
-import type { UserProfile } from "../../shared/types";
+import { tierInfo } from "../../shared/seasons";
+import type { Trophy, UserProfile } from "../../shared/types";
 import { useFriendAction } from "../api/friends";
 import { useBlock } from "../api/reports";
 import { useFeed } from "../api/posts";
@@ -168,6 +169,40 @@ function PrivateNotice({ p, first }: { p: UserProfile; first: string }) {
   );
 }
 
+/**
+ * Trofei delle stagioni finite (dalla 2.27.0): una medaglia per ogni stagione chiusa in una fascia, la più recente
+ * per prima. Sono pubblici come l'aura: si vedono anche nei profili privati.
+ */
+function Trophies({ trophies }: { trophies: Trophy[] }) {
+  if (trophies.length === 0) return null;
+  return (
+    <ul className="mt-4 flex gap-2 overflow-x-auto pb-1" aria-label="Trofei delle stagioni">
+      {trophies.map((t) => {
+        const info = tierInfo(t.tier);
+        return (
+          <li
+            key={t.season.id}
+            className="flex shrink-0 items-center gap-2 rounded-2xl bg-white/10 py-1.5 pr-3 pl-2"
+            title={`${info.label} · ${formatFull(t.aura, true)}`}
+          >
+            <span className="text-[1.375rem] leading-none" aria-hidden>
+              {info.emoji}
+            </span>
+            <span className="text-sm leading-tight">
+              <span className="block font-bold" style={{ color: info.color === "#a1a1aa" ? "#d4d4d8" : undefined }}>
+                {info.label}
+              </span>
+              <span className="block text-white/75">
+                {t.season.emoji} {t.season.name}
+              </span>
+            </span>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
 /** Il riquadro scuro: chi è, l'aura, i numeri e l'azione principale. */
 function ProfileHero({ p, first, onTab }: { p: UserProfile; first: string; onTab: (t: Tab) => void }) {
   // una frase a caso della fascia giusta, scelta una volta per profilo (dalla 1.8.1); cambia solo se cambia l'aura
@@ -195,10 +230,10 @@ function ProfileHero({ p, first, onTab }: { p: UserProfile; first: string; onTab
             aria-label={`Ingrandisci la foto di ${p.user.displayName}`}
             className="shrink-0 rounded-full transition-transform duration-300 ease-spring active:scale-95"
           >
-            <Avatar user={p.user} size={84} className="ring-4 ring-white/15" />
+            <Avatar user={p.user} size={84} frame={p.frame} className="ring-4 ring-white/15" />
           </button>
         ) : (
-          <Avatar user={p.user} size={84} className="ring-4 ring-white/15" />
+          <Avatar user={p.user} size={84} frame={p.frame} className="ring-4 ring-white/15" />
         )}
         {photoOpen && p.user.avatarUrl && <MediaViewer items={[{ src: p.user.avatarUrl, alt: `Foto di ${p.user.displayName}` }]} onClose={() => setPhotoOpen(false)} />}
         <div className="min-w-0">
@@ -216,6 +251,8 @@ function ProfileHero({ p, first, onTab }: { p: UserProfile; first: string; onTab
         <AuraNumber value={p.aura} signed colored className={cx(heroNumberClass, "mt-1")} />
         <p className="mt-1.5 text-[0.9375rem] leading-snug text-white/80">{phrase}</p>
       </div>
+
+      <Trophies trophies={p.trophies ?? []} />
 
       <div className={cx("mt-5 grid gap-2", isMe ? "grid-cols-3" : "grid-cols-2")}>
         {p.isPrivate ? (

@@ -1,8 +1,10 @@
 import { randomAuraPhrase } from "@shared/auraPhrases";
-import type { UserProfile } from "@shared/types";
+import { formatFull } from "@shared/aura";
+import { tierInfo } from "@shared/seasons";
+import type { Trophy, UserProfile } from "@shared/types";
 import { router } from "expo-router";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Alert, Animated, Pressable, View } from "react-native";
+import { Alert, Animated, Pressable, ScrollView, View } from "react-native";
 import { AuraChart } from "./aura-chart";
 import { ArchiveIcon, BlockIcon, ChevronRightIcon, FlagIcon } from "./icons";
 import { QuietButton, ReportSheet } from "./report-sheet";
@@ -18,6 +20,32 @@ import { useBlock } from "@/lib/reports";
 import { font, hero, useColors } from "@/theme/colors";
 
 export type ProfileTab = "su" | "scritti" | "aura";
+
+/** Trofei delle stagioni finite (dall'app 0.23.0), come nella webapp: una medaglia per stagione, la più recente prima. */
+function Trophies({ trophies }: { trophies: Trophy[] }) {
+  if (trophies.length === 0) return null;
+  return (
+    <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginTop: 16 }} contentContainerStyle={{ gap: 8 }} accessibilityLabel="Trofei delle stagioni">
+      {trophies.map((t) => {
+        const info = tierInfo(t.tier);
+        return (
+          <View
+            key={t.season.id}
+            accessible
+            accessibilityLabel={`${info.label}, ${t.season.name}, ${formatFull(t.aura, true)}`}
+            style={{ flexDirection: "row", alignItems: "center", gap: 8, borderRadius: 16, backgroundColor: hero.tile, paddingVertical: 6, paddingLeft: 8, paddingRight: 12 }}
+          >
+            <Txt style={{ fontSize: 22, lineHeight: 26 }}>{info.emoji}</Txt>
+            <View>
+              <Txt style={{ fontSize: 14, fontWeight: "700", color: t.tier === "silver" ? "#d4d4d8" : "#fff" }}>{info.label}</Txt>
+              <Txt style={{ fontSize: 14, color: hero.muted }}>{`${t.season.emoji} ${t.season.name}`}</Txt>
+            </View>
+          </View>
+        );
+      })}
+    </ScrollView>
+  );
+}
 
 /**
  * Il contenuto del profilo, come ProfileView della webapp: il riquadro scuro, poi «Su …», «Fatti da te» (solo nel tuo; era «Scritti» fino alla 0.13.5)
@@ -88,7 +116,8 @@ function ProfileHero({ p, first, onTab }: { p: UserProfile; first: string; onTab
   }
 
   const avatar = (
-    <View style={{ borderRadius: 46, borderWidth: 4, borderColor: "rgba(255, 255, 255, 0.15)" }}>
+    // la cornice della fascia della stagione scorsa (dall'app 0.23.0) prende il posto dell'anello chiaro
+    <View style={{ borderRadius: 46, borderWidth: 4, borderColor: p.frame ? tierInfo(p.frame).color : "rgba(255, 255, 255, 0.15)" }}>
       <Avatar user={p.user} size={84} />
     </View>
   );
@@ -119,6 +148,8 @@ function ProfileHero({ p, first, onTab }: { p: UserProfile; first: string; onTab
         <AuraNumber value={p.aura} up={hero.upInk} down={hero.downInk} style={{ marginTop: 4, fontSize: 60, lineHeight: 64, letterSpacing: -2.1 }} />
         <Txt style={{ marginTop: 6, color: "rgba(255, 255, 255, 0.8)", fontSize: 15, lineHeight: 20 }}>{phrase}</Txt>
       </View>
+
+      <Trophies trophies={p.trophies ?? []} />
 
       <View style={{ marginTop: 20, flexDirection: "row", gap: 8 }}>
         {stat(p.postsAboutCount, "post", p.isPrivate ? undefined : () => onTab("su"))}

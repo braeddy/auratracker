@@ -16,11 +16,13 @@ import { feedRoutes, postRoutes } from "./routes/posts";
 import { commentRoutes, postSocialRoutes } from "./routes/social";
 import { friendRoutes, userRoutes } from "./routes/friends";
 import { leaderboardRoutes, statsRoutes, userProfileRoutes } from "./routes/stats";
+import { seasonRoutes } from "./routes/seasons";
 import { reportRoutes } from "./routes/reports";
 import { flushPush } from "./services/push";
 import { deleteCloseFriendsPosts } from "./services/postDelete";
 import { cleanupOrphanUploads } from "./services/uploads";
 import { applyPendingContributions } from "./services/contributions";
+import { runSeasons } from "./services/season";
 import {
   DAILY_SUMMARY_CRON,
   ensureBotSetup,
@@ -125,6 +127,7 @@ app.route("/push", pushRoutes);
 app.route("/users", userRoutes);
 app.route("/users", userProfileRoutes);
 app.route("/leaderboard", leaderboardRoutes);
+app.route("/seasons", seasonRoutes);
 app.route("/friends", friendRoutes);
 app.route("/feed", feedRoutes);
 app.route("/reports", reportRoutes);
@@ -152,6 +155,9 @@ export default {
         const now = Date.now();
         // Aggiunte di aura non ancora sommate (per es. i voti dei post vecchi rimasti aperti alla 0009).
         const applied = await applyPendingContributions(env.DB);
+        // Fine della stagione (dalla 2.27.0): risultati, post chiusi, aura a 0; poi bilanci e push.
+        const closedSeason = await runSeasons(env, now);
+        if (closedSeason !== null) console.log(`Cron: stagione ${closedSeason} chiusa`);
         await env.DB.batch([
           env.DB.prepare("DELETE FROM sessions WHERE expires_at <= ?").bind(now),
           env.DB.prepare("DELETE FROM login_attempts WHERE window_start <= ?").bind(now - 24 * 60 * 60 * 1000),

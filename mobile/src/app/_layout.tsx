@@ -59,6 +59,8 @@ function RootStack() {
           <Stack.Screen name="p/[id]" />
           {/* il profilo di un'altra persona, anche lui sopra le schede */}
           <Stack.Screen name="u/[id]" />
+          {/* bilancio di fine stagione (dall'app 0.23.0): a tutto schermo, come le storie */}
+          <Stack.Screen name="stagione/[id]" options={{ presentation: "fullScreenModal", animation: "fade_from_bottom", statusBarStyle: "light" }} />
           {/* le notifiche, dalla campanella */}
           <Stack.Screen name="notifiche" />
           {/* il nuovo post, senza la barra in basso (come nella webapp) */}

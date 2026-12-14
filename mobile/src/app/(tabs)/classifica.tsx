@@ -1,16 +1,20 @@
 import { splitLeaderboard } from "@shared/leaderboard";
+import { endsInLabel, tierInfo } from "@shared/seasons";
 import type { LeaderboardEntry } from "@shared/types";
 import { useQueryClient } from "@tanstack/react-query";
-import { router } from "expo-router";
-import { useState } from "react";
-import { Pressable, ScrollView, View } from "react-native";
+import { router, useScrollToTop } from "expo-router";
+import { useEffect, useRef, useState } from "react";
+import { Pressable, ScrollView, View, type ScrollViewInstance } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { ArrowDownIcon, ArrowUpIcon } from "@/components/icons";
 import { AuraNumber } from "@/components/post-card";
 import { Avatar, EmptyState, ErrorBox, heroSurface, Section, Spinner, TOP_BAR_HEIGHT, TopBar, Txt, useTabBarSpace } from "@/components/ui";
 import { useCurrentUser } from "@/lib/auth";
 import { useOpenProfile } from "@/lib/profile-link";
+import { useSeasonStatus } from "@/lib/seasons";
 import { useLeaderboard } from "@/lib/stats";
+import { useNow } from "@/lib/time";
+import { onTabRefresh } from "@/lib/home-refresh";
 import { usePullRefresh } from "@/lib/use-pull-refresh";
 import { hero, useColors } from "@/theme/colors";
 
@@ -58,7 +62,7 @@ function Row({ e, first, badge }: { e: LeaderboardEntry; first: boolean; badge?:
       })}
     >
       <Txt style={{ width: 28, textAlign: "center", fontSize: 18, fontWeight: "800", color: c.muted, fontVariant: ["tabular-nums"] }}>{badge ? badge.emoji : e.rank}</Txt>
-      <Avatar user={e.user} size={40} />
+      <Avatar user={e.user} size={40} frame={e.frame} />
       <View style={{ flex: 1, minWidth: 0 }}>
         <Txt numberOfLines={1} style={{ fontWeight: "600" }}>
           {e.user.displayName}
@@ -87,6 +91,29 @@ const WORST = [
   { emoji: "💀", label: "Ultimo posto" },
 ];
 
+/** La stagione in corso in cima al podio (dall'app 0.23.0): nome e quanto manca; nell'ultima settimana si colora. */
+function SeasonLine() {
+  const status = useSeasonStatus();
+  const now = useNow();
+  if (!status.data) return null;
+  const { season, finalWeek } = status.data;
+  return (
+    <View style={{ marginBottom: 12, flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 12 }}>
+      <Txt style={{ color: "#fff", fontSize: 14, fontWeight: "600" }}>{`${season.emoji} ${season.name}`}</Txt>
+      {season.endsAt !== null ? (
+        <Txt
+          style={[
+            { fontSize: 14, fontWeight: "600", color: finalWeek ? "#fff" : hero.muted },
+            finalWeek ? { backgroundColor: "#ff7a45", borderRadius: 999, paddingHorizontal: 10, paddingVertical: 2, overflow: "hidden" } : null,
+          ]}
+        >
+          {`${finalWeek ? "🔥 " : ""}${endsInLabel(season.endsAt, now)}`}
+        </Txt>
+      ) : null}
+    </View>
+  );
+}
+
 /** Il podio nel riquadro scuro: secondo, primo, terzo, ognuno in una sua tessera; in alto la tua posizione. */
 function Podium({ podium, myRank, total }: { podium: LeaderboardEntry[]; myRank?: number; total: number }) {
   const c = useColors();
@@ -94,6 +121,7 @@ function Podium({ podium, myRank, total }: { podium: LeaderboardEntry[]; myRank?
   const openProfile = useOpenProfile();
   return (
     <View style={[heroSurface, { marginBottom: 24 }]}>
+      <SeasonLine />
       <View style={{ flexDirection: "row", alignItems: "baseline", justifyContent: "space-between", gap: 12 }}>
         <Txt style={{ color: hero.muted }}>Il podio</Txt>
         {myRank !== undefined ? <Txt style={{ fontSize: 14, fontWeight: "600", color: hero.muted }}>{`Tu sei ${myRank}° su ${total}`}</Txt> : null}
@@ -121,7 +149,15 @@ function Podium({ podium, myRank, total }: { podium: LeaderboardEntry[]; myRank?
               })}
             >
               <Txt style={{ fontSize: first ? 28 : 22, lineHeight: first ? 32 : 26 }}>{medal}</Txt>
-              <View style={{ marginTop: 8, borderRadius: avatar, borderWidth: 4, borderColor: first ? c.brandLight : "rgba(255, 255, 255, 0.2)" }}>
+              <View
+                style={{
+                  marginTop: 8,
+                  borderRadius: avatar,
+                  borderWidth: 4,
+                  // la cornice della fascia della stagione scorsa (dall'app 0.23.0) prende il posto dell'anello
+                  borderColor: e.frame ? tierInfo(e.frame).color : first ? c.brandLight : "rgba(255, 255, 255, 0.2)",
+                }}
+              >
                 <Avatar user={e.user} size={avatar} />
               </View>
               <Txt numberOfLines={1} style={{ marginTop: 8, color: "#fff", fontWeight: "600" }}>
@@ -150,7 +186,11 @@ export default function LeaderboardScreen() {
   const lb = useLeaderboard();
   const [scrolled, setScrolled] = useState(false);
   const top = insets.top + TOP_BAR_HEIGHT;
-  const { refreshControl, scrollProps } = usePullRefresh(() => qc.refetchQueries({ queryKey: ["leaderboard"] }), top);
+  const { refresh, refreshControl, scrollProps } = usePullRefresh(() => qc.refetchQueries({ queryKey: ["leaderboard"] }), top);
+  // tocco su «Classifica» quando sei già qui: torna in cima e aggiorna, come la Home (dalla 0.23.0)
+  const scroller = useRef<ScrollViewInstance>(null);
+  useScrollToTop(scroller);
+  useEffect(() => onTabRefresh("classifica", () => void refresh()), [refresh]);
   const alone = lb.data !== undefined && lb.data.length <= 1;
   const parts = lb.data ? splitLeaderboard(lb.data) : null;
   const myRank = lb.data?.find((e) => e.user.id === me.id)?.rank;
@@ -158,6 +198,7 @@ export default function LeaderboardScreen() {
   return (
     <View style={{ flex: 1 }}>
       <ScrollView
+        ref={scroller}
         contentContainerStyle={{ paddingTop: top + 8, paddingHorizontal: 16, paddingBottom: tabBarSpace + 16 }}
         scrollIndicatorInsets={{ top: TOP_BAR_HEIGHT, bottom: tabBarSpace }}
         refreshControl={refreshControl}
@@ -199,7 +240,7 @@ export default function LeaderboardScreen() {
                 </View>
               </Section>
             ) : null}
-            <Txt style={{ paddingHorizontal: 4, fontSize: 14, color: c.muted }}>Tu e tutti i tuoi amici, per aura totale. Le frecce confrontano con 7 giorni fa.</Txt>
+            <Txt style={{ paddingHorizontal: 4, fontSize: 14, color: c.muted }}>Tu e tutti i tuoi amici, per l'aura di questa stagione. Le frecce confrontano con 7 giorni fa; la cornice intorno alla foto è la fascia della stagione scorsa.</Txt>
           </>
         ) : null}
       </ScrollView>

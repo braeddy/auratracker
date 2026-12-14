@@ -88,13 +88,22 @@ function useNav(pathname: string, friendRequests?: number) {
 /**
  * Toccando «Home» si torna in cima e il feed si ricarica (anche se sei già nella Home).
  * Da un'altra pagina il link porta comunque alla Home, già in alto.
+ * Dalla 2.27.0 lo stesso per Amici, Classifica e Profilo: toccando la scheda in cui sei già
+ * la pagina torna in cima e i suoi dati si ricaricano.
  */
-function useHomeTap() {
+function useTabTap() {
   const qc = useQueryClient();
   return (e: MouseEvent, to: string) => {
-    if (to !== "/") return;
-    window.scrollTo({ top: 0, behavior: window.scrollY > 0 && location.pathname === "/" ? "smooth" : "auto" });
-    if (location.pathname === "/") {
+    const here = location.pathname === to;
+    if (to !== "/") {
+      if (!here) return;
+      e.preventDefault();
+      window.scrollTo({ top: 0, behavior: "smooth" });
+      void qc.refetchQueries({ type: "active" });
+      return;
+    }
+    window.scrollTo({ top: 0, behavior: window.scrollY > 0 && here ? "smooth" : "auto" });
+    if (here) {
       // già nella Home: aggiorna con la stessa rotellina del «tira giù» (la ascolta usePullToRefresh)
       e.preventDefault();
       window.dispatchEvent(new Event(HOME_REFRESH_EVENT));
@@ -122,7 +131,7 @@ function TabBar() {
   const requests = useFriends().data?.incoming.length;
   const { pathname } = useLocation();
   const nav = useNav(pathname, requests);
-  const onHomeTap = useHomeTap();
+  const onTabTap = useTabTap();
   if (isComposer(pathname)) return null;
   return (
     <>
@@ -143,7 +152,7 @@ function TabBar() {
             <li key={to} className="relative flex-1">
               <NavLink
                 to={to}
-                onClick={(e) => onHomeTap(e, to)}
+                onClick={(e) => onTabTap(e, to)}
                 aria-current={i === nav.active ? "page" : undefined}
                 className={cx(
                   "flex h-[56px] flex-col items-center justify-center gap-0.5 rounded-full text-[11px] font-semibold tracking-[-0.01em]",
@@ -173,11 +182,11 @@ function TabBar() {
 
 function SideLink({ item, active }: { item: NavItem; active: boolean }) {
   const { to, label, Icon, badge, badgeLabel } = item;
-  const onHomeTap = useHomeTap();
+  const onTabTap = useTabTap();
   return (
     <NavLink
       to={to}
-      onClick={(e) => onHomeTap(e, to)}
+      onClick={(e) => onTabTap(e, to)}
       aria-current={active ? "page" : undefined}
       className={cx("flex h-12 items-center gap-3 rounded-full px-4 font-semibold", active ? "bg-ink/[.07] text-brand-ink" : "hover:bg-ink/[.05]")}
     >

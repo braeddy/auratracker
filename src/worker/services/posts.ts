@@ -73,6 +73,8 @@ interface PostRow {
   status: PostStatus;
   created_at: number;
   archived_at: number | null;
+  /** Fine della stagione del post (dalla 2.27.0): l'aura non si dà più. */
+  season_closed_at: number | null;
   hidden_at: number | null;
   awaiting_at: number | null;
   edited_at: number | null;
@@ -100,7 +102,7 @@ interface PostRow {
 // votes_agg: quante persone hanno dato aura e il totale in un solo passaggio sui voti («n:totale»). Dalla 2.22.1:
 // prima erano due sottoquery che leggevano due volte le stesse righe (un terzo delle righe lette dal feed).
 const POST_SELECT = `
-  SELECT p.id, p.body, p.image_key, p.proposed_value, p.status, p.created_at, p.archived_at, p.hidden_at, p.awaiting_at, p.edited_at,
+  SELECT p.id, p.body, p.image_key, p.proposed_value, p.status, p.created_at, p.archived_at, p.hidden_at, p.awaiting_at, p.edited_at, p.season_closed_at,
          p.result_avg, p.result_voters, p.result_min, p.result_max,
          a.id AS a_id, a.username AS a_username, a.display_name AS a_display_name, a.avatar_key AS a_avatar_key,
          t.id AS t_id, t.username AS t_username, t.display_name AS t_display_name, t.avatar_key AS t_avatar_key,
@@ -142,10 +144,11 @@ function serialize(r: PostRow, reactions: ReactionCount[], extra: ExtraPerson[],
     auraTotal: open ? givenTotal || "0" : (r.result_avg ?? "0"),
     giversCount: open ? giversCount : (r.result_voters ?? giversCount),
     myAura: r.my_vote,
-    canGive: open && r.archived_at === null && r.hidden_at === null && r.awaiting_at === null && recipientIds.length > 0,
+    canGive: open && r.archived_at === null && r.season_closed_at === null && r.hidden_at === null && r.awaiting_at === null && recipientIds.length > 0,
     awaiting,
     canRemoveMedia: r.awaiting_at === null && r.archived_at === null && (!!r.am_person || r.a_id === meId) && (r.image_key !== null || extraMedia.length > 0),
     archived: r.archived_at !== null,
+    seasonClosed: r.season_closed_at !== null,
     hidden: r.hidden_at !== null,
     editedAt: r.edited_at,
     result:
@@ -272,9 +275,9 @@ export async function getPost(db: D1Database, meId: string, postId: string): Pro
 /** Il post esiste e l'utente può vederlo, altrimenti 404 (non diciamo se esiste). */
 export async function requireVisiblePost(db: D1Database, meId: string, postId: string) {
   const row = await db
-    .prepare(`SELECT p.id, p.author_id, p.target_user_id, p.status, p.archived_at, p.hidden_at, p.awaiting_at, p.image_key, p.body FROM feed_posts p WHERE p.id = ?2 AND ${VISIBLE_SQL}`)
+    .prepare(`SELECT p.id, p.author_id, p.target_user_id, p.status, p.archived_at, p.season_closed_at, p.hidden_at, p.awaiting_at, p.image_key, p.body FROM feed_posts p WHERE p.id = ?2 AND ${VISIBLE_SQL}`)
     .bind(meId, postId)
-    .first<{ id: string; author_id: string; target_user_id: string; status: PostStatus; archived_at: number | null; hidden_at: number | null; awaiting_at: number | null; image_key: string | null; body: string }>();
+    .first<{ id: string; author_id: string; target_user_id: string; status: PostStatus; archived_at: number | null; season_closed_at: number | null; hidden_at: number | null; awaiting_at: number | null; image_key: string | null; body: string }>();
   if (!row) throw new ApiError("NOT_FOUND", "Post non trovato.");
   return row;
 }

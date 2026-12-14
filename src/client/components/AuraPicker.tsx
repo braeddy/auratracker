@@ -35,7 +35,8 @@ const PRESETS: Array<[label: string, value: string]> = [
 /**
  * Scelta dell'aura nel nuovo post (dalla 1.7.2, «proposta C»): prima la direzione con due pulsanti
  * con le parole, verde e rosso, poi la cifra con un tocco su quelle pronte. Il numero grande al centro
- * è un campo: toccandolo si scrive a mano (anche 1k o 0,5k; un «-» scritto all'inizio sceglie «Togli»).
+ * è un campo: toccandolo si scrive a mano (dalla 2.27.0 col tastierino numerico, come per un numero di telefono:
+ * la direzione la scelgono i pulsanti; incollando valgono ancora 1k o un «-» iniziale, che sceglie «Togli»).
  * Massimo ±1.000. Il valore esce sempre come stringa intera esatta.
  * Dalla 1.8.2 è lo stesso anche per dare o cambiare l'aura nel feed e nella pagina del post
  * (prima c'era `VoteInput`, con +/− e otto cifre); `initial` è l'aggiunta già data.
@@ -102,7 +103,8 @@ export function AuraPicker({ onChange, initial }: { onChange: (parsed: VoteParse
           value={text}
           onChange={(e) => update({ text: e.target.value })}
           placeholder="0"
-          inputMode="decimal"
+          inputMode="numeric"
+          pattern="[0-9]*"
           enterKeyHint="done"
           {...noAutofill}
           autoCorrect="off"

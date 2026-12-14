@@ -1,6 +1,20 @@
 /** Novità dell'app, dalla più recente. Aggiornare insieme alla "version" in package.json. */
 export const CHANGELOG: Array<{ version: string; date: string; items: string[] }> = [
   {
+    version: "2.27.0",
+    date: "2026-12-14",
+    items: [
+      "🍂 Arrivano le stagioni: l'anno è diviso in 4 e ogni stagione finisce a mezzanotte del 1° gennaio, aprile, luglio e ottobre. Poi l'aura di tutti riparte da zero. La prima, Autunno 2026, finisce a Capodanno.",
+      "🏆 A fine stagione si vince una fascia: 🥉 Bronzo da +1K, 🥈 Argento da +5K, 🥇 Oro da +15K, 💎 Diamante da +40K (e 💀 Maledetto sotto −5K). Resta per sempre come trofeo nel profilo, e fino alla stagione dopo come cornice intorno alla foto.",
+      "🎁 Il bilancio della stagione, a schermate come le storie: la tua aura, la fascia, il tuo posto tra gli amici (lo vedi solo tu), il momento migliore e quello da dimenticare, chi ti ha dato più aura. Tocca a destra per andare avanti, a sinistra per tornare indietro.",
+      "📖 Anche il tutorial «Come funziona» ora è a schermate come le storie.",
+      "🔢 Per scrivere a mano quanta aura dare si apre il tastierino numerico, come per un numero di telefono.",
+      "⬆️ Toccando Amici, Classifica o Profilo quando ci sei già, la pagina torna in cima e si aggiorna, come la Home.",
+      "🔥 In Classifica vedi quanto manca alla fine; nell'ultima settimana te lo ricorda anche la Home.",
+      "🏁 I post di una stagione finita restano, ma la loro aura non si cambia più.",
+    ],
+  },
+  {
     version: "2.26.0",
     date: "2026-12-13",
     items: [

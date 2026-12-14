@@ -122,6 +122,8 @@ export function AuraSummary({ post }: { post: Post }) {
       >
         {post.archived && post.status === "open"
           ? `da ${post.giversCount} ${post.giversCount === 1 ? "amico" : "amici"} · ricordo`
+          : post.seasonClosed && post.status === "open"
+          ? `da ${post.giversCount} ${post.giversCount === 1 ? "amico" : "amici"} · stagione finita`
           : post.status === "closed"
           ? `media di ${post.giversCount} voti (prima della 1.0)`
           : post.giversCount === 0
@@ -141,6 +143,10 @@ export function GiveArea({ post, primary = false }: { post: Post; primary?: bool
     return <p className="text-sm text-muted">📦 Ricordo di prima dell'azzeramento: quest'aura non conta più e non se ne può dare.</p>;
   }
   if (post.status !== "open") return null;
+  // Post di una stagione finita (dalla 2.27.0): si vede, ma l'aura è già nei risultati della stagione.
+  if (post.seasonClosed) {
+    return <p className="text-sm text-muted">🏁 Post di una stagione finita: quest'aura è nei risultati della stagione e non si può più cambiare.</p>;
+  }
   // Archiviato dall'autore (dalla 2.19.0) o in attesa del sì sulle foto (dalla 2.23.0): lo spiega già il riquadro.
   if (post.hidden || post.awaiting) return null;
   if (!post.canGive) {

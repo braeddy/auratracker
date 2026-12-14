@@ -187,8 +187,10 @@ export function openPushUrl(url: string | null) {
   const u = new URL(url ?? "/notifiche", "https://auratracker.it");
   const post = u.searchParams.get("post");
   const page = /^\/p\/([\w-]+)$/.exec(u.pathname);
+  const season = /^\/stagione\/(\d+)$/.exec(u.pathname);
   if (u.pathname === "/" && post) router.dismissTo({ pathname: "/", params: { post } });
   else if (page) router.push(`/p/${page[1]}`);
+  else if (season) router.push(`/stagione/${season[1]}`);
   else if (u.pathname === "/amici") router.navigate("/amici");
   else if (u.pathname === "/impostazioni") router.push("/impostazioni?tab=notifiche");
   else router.push("/notifiche");

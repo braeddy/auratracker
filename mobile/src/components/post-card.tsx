@@ -416,7 +416,11 @@ export function AuraSummary({ post }: { post: Post }) {
         <AuraNumber value={post.auraTotal} style={{ fontSize: 28, lineHeight: 35, letterSpacing: -0.7 }} />
       </View>
       <Txt style={{ fontSize: 14, color: c.muted, fontVariant: ["tabular-nums"] }}>
-        {post.giversCount === 0 ? "ancora da nessuno" : `da ${post.giversCount} ${post.giversCount === 1 ? "amico" : "amici"}`}
+        {post.giversCount === 0
+          ? post.seasonClosed
+            ? "nessuno · stagione finita"
+            : "ancora da nessuno"
+          : `da ${post.giversCount} ${post.giversCount === 1 ? "amico" : "amici"}${post.seasonClosed ? " · stagione finita" : ""}`}
       </Txt>
     </View>
   );
@@ -435,6 +439,10 @@ export function GiveArea({ post, primary = false }: { post: Post; primary?: bool
   const [editing, setEditing] = useState(false);
   const give = useGiveAura(post.id);
   if (post.status !== "open") return null;
+  // post di una stagione finita (dall'app 0.23.0): si vede, ma l'aura è già nei risultati della stagione
+  if (post.seasonClosed) {
+    return <Txt style={{ fontSize: 14, color: c.muted }}>🏁 Post di una stagione finita: quest'aura è nei risultati della stagione e non si può più cambiare.</Txt>;
+  }
   // archiviato (dalla 0.14.0) o in attesa del sì sulle foto (dalla 0.19.0): nessuno può dare aura, lo dice il riquadro
   if (post.hidden || post.awaiting) return null;
   if (!post.canGive) {

@@ -7,6 +7,7 @@ import { applyContribution } from "../services/contributions";
 import { areFriends, FRIEND_IDS_SQL } from "../services/friends";
 import { consentNeededFrom, consentRequestStmts, friendsToNotify, goLiveStmts, keysAt, settleAwaitingPost, shareStmts, stripMedia } from "../services/mediaConsent";
 import { deletePost } from "../services/postDelete";
+import { seasonExpired } from "../services/season";
 import {
   decodeCursor,
   encodeCursor,
@@ -176,8 +177,10 @@ async function requireGiver(db: D1Database, meId: string, postId: string) {
   }
   if (post.status !== "open") throw new ApiError("CONFLICT", "Questo post è di prima della versione 1.0: la votazione è conclusa.");
   if (post.archived_at !== null) throw new ApiError("CONFLICT", "Questo post è di prima dell'azzeramento dell'aura: è solo un ricordo.");
+  if (post.season_closed_at !== null) throw new ApiError("CONFLICT", "Questo post è di una stagione finita: l'aura non si può più dare né cambiare.");
   if (post.hidden_at !== null) throw new ApiError("CONFLICT", "Il post è archiviato: rimettilo nel profilo per dare aura.");
   if (post.awaiting_at !== null) throw new ApiError("CONFLICT", "Il post aspetta che le persone approvino foto e video: l'aura si dà quando esce.");
+  if (await seasonExpired(db)) throw new ApiError("CONFLICT", "La stagione è appena finita: tra qualche minuto ne comincia una nuova.");
   let recipients: string[];
   if (multi) {
     const { results } = await db.prepare(FRIEND_IDS_SQL).bind(meId).all<Record<string, string>>();
@@ -295,6 +298,7 @@ postRoutes.patch("/:postId", async (c) => {
   const visible = await requireVisiblePost(c.env.DB, me.id, postId);
   if (visible.author_id !== me.id) throw new ApiError("FORBIDDEN", "Puoi modificare solo i post che hai scritto tu.");
   if (visible.archived_at !== null || visible.status !== "open") throw new ApiError("CONFLICT", "Questo post è di prima dell'azzeramento dell'aura: non si può più modificare.");
+  if (visible.season_closed_at !== null) throw new ApiError("CONFLICT", "Questo post è di una stagione finita: non si può più modificare.");
   if (body === "" && visible.awaiting_at !== null) throw new ApiError("BAD_REQUEST", "Il post aspetta il sì su foto e video: serve un testo, nel caso esca senza.", { body: "Scrivi cosa è successo." });
   if (body === "" && visible.image_key === null) throw new ApiError("BAD_REQUEST", "Scrivi cosa è successo: il post non ha foto né video.", { body: "Scrivi cosa è successo." });
   if (body !== visible.body) {
@@ -380,7 +384,7 @@ export async function pendingVotesCount(db: D1Database, meId: string, now = Date
   const row = await db
     .prepare(
       `SELECT COUNT(*) AS n FROM feed_posts p
-        WHERE p.status = 'open' AND p.archived_at IS NULL AND p.hidden_at IS NULL AND p.awaiting_at IS NULL AND p.audience <> 'close' AND p.created_at > ?2 AND NOT ${personSql("?1")}
+        WHERE p.status = 'open' AND p.archived_at IS NULL AND p.season_closed_at IS NULL AND p.hidden_at IS NULL AND p.awaiting_at IS NULL AND p.audience <> 'close' AND p.created_at > ?2 AND NOT ${personSql("?1")}
           AND ${FRIEND_OF_A_PERSON_SQL}
           AND NOT EXISTS (SELECT 1 FROM feed_votes v WHERE v.post_id = p.id AND v.user_id = ?1)`,
     )

@@ -1,13 +1,14 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
-import { router } from "expo-router";
-import { ScrollView, View } from "react-native";
+import { useEffect, useRef, useState } from "react";
+import { router, useScrollToTop } from "expo-router";
+import { ScrollView, View, type ScrollViewInstance } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { SettingsIcon } from "@/components/icons";
 import { ProfileBody } from "@/components/profile-view";
 import { ErrorBox, RoundButton, Spinner, TOP_BAR_HEIGHT, TopBar, useTabBarSpace } from "@/components/ui";
 import { useCurrentUser } from "@/lib/auth";
 import { useProfile } from "@/lib/feed";
+import { onTabRefresh } from "@/lib/home-refresh";
 import { usePullRefresh } from "@/lib/use-pull-refresh";
 import { useColors } from "@/theme/colors";
 
@@ -24,11 +25,16 @@ export default function ProfileScreen() {
   const profile = useProfile(me.id);
   const [scrolled, setScrolled] = useState(false);
   const top = insets.top + TOP_BAR_HEIGHT;
-  const { refreshControl, scrollProps } = usePullRefresh(() => Promise.all([qc.refetchQueries({ queryKey: ["profile", me.id] }), qc.refetchQueries({ queryKey: ["feed"], type: "active" })]), top);
+  const { refresh, refreshControl, scrollProps } = usePullRefresh(() => Promise.all([qc.refetchQueries({ queryKey: ["profile", me.id] }), qc.refetchQueries({ queryKey: ["feed"], type: "active" })]), top);
+  // tocco su «Profilo» quando sei già qui: torna in cima e aggiorna, come la Home (dalla 0.23.0)
+  const scroller = useRef<ScrollViewInstance>(null);
+  useScrollToTop(scroller);
+  useEffect(() => onTabRefresh("profilo", () => void refresh()), [refresh]);
 
   return (
     <View style={{ flex: 1 }}>
       <ScrollView
+        ref={scroller}
         contentContainerStyle={{ paddingTop: top + 8, paddingHorizontal: 16, paddingBottom: tabBarSpace + 16 }}
         scrollIndicatorInsets={{ top: TOP_BAR_HEIGHT, bottom: tabBarSpace }}
         refreshControl={refreshControl}

@@ -1,5 +1,7 @@
 // Forme delle risposte API. Tutti i valori dell'aura sono stringhe decimali esatte.
 
+import type { SeasonTier } from "./seasons";
+
 export type AuraString = string;
 
 export interface UserPublic {
@@ -102,6 +104,11 @@ export interface Post {
   canGive: boolean;
   /** Post di prima dell'azzeramento dell'aura: un ricordo, non conta più e non si dà più aura. */
   archived: boolean;
+  /**
+   * Post di una stagione già finita (dalla 2.27.0): si vede ancora, ma l'aura non si dà né si cambia più.
+   * Assente nei worker vecchi.
+   */
+  seasonClosed?: boolean;
   /** Archiviato dall'autore (dalla 2.19.0): lo vede solo lui, l'aura resta. Assente nei worker vecchi. */
   hidden?: boolean;
   /** Quando l'autore ha cambiato il testo l'ultima volta (dalla 2.20.0); null se mai. Assente nei worker vecchi. */
@@ -166,6 +173,8 @@ export interface LeaderboardEntry {
   weekAgoAura: AuraString;
   /** Posizione di 7 giorni fa (null se non era ancora nel gruppo, o tra i tuoi amici). */
   weekAgoRank: number | null;
+  /** Fascia della stagione scorsa, per la cornice dell'avatar (dalla 2.27.0). Assente nei worker vecchi. */
+  frame?: SeasonTier | null;
 }
 
 export interface AuraPoint {
@@ -194,6 +203,78 @@ export interface UserProfile {
   history: AuraPoint[];
   bestGain: { postId: string; delta: AuraString } | null;
   worstLoss: { postId: string; delta: AuraString } | null;
+  /** Fascia della stagione scorsa, per la cornice dell'avatar (dalla 2.27.0). Assente nei worker vecchi. */
+  frame?: SeasonTier | null;
+  /** Le fasce delle stagioni finite, dalla più recente (dalla 2.27.0). Le vede chiunque apra il profilo. */
+  trophies?: Trophy[];
+}
+
+// ── Stagioni (dalla 2.27.0) ──────────────────────────────────────────────────────────────────────────
+
+/** Una stagione: «2026-4» = Autunno 2026 (vedi src/shared/seasons.ts). */
+export interface SeasonInfo {
+  id: number;
+  /** «2026-4»; null per le stagioni di prima della 2.27.0, che non erano trimestri. */
+  key: string | null;
+  name: string;
+  emoji: string;
+  startedAt: number;
+  /** null per le stagioni di prima della 2.27.0. */
+  endsAt: number | null;
+}
+
+/** GET /api/seasons/current */
+export interface SeasonStatus {
+  season: SeasonInfo;
+  /** L'ultima settimana: banner nella Home e conto alla rovescia più in vista. */
+  finalWeek: boolean;
+  /** Il bilancio di una stagione finita che non hai ancora aperto. */
+  unseenRecap: SeasonInfo | null;
+}
+
+/** Un trofeo nel profilo: la fascia di una stagione finita. */
+export interface Trophy {
+  season: SeasonInfo;
+  tier: SeasonTier;
+  aura: AuraString;
+}
+
+export interface RecapPost {
+  postId: string;
+  delta: AuraString;
+  /** Inizio del testo, se il post esiste ancora e lo puoi vedere; altrimenti null («post eliminato»). */
+  preview: string | null;
+  /** La prima foto, se c'è e il post è ancora visibile. */
+  imageUrl: string | null;
+}
+
+/** Bilancio di fine stagione (stile Wrapped): lo vede solo chi l'ha ricevuto. */
+export interface SeasonRecap {
+  season: SeasonInfo;
+  aura: AuraString;
+  tier: SeasonTier | null;
+  /** Posizione tra te e i tuoi amici a fine stagione (1 = primo), e quanti eravate. */
+  friendsRank: number;
+  friendsCount: number;
+  /** Aura più alta e più bassa toccata durante la stagione. */
+  peak: AuraString;
+  low: AuraString;
+  /** L'andamento della stagione, al massimo 60 punti. */
+  history: AuraPoint[];
+  /** Quante volte la tua aura si è mossa. */
+  moves: number;
+  bestPost: RecapPost | null;
+  worstPost: RecapPost | null;
+  /** Chi ti ha dato più aura in tutto (somma), e a chi ne hai data di più. */
+  topGiver: { user: UserPublic; total: AuraString } | null;
+  topReceiver: { user: UserPublic; total: AuraString } | null;
+  /** Aura data agli altri in tutto (somma con il segno). */
+  given: AuraString;
+  /** Il giorno (ora italiana, «2026-12-24») in cui hai guadagnato di più. */
+  bestDay: { date: string; delta: AuraString } | null;
+  /** Post su di te e post scritti da te nella stagione. */
+  postsAbout: number;
+  postsWritten: number;
 }
 
 /** Riepilogo per la Home: la tua aura e quante votazioni ti aspettano. */

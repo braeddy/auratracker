@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { FlatList, View, type ListViewToken } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { PostCard } from "@/components/post-card";
+import { SeasonBanner } from "@/components/season-banner";
 import { EmptyState, ErrorBox, Spinner, TOP_BAR_HEIGHT, TopBar, Txt, Wordmark, useTabBarSpace } from "@/components/ui";
 import { useCurrentUser } from "@/lib/auth";
 import { useFeed } from "@/lib/feed";
@@ -78,9 +79,12 @@ export default function HomeScreen() {
           if (feed.hasNextPage && !feed.isFetchingNextPage) void feed.fetchNextPage();
         }}
         ListHeaderComponent={
-          <Txt accessibilityRole="header" style={{ fontSize: 34, lineHeight: 42, fontWeight: "800", letterSpacing: -0.85, paddingBottom: 4 }}>
-            Ciao, {me.displayName.split(" ")[0]}
-          </Txt>
+          <View style={{ gap: 12 }}>
+            <Txt accessibilityRole="header" style={{ fontSize: 34, lineHeight: 42, fontWeight: "800", letterSpacing: -0.85, paddingBottom: 4 }}>
+              Ciao, {me.displayName.split(" ")[0]}
+            </Txt>
+            <SeasonBanner />
+          </View>
         }
         ListEmptyComponent={
           feed.isPending ? (

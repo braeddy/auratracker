@@ -1,16 +1,15 @@
 import { formatFull } from "@shared/aura";
-import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
-import { Animated, Modal, Pressable, View, type StyleProp, type ViewStyle } from "react-native";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { useCallback, useEffect, useState, type ReactNode } from "react";
+import { Modal, View, type StyleProp, type ViewStyle } from "react-native";
 import { useCurrentUser } from "@/lib/auth";
-import { usePrefs } from "@/lib/prefs";
 import { clearTutorialPending, isTutorialPending, onTutorialOpen } from "@/lib/tutorial";
 import { useColors, type Palette } from "@/theme/colors";
-import { BellIcon, CloseIcon, ImageIcon, PlusIcon, SearchIcon } from "./icons";
-import { Avatar, Button, Glass, Txt, Wordmark } from "./ui";
+import { BellIcon, ImageIcon, PlusIcon, SearchIcon } from "./icons";
+import { Story, type StorySlide } from "./story";
+import { Avatar, Button, Txt, Wordmark } from "./ui";
 
 /**
- * Il tutorial a schede, come Tutorial.tsx della webapp: si apre da solo la prima volta dopo la registrazione e si
+ * Il tutorial a schermate come le storie (`Story`, dalla 0.23.0), come Tutorial.tsx della webapp: si apre da solo la prima volta dopo la registrazione e si
  * riapre da «Modifica profilo» → «Come funziona». Le illustrazioni sono piccole schermate finte disegnate con i
  * componenti dell'app. Va montato una volta sola, dove c'è l'utente collegato.
  */
@@ -23,7 +22,7 @@ export function TutorialHost() {
     setOpen(false);
   }, [me.id]);
   return (
-    <Modal visible={open} transparent animationType="fade" onRequestClose={close} statusBarTranslucent>
+    <Modal visible={open} animationType="fade" onRequestClose={close} statusBarTranslucent>
       {open ? <Tutorial firstName={me.displayName.split(" ")[0]!} onClose={close} /> : null}
     </Modal>
   );
@@ -355,86 +354,19 @@ function steps(firstName: string): Step[] {
 }
 
 function Tutorial({ firstName, onClose }: { firstName: string; onClose: () => void }) {
-  const c = useColors();
-  const insets = useSafeAreaInsets();
-  const { reduceMotion } = usePrefs();
   const list = steps(firstName);
-  const [i, setI] = useState(0);
-  const last = i === list.length - 1;
-  const step = list[i]!;
-  const next = () => (last ? onClose() : setI((n) => n + 1));
-  const prev = () => setI((n) => Math.max(0, n - 1));
-  const touch = useRef<{ x: number; y: number } | null>(null);
-  const rise = useRef(new Animated.Value(1)).current;
-
-  // ogni scheda entra salendo un poco (animate-rise-in della webapp)
-  useEffect(() => {
-    if (reduceMotion) return;
-    rise.setValue(0);
-    Animated.spring(rise, { toValue: 1, useNativeDriver: true, speed: 16, bounciness: 6 }).start();
-  }, [i, rise, reduceMotion]);
-
-  return (
-    <View style={{ flex: 1, justifyContent: "flex-end", backgroundColor: "rgba(0,0,0,0.45)", padding: 12, paddingBottom: Math.max(12, insets.bottom) }}>
-      <Pressable style={{ position: "absolute", inset: 0 }} onPress={onClose} accessibilityLabel="Chiudi il tutorial" />
-      <Glass strong radius={32} style={{ width: "100%", maxWidth: 448, alignSelf: "center" }}>
-        <View
-          accessibilityViewIsModal
-          style={{ padding: 16 }}
-          onTouchStart={(e) => (touch.current = { x: e.nativeEvent.pageX, y: e.nativeEvent.pageY })}
-          onTouchEnd={(e) => {
-            const t = touch.current;
-            touch.current = null;
-            if (!t) return;
-            const dx = e.nativeEvent.pageX - t.x;
-            const dy = e.nativeEvent.pageY - t.y;
-            if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.5) (dx < 0 ? next : prev)();
-          }}
-        >
-          <View style={{ marginBottom: 12, flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
-            <Txt accessibilityLiveRegion="polite" style={{ paddingLeft: 4, fontSize: 14, fontWeight: "600", color: c.muted }}>
-              {i + 1} di {list.length}
-            </Txt>
-            <Pressable
-              onPress={onClose}
-              accessibilityRole="button"
-              accessibilityLabel="Chiudi il tutorial"
-              style={({ pressed }) => ({ width: 44, height: 44, borderRadius: 22, alignItems: "center", justifyContent: "center", backgroundColor: pressed ? c.fill : undefined })}
-            >
-              <CloseIcon size={20} color={c.muted} />
-            </Pressable>
-          </View>
-
-          <Animated.View style={{ opacity: rise, transform: [{ translateY: rise.interpolate({ inputRange: [0, 1], outputRange: [12, 0] }) }] }}>
-            {step.art}
-            <Txt accessibilityRole="header" style={{ marginTop: 20, paddingHorizontal: 4, fontSize: 22, lineHeight: 27, fontWeight: "800", letterSpacing: -0.4 }}>
-              {step.title}
-            </Txt>
-            <Txt style={{ marginTop: 8, minHeight: 104, paddingHorizontal: 4, lineHeight: 26, color: c.muted }}>{step.text}</Txt>
-          </Animated.View>
-
-          <View accessibilityRole="tablist" accessibilityLabel="Schede del tutorial" style={{ marginTop: 12, flexDirection: "row", justifyContent: "center", gap: 6 }}>
-            {list.map((s, n) => (
-              <Pressable
-                key={s.title}
-                onPress={() => setI(n)}
-                accessibilityRole="tab"
-                accessibilityState={{ selected: n === i }}
-                accessibilityLabel={`Scheda ${n + 1}: ${s.title}`}
-                hitSlop={8}
-                style={{ height: 24, justifyContent: "center", paddingHorizontal: 2 }}
-              >
-                <View style={{ height: 8, width: n === i ? 24 : 8, borderRadius: 4, backgroundColor: n === i ? c.brand : c.fillStrong }} />
-              </Pressable>
-            ))}
-          </View>
-
-          <View style={{ marginTop: 16, flexDirection: "row", gap: 8 }}>
-            <Button title={i > 0 ? "Indietro" : "Salta"} variant="secondary" onPress={i > 0 ? prev : onClose} style={{ flex: 1 }} />
-            <Button title={last ? "Inizia" : "Avanti"} onPress={next} style={{ flex: 1 }} />
-          </View>
-        </View>
-      </Glass>
-    </View>
-  );
+  const slides: StorySlide[] = list.map((step, n) => ({
+    key: step.title,
+    body: (
+      <>
+        {step.art}
+        <Txt accessibilityRole="header" style={{ marginTop: 24, color: "#fff", fontSize: 28, lineHeight: 33, fontWeight: "800", letterSpacing: -0.5 }}>
+          {step.title}
+        </Txt>
+        <Txt style={{ marginTop: 8, color: "rgba(255, 255, 255, 0.8)", fontSize: 18, lineHeight: 28 }}>{step.text}</Txt>
+        {n === list.length - 1 ? <Button title="Inizia" onPress={onClose} style={{ marginTop: 32 }} /> : null}
+      </>
+    ),
+  }));
+  return <Story slides={slides} label="Come funziona" closeLabel="Chiudi il tutorial" onClose={onClose} onEnd={onClose} />;
 }

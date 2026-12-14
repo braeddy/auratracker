@@ -9,6 +9,19 @@ export const APP_VERSION: string = appJson.expo.version;
  */
 export const APP_CHANGELOG: Array<{ version: string; date: string; items: string[] }> = [
   {
+    version: "0.23.0",
+    date: "2026-12-14",
+    items: [
+      "🍂 Arrivano le stagioni: ogni 3 mesi (a mezzanotte del 1° gennaio, aprile, luglio e ottobre) l'aura di tutti riparte da zero.",
+      "🏆 A fine stagione si vince una fascia, da 🥉 Bronzo a 💎 Diamante (o 💀 Maledetto): trofeo nel profilo e cornice intorno alla foto.",
+      "🎁 Il bilancio della stagione a schermate, come le storie: si apre dalla Home o dalla notifica. Tocca a destra per andare avanti, a sinistra per tornare indietro.",
+      "📖 Anche il tutorial «Come funziona» ora è a schermate come le storie.",
+      "🔢 Per scrivere a mano quanta aura dare si apre il tastierino numerico, come per un numero di telefono.",
+      "⬆️ Toccando Amici, Classifica o Profilo quando ci sei già, la pagina torna in cima e si aggiorna, come la Home.",
+      "🔥 In Classifica vedi quanto manca alla fine della stagione.",
+    ],
+  },
+  {
     version: "0.22.0",
     date: "2026-12-13",
     items: [

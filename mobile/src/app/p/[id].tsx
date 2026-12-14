@@ -196,7 +196,7 @@ export default function PostScreen() {
   }
 
   const canEdit =
-    !!p && p.author.id === me.id && p.status === "open" && !p.archived;
+    !!p && p.author.id === me.id && p.status === "open" && !p.archived && !p.seasonClosed;
   // in attesa del sì sulle foto il testo serve, nel caso il post esca senza (dalla 0.19.0)
   const hasMedia = !!p?.imageUrl && !p.awaiting;
   const draftEmpty = draft !== null && draft.trim() === "" && !hasMedia;

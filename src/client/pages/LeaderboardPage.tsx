@@ -1,6 +1,8 @@
 import { Link } from "react-router";
-import type { LeaderboardEntry } from "../../shared/types";
+import type { LeaderboardEntry, SeasonStatus } from "../../shared/types";
 import { splitLeaderboard } from "../../shared/leaderboard";
+import { endsInLabel } from "../../shared/seasons";
+import { useSeasonStatus } from "../api/seasons";
 import { useLeaderboard } from "../api/stats";
 import { AuraNumber } from "../components/AuraNumber";
 import { Avatar } from "../components/Avatar";
@@ -8,6 +10,7 @@ import { Hero, HeroLabel } from "../components/Hero";
 import { ArrowDownIcon, ArrowUpIcon } from "../components/icons";
 import { EmptyState, ErrorBox, Page, Section, Spinner, TopBar, cx } from "../components/ui";
 import { useCurrentUser } from "../lib/currentUser";
+import { useNow } from "../lib/time";
 
 /**
  * Andamento rispetto a 7 giorni fa, piccolo sotto l'aura: solo la freccia col numero (mai solo il colore),
@@ -36,7 +39,7 @@ function Row({ e, mine, badge }: { e: LeaderboardEntry; mine: boolean; badge?: {
       className={cx("flex min-h-16 items-center gap-3 px-4 py-3 hover:bg-fill/60 active:bg-fill", mine && "bg-brand-soft/60")}
     >
       <span className="w-7 shrink-0 text-center text-lg font-extrabold text-muted tabular-nums">{badge ? <span aria-hidden>{badge.emoji}</span> : e.rank}</span>
-      <Avatar user={e.user} size={40} />
+      <Avatar user={e.user} size={40} frame={e.frame} />
       <span className="min-w-0 flex-1">
         <span className="block truncate font-semibold">
           {e.user.displayName} {mine && <span className="font-normal text-muted">(tu)</span>}
@@ -52,6 +55,28 @@ function Row({ e, mine, badge }: { e: LeaderboardEntry; mine: boolean; badge?: {
         <Trend e={e} />
       </span>
     </Link>
+  );
+}
+
+/**
+ * La stagione in corso in cima al podio (dalla 2.27.0): nome e quanto manca alla fine. Nell'ultima settimana
+ * il conto alla rovescia si colora.
+ */
+function SeasonLine({ status }: { status: SeasonStatus }) {
+  const { season, finalWeek } = status;
+  const now = useNow();
+  return (
+    <p className="mb-3 flex items-center justify-between gap-3 text-sm font-semibold">
+      <span className="text-white">
+        {season.emoji} {season.name}
+      </span>
+      {season.endsAt !== null && (
+        <span className={finalWeek ? "rounded-full bg-hero-warn px-2.5 py-0.5 text-white" : "text-white/75"}>
+          {finalWeek && "🔥 "}
+          {endsInLabel(season.endsAt, now)}
+        </span>
+      )}
+    </p>
   );
 }
 
@@ -78,6 +103,7 @@ export function LeaderboardPage() {
   const alone = lb.data !== undefined && lb.data.length <= 1;
   const parts = lb.data ? splitLeaderboard(lb.data) : null;
   const myRank = lb.data?.find((e) => e.user.id === me.id)?.rank;
+  const status = useSeasonStatus();
 
   return (
     <>
@@ -100,6 +126,7 @@ export function LeaderboardPage() {
         {lb.data && parts && !alone && (
           <>
             <Hero>
+              {status.data && <SeasonLine status={status.data} />}
               <div className="flex items-baseline justify-between gap-3">
                 <HeroLabel>Il podio</HeroLabel>
                 {myRank !== undefined && (
@@ -123,7 +150,7 @@ export function LeaderboardPage() {
                       <span className={cx("leading-none", first ? "text-[1.75rem]" : "text-[1.375rem]")} aria-hidden>
                         {medal}
                       </span>
-                      <Avatar user={e.user} size={avatar} className={cx("mt-2 ring-4", first ? "ring-hero-accent" : "ring-white/20")} />
+                      <Avatar user={e.user} size={avatar} frame={e.frame} className={cx("mt-2 ring-4", first ? "ring-hero-accent" : "ring-white/20")} />
                       <span className="mt-2 w-full truncate font-semibold">
                         {e.user.id === me.id ? "Tu" : e.user.displayName.split(" ")[0]}
                       </span>
@@ -154,7 +181,10 @@ export function LeaderboardPage() {
               </Section>
             )}
 
-            <p className="px-1 text-sm text-muted">Tu e tutti i tuoi amici, per aura totale. Le frecce confrontano con 7 giorni fa.</p>
+            <p className="px-1 text-sm text-muted">
+              Tu e tutti i tuoi amici, per l'aura di questa stagione. Le frecce confrontano con 7 giorni fa; la cornice intorno alla
+              foto è la fascia della stagione scorsa.
+            </p>
           </>
         )}
       </Page>

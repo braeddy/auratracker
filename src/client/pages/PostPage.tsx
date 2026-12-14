@@ -73,7 +73,7 @@ export function PostPage() {
       },
     );
 
-  const canEdit = isAuthor && p.status === "open" && !p.archived;
+  const canEdit = isAuthor && p.status === "open" && !p.archived && !p.seasonClosed;
   // in attesa del sì sulle foto il testo serve, nel caso il post esca senza (dalla 2.23.0)
   const hasMedia = !!p.imageUrl && !p.awaiting;
   const draftEmpty = draft !== null && draft.trim() === "" && !hasMedia;

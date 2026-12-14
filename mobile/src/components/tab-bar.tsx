@@ -3,7 +3,7 @@ import { router } from "expo-router";
 import { useEffect, useRef, useState } from "react";
 import { Animated, Pressable, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { emitHomeRefresh } from "@/lib/home-refresh";
+import { emitTabRefresh } from "@/lib/home-refresh";
 import { usePrefs } from "@/lib/prefs";
 import { font, useColors } from "@/theme/colors";
 import { HomeIcon, PlusIcon, TrophyIcon, UserIcon, UsersIcon } from "./icons";
@@ -49,8 +49,9 @@ export function TabBar({ state, emitter, navigateToTab }: BottomTabBarProps) {
     if (!route) return;
     const focused = current === name;
     const event = emitter.emit({ type: "tabPress", target: route.key, canPreventDefault: true });
-    // Toccando «Home» quando sei già nella Home si torna in cima (useScrollToTop) e il feed si aggiorna.
-    if (focused && name === "(home)") emitHomeRefresh();
+    // Toccando la scheda in cui sei già si torna in cima (useScrollToTop) e la pagina si aggiorna:
+    // prima solo la Home, dalla 0.23.0 anche Amici, Classifica e Profilo.
+    if (focused) emitTabRefresh(name);
     if (!focused && !event.defaultPrevented) navigateToTab(route.key);
   }
 

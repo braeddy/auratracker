@@ -8,7 +8,7 @@ it("le migrazioni creano tutte le tabelle", async () => {
   expect(results.map((r) => r.name)).toEqual([
     "aura_events", "aura_history", "aura_ledger", "aura_seasons", "batch_guard", "close_friends", "comments", "device_push_tokens", "feed_comment_likes", "feed_comments", "feed_post_media", "feed_post_people", "feed_post_voters", "feed_posts", "feed_reactions", "feed_vote_shares", "feed_votes",
     "friend_notifications", "friendships", "group_members", "groups", "kanban_labels", "kanban_task_labels", "kanban_tasks", "login_attempts", "mention_notifications", "monitor_errors", "monitor_state", "notifications", "post_media_consents", "posts", "push_subscriptions",
-    "reactions", "reports", "sessions", "uploads", "user_blocks", "user_notifications", "users", "votes",
+    "reactions", "reports", "season_results", "sessions", "uploads", "user_blocks", "user_notifications", "users", "votes",
   ]);
 });
 

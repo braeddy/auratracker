@@ -1,10 +1,4 @@
-import {
-  useCallback,
-  useEffect,
-  useRef,
-  useState,
-  type ReactNode,
-} from "react";
+import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { formatFull } from "../../shared/aura";
 import { useCurrentUser } from "../lib/currentUser";
@@ -16,17 +10,17 @@ import {
 import { Avatar } from "./Avatar";
 import {
   BellIcon,
-  CloseIcon,
   ImageIcon,
   PlusIcon,
   SearchIcon,
   ShareIcon,
 } from "./icons";
-import { Button, buttonClass, cx } from "./ui";
+import { Story, type StorySlide } from "./Story";
+import { buttonClass, cx } from "./ui";
 import { Wordmark } from "./Wordmark";
 
 /**
- * Tutorial a schede: si apre da solo la prima volta dopo la registrazione e si riapre da
+ * Tutorial a schermate come le storie (`Story`, dalla 2.27.0): si apre da solo la prima volta dopo la registrazione e si riapre da
  * «Modifica profilo» → «Come funziona». Le illustrazioni sono piccole schermate finte disegnate
  * con i componenti dell'app (niente immagini da scaricare: nitide, leggere e giuste anche col tema scuro).
  */
@@ -428,133 +422,41 @@ function Tutorial({
   onClose: () => void;
 }) {
   const list = steps(firstName);
-  const [i, setI] = useState(0);
-  const last = i === list.length - 1;
-  const step = list[i]!;
-  const next = useCallback(
-    () => (last ? onClose() : setI((n) => n + 1)),
-    [last, onClose],
-  );
-  const prev = useCallback(() => setI((n) => Math.max(0, n - 1)), []);
-  const primary = useRef<HTMLButtonElement>(null);
-  const touch = useRef<{ x: number; y: number } | null>(null);
-
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
-      else if (e.key === "ArrowRight") next();
-      else if (e.key === "ArrowLeft") prev();
-    };
-    const overflow = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-    window.addEventListener("keydown", onKey);
-    return () => {
-      document.body.style.overflow = overflow;
-      window.removeEventListener("keydown", onKey);
-    };
-  }, [onClose, next, prev]);
-
-  useEffect(() => primary.current?.focus({ preventScroll: true }), [i]);
-
+  const slides: StorySlide[] = list.map((step, n) => ({
+    key: step.title,
+    body: (
+      <>
+        {step.art}
+        <h2 className="mt-6 text-[1.75rem] leading-tight font-extrabold tracking-[-0.02em] text-white">
+          {step.title}
+        </h2>
+        <p className="mt-2 text-lg leading-relaxed text-white/80">
+          {step.text}
+        </p>
+        {n === list.length - 1 && (
+          <button
+            type="button"
+            className={cx(buttonClass("primary"), "mt-8 w-full")}
+            onClick={(e) => {
+              e.stopPropagation();
+              onClose();
+            }}
+          >
+            Inizia
+          </button>
+        )}
+      </>
+    ),
+  }));
   return createPortal(
-    <div className="animate-fade-in fixed inset-0 z-50 flex items-end justify-center bg-black/45 p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] backdrop-blur-sm sm:items-center">
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="tutorial-title"
-        className="glass-strong animate-rise-in flex max-h-full w-full max-w-md flex-col overflow-y-auto rounded-[2rem] p-4"
-        onTouchStart={(e) =>
-          (touch.current = {
-            x: e.touches[0]!.clientX,
-            y: e.touches[0]!.clientY,
-          })
-        }
-        onTouchEnd={(e) => {
-          const t = touch.current;
-          touch.current = null;
-          if (!t) return;
-          const dx = e.changedTouches[0]!.clientX - t.x;
-          const dy = e.changedTouches[0]!.clientY - t.y;
-          if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.5)
-            (dx < 0 ? next : prev)();
-        }}
-      >
-        <div className="mb-3 flex items-center justify-between">
-          <p
-            className="pl-1 text-sm font-semibold text-muted"
-            aria-live="polite"
-          >
-            {i + 1} di {list.length}
-          </p>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Chiudi il tutorial"
-            className="grid size-11 place-items-center rounded-full text-muted transition-transform duration-300 ease-spring hover:bg-fill active:scale-90"
-          >
-            <CloseIcon className="size-5" />
-          </button>
-        </div>
-
-        <div key={i} className="animate-rise-in">
-          {step.art}
-          <h2
-            id="tutorial-title"
-            className="mt-5 px-1 text-[1.375rem] leading-tight font-extrabold tracking-[-0.02em]"
-          >
-            {step.title}
-          </h2>
-          <p className="mt-2 min-h-[6.5rem] px-1 text-base leading-relaxed text-muted">
-            {step.text}
-          </p>
-        </div>
-
-        <div
-          className="mt-3 flex justify-center gap-1.5"
-          role="tablist"
-          aria-label="Schede del tutorial"
-        >
-          {list.map((s, n) => (
-            <button
-              key={s.title}
-              type="button"
-              role="tab"
-              aria-selected={n === i}
-              aria-label={`Scheda ${n + 1}: ${s.title}`}
-              onClick={() => setI(n)}
-              className="grid h-6 place-items-center px-0.5"
-            >
-              <span
-                className={cx(
-                  "block h-2 rounded-full transition-all duration-300 ease-spring",
-                  n === i ? "w-6 bg-brand" : "w-2 bg-ink/20",
-                )}
-              />
-            </button>
-          ))}
-        </div>
-
-        <div className="mt-4 flex gap-2">
-          {i > 0 ? (
-            <Button variant="secondary" className="flex-1" onClick={prev}>
-              Indietro
-            </Button>
-          ) : (
-            <Button variant="secondary" className="flex-1" onClick={onClose}>
-              Salta
-            </Button>
-          )}
-          <button
-            ref={primary}
-            type="button"
-            className={cx(buttonClass("primary"), "flex-1")}
-            onClick={next}
-          >
-            {last ? "Inizia" : "Avanti"}
-          </button>
-        </div>
-      </div>
-    </div>,
+    <Story
+      slides={slides}
+      label="Come funziona"
+      ariaLabel="Tutorial di AuraTracker"
+      closeLabel="Chiudi il tutorial"
+      onClose={onClose}
+      onEnd={onClose}
+    />,
     document.body,
   );
 }

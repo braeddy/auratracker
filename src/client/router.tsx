@@ -16,6 +16,7 @@ import { LeaderboardPage } from "./pages/LeaderboardPage";
 import { NewPostPage } from "./pages/NewPostPage";
 import { NotificationsPage } from "./pages/NotificationsPage";
 import { PostPage } from "./pages/PostPage";
+import { SeasonRecapPage } from "./pages/SeasonRecapPage";
 import { ProfileSettingsPage } from "./pages/ProfilePage";
 import { SettingsPage } from "./pages/SettingsPage";
 import { MyProfilePage, UserProfilePage } from "./pages/UserProfilePage";
@@ -81,6 +82,7 @@ export const router = createBrowserRouter([
               { path: "profilo/archiviati", element: <ArchivedPage /> },
               { path: "impostazioni", element: <SettingsPage /> },
               { path: "classifica", element: <LeaderboardPage /> },
+              { path: "stagione/:id", element: <SeasonRecapPage /> },
               // Dashboard admin (dalla 2.8.0): per chi non è admin è «Pagina non trovata».
               { path: "admin", element: <AdminPage /> },
               { path: "g/:groupId/p/:postId", element: <OldPostLink /> },

@@ -1,11 +1,12 @@
 import { Hono } from "hono";
 import { compareAura } from "../../shared/aura";
-import type { AuraPoint, LeaderboardEntry, Role, UserProfile } from "../../shared/types";
+import type { SeasonTier } from "../../shared/seasons";
+import type { AuraPoint, LeaderboardEntry, Role, Trophy, UserProfile } from "../../shared/types";
 import { ApiError } from "../lib/errors";
 import { requireMember } from "../lib/membership";
 import { blockDirection, FRIEND_IDS_SQL, friendIdsSql, friendStatus } from "../services/friends";
 import { personSql, VISIBLE_SQL } from "../services/posts";
-import { seasonStart } from "../services/season";
+import { seasonInfo, seasonStart, type SeasonRow } from "../services/season";
 import { toUserPublic, type AppEnv, type UserRow } from "../types";
 
 const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
@@ -15,7 +16,12 @@ interface LbRow extends UserRow {
   aura: string;
   joined_at: number;
   week_ago: string | null;
+  frame: SeasonTier | null;
 }
+
+/** Fascia di `u` nell'ultima stagione finita: la cornice dell'avatar (dalla 2.27.0). */
+const FRAME_SQL = `(SELECT sr.tier FROM season_results sr
+                WHERE sr.user_id = u.id AND sr.season_id = (SELECT MAX(s.id) FROM aura_seasons s WHERE s.closed_at IS NOT NULL))`;
 
 /**
  * Aura di `u` 7 giorni fa (?2) nella stagione (da ?3): l'ultimo evento di aura_events fino ad allora.
@@ -38,7 +44,7 @@ export async function leaderboard(db: D1Database, groupId: string, now = Date.no
   const { results } = await db
     .prepare(
       `SELECT u.id, u.username, u.display_name, u.avatar_key, u.aura, gm.role, gm.joined_at,
-              ${WEEK_AGO_SQL} AS week_ago
+              ${WEEK_AGO_SQL} AS week_ago, ${FRAME_SQL} AS frame
          FROM group_members gm JOIN users u ON u.id = gm.user_id
         WHERE gm.group_id = ?1
         ORDER BY u.aura_sort DESC`,
@@ -61,7 +67,7 @@ export async function friendsLeaderboard(db: D1Database, meId: string, now = Dat
     .prepare(
       `SELECT u.id, u.username, u.display_name, u.avatar_key, u.aura, 'member' AS role,
               CASE WHEN u.id = ?1 THEN u.created_at ELSE COALESCE(f.accepted_at, f.created_at) END AS joined_at,
-              ${WEEK_AGO_SQL} AS week_ago
+              ${WEEK_AGO_SQL} AS week_ago, ${FRAME_SQL} AS frame
          FROM users u
          LEFT JOIN friendships f ON f.user_a = MIN(u.id, ?1) AND f.user_b = MAX(u.id, ?1) AND f.status = 'accepted'
         WHERE u.id IN (SELECT ?1 UNION ALL ${FRIEND_IDS_SQL})`,
@@ -87,6 +93,7 @@ function rank(results: LbRow[], weekAgo: number): LeaderboardEntry[] {
     aura: r.aura,
     weekAgoAura: r.week_ago ?? "0",
     weekAgoRank: pastRank.get(r.id) ?? null,
+    frame: r.frame,
   }));
 }
 
@@ -102,6 +109,22 @@ statsRoutes.get("/:groupId/leaderboard", async (c) => {
   await requireMember(c.env.DB, groupId, c.get("user").id);
   return c.json({ leaderboard: await leaderboard(c.env.DB, groupId) });
 });
+
+/** Trofei (fasce delle stagioni finite, dalla più recente) e cornice (la fascia dell'ultima). Dalla 2.27.0. */
+async function seasonTrophies(db: D1Database, userId: string): Promise<{ frame: SeasonTier | null; trophies: Trophy[] }> {
+  const { results } = await db
+    .prepare(
+      `SELECT s.id, s.started_at, s.quarter, s.ends_at, s.closed_at, sr.tier, sr.aura
+         FROM aura_seasons s LEFT JOIN season_results sr ON sr.season_id = s.id AND sr.user_id = ?
+        WHERE s.closed_at IS NOT NULL ORDER BY s.id DESC`,
+    )
+    .bind(userId)
+    .all<SeasonRow & { tier: SeasonTier | null; aura: string | null }>();
+  return {
+    frame: results[0]?.tier ?? null,
+    trophies: results.filter((r) => r.tier !== null && r.aura !== null).map((r) => ({ season: seasonInfo(r), tier: r.tier!, aura: r.aura! })),
+  };
+}
 
 /**
  * Profilo di un utente. Dalla 2.14.0 chi non è amico lo vede «privato» (prima 403): foto, nome, aura e numeri,
@@ -139,6 +162,8 @@ userProfileRoutes.get("/:userId/profile", async (c) => {
       history: [],
       bestGain: null,
       worstLoss: null,
+      // i premi sono pubblici: si vedono anche nei profili privati
+      ...(await seasonTrophies(db, userId)),
     };
     return c.json(profile);
   }
@@ -182,6 +207,7 @@ userProfileRoutes.get("/:userId/profile", async (c) => {
     history,
     bestGain: best ? { postId: best.post_id, delta: best.delta } : null,
     worstLoss: worst ? { postId: worst.post_id, delta: worst.delta } : null,
+    ...(await seasonTrophies(db, userId)),
   };
   return c.json(profile);
 });

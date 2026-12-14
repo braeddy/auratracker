@@ -4,6 +4,7 @@ import { Announcement } from "../components/Announcement";
 import { LoaderIcon } from "../components/icons";
 import { LoadMore } from "../components/InfiniteList";
 import { PostCard } from "../components/PostCard";
+import { SeasonBanner } from "../components/SeasonBanner";
 import { EmptyState, ErrorBox, Page, Spinner, TopBar, cx } from "../components/ui";
 import { Wordmark } from "../components/Wordmark";
 import { useCurrentUser } from "../lib/currentUser";
@@ -58,6 +59,7 @@ export function HomePage() {
           )}
         </div>
         <Page className="pt-0">
+          <SeasonBanner />
           <Announcement />
           <section aria-label="Feed">
             {feed.isPending && (

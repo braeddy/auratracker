@@ -1,3 +1,4 @@
+import { tierInfo, type SeasonTier } from "../../shared/seasons";
 import type { UserPublic } from "../../shared/types";
 import { cx } from "./ui";
 
@@ -10,8 +11,28 @@ function colorFor(id: string) {
   return COLORS[h % COLORS.length];
 }
 
+/**
+ * Cornice della fascia dell'ultima stagione (dalla 2.27.0): un anello del colore della fascia, il diamante anche con
+ * un alone. Prende il posto dell'anello di `className` (lo stile in linea vince sulla classe).
+ */
+function frameShadow(tier: SeasonTier, size: number) {
+  const { color } = tierInfo(tier);
+  const w = Math.max(2, Math.round(size * 0.055)) / 16;
+  return `0 0 0 ${w}rem ${color}${tier === "diamond" ? `, 0 0 ${w * 4}rem ${color}` : ""}`;
+}
+
 /** size in px al 100% del testo: si scala con la «Grandezza del testo» (rem). */
-export function Avatar({ user, size = 40, className }: { user: Pick<UserPublic, "id" | "displayName" | "avatarUrl">; size?: number; className?: string }) {
+export function Avatar({
+  user,
+  size = 40,
+  className,
+  frame,
+}: {
+  user: Pick<UserPublic, "id" | "displayName" | "avatarUrl">;
+  size?: number;
+  className?: string;
+  frame?: SeasonTier | null;
+}) {
   const initials = user.displayName
     .split(/\s+/)
     .map((w) => w[0])
@@ -22,7 +43,13 @@ export function Avatar({ user, size = 40, className }: { user: Pick<UserPublic, 
   return (
     <span
       className={cx("relative inline-grid shrink-0 place-items-center overflow-hidden rounded-full align-middle font-bold text-white", className)}
-      style={{ width: `${rem}rem`, height: `${rem}rem`, fontSize: `${rem * 0.4}rem`, background: colorFor(user.id) }}
+      style={{
+        width: `${rem}rem`,
+        height: `${rem}rem`,
+        fontSize: `${rem * 0.4}rem`,
+        background: colorFor(user.id),
+        ...(frame ? { boxShadow: frameShadow(frame, size) } : {}),
+      }}
       aria-hidden
     >
       {user.avatarUrl ? <img src={user.avatarUrl} alt="" className="block size-full object-cover" loading="lazy" /> : initials}

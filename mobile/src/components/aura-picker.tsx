@@ -1,6 +1,6 @@
 import { parseShorthand, VOTE_LIMIT } from "@shared/aura";
 import { useState } from "react";
-import { Platform, Pressable, TextInput, View } from "react-native";
+import { Pressable, TextInput, View } from "react-native";
 import { font, useColors } from "@/theme/colors";
 import { ArrowDownIcon, ArrowUpIcon } from "./icons";
 import { Txt } from "./ui";
@@ -36,8 +36,8 @@ const PRESETS: Array<[label: string, value: string]> = [
 
 /**
  * Scelta dell'aura, come AuraPicker della webapp: «Dai aura» (verde) e «Togli aura» (rosso), sotto il numero
- * grande che è un campo (si scrive a mano, anche 1k; un «-» all'inizio sceglie «Togli»), l'eventuale errore e
- * sei cifre pronte. Massimo ±1.000. `initial` è l'aggiunta già data.
+ * grande che è un campo (dalla 0.23.0 col tastierino numerico, come per un numero di telefono; su iOS il
+ * sistema aggiunge da solo «Fine» per chiuderlo), l'eventuale errore e sei cifre pronte. Massimo ±1.000. `initial` è l'aggiunta già data.
  */
 export function AuraPicker({ onChange, initial }: { onChange: (parsed: VoteParse) => void; initial?: string | null }) {
   const c = useColors();
@@ -114,7 +114,7 @@ export function AuraPicker({ onChange, initial }: { onChange: (parsed: VoteParse
           onChangeText={(t) => update({ text: t })}
           placeholder="0"
           placeholderTextColor={c.scheme === "dark" ? "rgba(176, 171, 189, 0.5)" : "rgba(79, 75, 90, 0.5)"}
-          keyboardType={Platform.OS === "ios" ? "numbers-and-punctuation" : "default"}
+          keyboardType="number-pad"
           returnKeyType="done"
           autoCorrect={false}
           autoCapitalize="none"

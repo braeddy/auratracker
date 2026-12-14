@@ -1,5 +1,6 @@
 import { BlurView } from "expo-blur";
 import { Image } from "expo-image";
+import { tierInfo, type SeasonTier } from "@shared/seasons";
 import type { UserPublic } from "@shared/types";
 import { useEffect, useRef, type ReactNode, type Ref } from "react";
 import {
@@ -69,7 +70,21 @@ function colorFor(id: string) {
   return AVATAR_COLORS[h % AVATAR_COLORS.length]!;
 }
 
-export function Avatar({ user, size = 40, style }: { user: Pick<UserPublic, "id" | "displayName" | "avatarUrl">; size?: number; style?: StyleProp<ViewStyle> }) {
+/**
+ * Foto profilo o iniziali. `frame` (dall'app 0.23.0) è la fascia dell'ultima stagione: un bordo del suo colore,
+ * come la cornice della webapp.
+ */
+export function Avatar({
+  user,
+  size = 40,
+  style,
+  frame,
+}: {
+  user: Pick<UserPublic, "id" | "displayName" | "avatarUrl">;
+  size?: number;
+  style?: StyleProp<ViewStyle>;
+  frame?: SeasonTier | null;
+}) {
   const initials = user.displayName
     .split(/\s+/)
     .map((w) => w[0] ?? "")
@@ -81,6 +96,7 @@ export function Avatar({ user, size = 40, style }: { user: Pick<UserPublic, "id"
       style={[
         { width: size, height: size, borderRadius: size / 2, overflow: "hidden", backgroundColor: colorFor(user.id), alignItems: "center", justifyContent: "center" },
         style,
+        frame ? { borderWidth: Math.max(2, Math.round(size * 0.055)), borderColor: tierInfo(frame).color } : null,
       ]}
       accessibilityElementsHidden
       importantForAccessibility="no-hide-descendants"
