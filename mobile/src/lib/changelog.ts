@@ -9,6 +9,11 @@ export const APP_VERSION: string = appJson.expo.version;
  */
 export const APP_CHANGELOG: Array<{ version: string; date: string; items: string[] }> = [
   {
+    version: "0.25.1",
+    date: "2026-12-14",
+    items: ["🎯 La spunta «verificato» resta centrata sul nome anche con il testo più grande (di iPhone o dell'app)."],
+  },
+  {
     version: "0.25.0",
     date: "2026-12-14",
     items: [
