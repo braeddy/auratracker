@@ -52,6 +52,8 @@ export function useFriendAction() {
       void qc.invalidateQueries({ queryKey: ["feed"] });
       void qc.invalidateQueries({ queryKey: ["profile"] });
       void qc.invalidateQueries({ queryKey: ["leaderboard"] });
+      // la richiesta esce da «Da fare» nelle notifiche (dalla 0.26.0)
+      void qc.invalidateQueries({ queryKey: ["notifications"] });
     },
   });
 }

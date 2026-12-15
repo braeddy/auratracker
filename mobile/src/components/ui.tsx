@@ -354,16 +354,18 @@ export function TopBar({
         </View>
       ) : null}
       <View style={{ minHeight: 60, flexDirection: "row", alignItems: "center", paddingHorizontal: 12, gap: 8 }}>
-        <View style={{ flex: 1, alignItems: "flex-start", paddingLeft: 4 }}>
-          {titleInBar ? (
-            <Txt accessibilityRole="header" numberOfLines={1} style={{ fontSize: 32, lineHeight: 40, fontWeight: "800", letterSpacing: -0.8 }}>
-              {title}
-            </Txt>
-          ) : back ? (
+        <View style={{ flex: 1, minWidth: 0, flexDirection: "row", alignItems: "center", gap: 8, paddingLeft: titleInBar && back ? 0 : 4 }}>
+          {back ? (
             <RoundButton label="Indietro" onPress={() => (router.canGoBack() ? router.back() : router.replace("/"))}>
               <BackIcon size={24} color={c.ink} />
             </RoundButton>
-          ) : (
+          ) : null}
+          {/* titolo nella barra, anche accanto alla freccia (dalla 0.26.0): allineato in tutte le pagine */}
+          {titleInBar ? (
+            <Txt accessibilityRole="header" numberOfLines={1} style={{ flexShrink: 1, fontSize: 32, lineHeight: 40, fontWeight: "800", letterSpacing: -0.8 }}>
+              {title}
+            </Txt>
+          ) : back ? null : (
             left
           )}
         </View>
@@ -395,14 +397,23 @@ export const heroSurface: ViewStyle = {
 };
 
 /** Sezione con il titolo piccolo in grassetto sopra (Section della webapp). */
-export function Section({ title, children, style }: { title?: string; children: ReactNode; style?: StyleProp<ViewStyle> }) {
+export function Section({ title, action, children, style }: { title?: string; action?: ReactNode; children: ReactNode; style?: StyleProp<ViewStyle> }) {
+  const heading = title ? (
+    <Txt accessibilityRole="header" style={{ marginBottom: action ? 0 : 8, paddingHorizontal: 4, fontSize: 18, lineHeight: 22, fontWeight: "700", flexShrink: 1 }}>
+      {title}
+    </Txt>
+  ) : null;
   return (
     <View style={[{ marginBottom: 24 }, style]}>
-      {title ? (
-        <Txt accessibilityRole="header" style={{ marginBottom: 8, paddingHorizontal: 4, fontSize: 18, lineHeight: 22, fontWeight: "700" }}>
-          {title}
-        </Txt>
-      ) : null}
+      {/* un'azione a destra del titolo (dalla 0.26.0), es. il «…» di «Chi ha dato aura» */}
+      {action ? (
+        <View style={{ marginBottom: 8, minHeight: 22, flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 12 }}>
+          {heading}
+          {action}
+        </View>
+      ) : (
+        heading
+      )}
       {children}
     </View>
   );

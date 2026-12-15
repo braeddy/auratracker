@@ -360,7 +360,8 @@ export function TopBar({
   const showBell = bell ?? large;
   // Amici e Classifica (titolo grande senza nient'altro a sinistra): il titolo sta nella barra, accanto alla campanella.
   // Prima stava in una riga sua sotto una barra vuota con solo la campanella, e la pagina partiva troppo in basso (1.6.7).
-  const titleInBar = large && !left && !back && !subtitle;
+  // Dalla 2.30.0 anche con la freccia indietro (Notifiche): il titolo sta accanto alla freccia, allineato alle altre pagine.
+  const titleInBar = large && !left && !subtitle;
   const bigBelow = large && !titleInBar;
   const navigate = useNavigate();
   const [scrolled, setScrolled] = useState(false);
@@ -399,10 +400,19 @@ export function TopBar({
   return (
     <>
       <header ref={headerRef} data-scrolled={scrolled || undefined} className="edge-top pt-safe sticky top-0 z-20">
-        <div className="mx-auto grid min-h-15 max-w-2xl grid-cols-[1fr_minmax(0,auto)_1fr] items-center gap-2 px-3">
+        <div
+          className={cx(
+            "mx-auto grid min-h-15 max-w-2xl items-center gap-2 px-3",
+            // titolo nella barra: la colonna di sinistra prende tutto lo spazio (con la freccia il titolo non si taglia)
+            titleInBar ? "grid-cols-[minmax(0,1fr)_auto_auto]" : "grid-cols-[1fr_minmax(0,auto)_1fr]",
+          )}
+        >
           <div className="flex min-w-0 justify-start">
             {titleInBar ? (
-              <h1 className="truncate pl-1 text-[2rem] leading-tight font-extrabold tracking-[-0.025em]">{title}</h1>
+              <div className="flex min-w-0 items-center gap-2">
+                {backButton}
+                <h1 className={cx("truncate text-[2rem] leading-tight font-extrabold tracking-[-0.025em]", !back && "pl-1")}>{title}</h1>
+              </div>
             ) : (
               (left ?? backButton)
             )}

@@ -1,7 +1,7 @@
 import { Hono } from "hono";
 import { REACTIONS_PER_USER_MAX, sortReactions } from "../../shared/emoji";
 import { commentSchema, reactionSchema } from "../../shared/schemas";
-import type { Comment, ReactionCount } from "../../shared/types";
+import type { Comment, CommentLikes, ReactionCount } from "../../shared/types";
 import { ApiError } from "../lib/errors";
 import { parse, readJson } from "../lib/validate";
 import { mentionedUsers, mentionNotificationStmts, mentionRecipients, mentionsIn } from "../services/mentions";
@@ -129,11 +129,49 @@ commentRoutes.put("/:commentId/like", async (c) => {
   }
   const removed = await db.prepare("DELETE FROM feed_comment_likes WHERE comment_id = ? AND user_id = ?").bind(commentId, me.id).run();
   if (!removed.meta.changes) {
-    await db
-      .prepare("INSERT INTO feed_comment_likes (comment_id, user_id, created_at) VALUES (?, ?, ?) ON CONFLICT DO NOTHING")
-      .bind(commentId, me.id, Date.now())
-      .run();
+    const now = Date.now();
+    const stmts = [db.prepare("INSERT INTO feed_comment_likes (comment_id, user_id, created_at) VALUES (?, ?, ?) ON CONFLICT DO NOTHING").bind(commentId, me.id, now)];
+    // Avvisa chi ha scritto il commento (dalla 2.30.0), non sé stessi. Una volta sola per persona e commento: se lo
+    // togli e lo rimetti la notifica c'è già (indice unico), e non riparte la push.
+    if (row.author_id !== me.id) {
+      stmts.push(
+        db
+          .prepare(
+            "INSERT INTO comment_like_notifications (id, user_id, post_id, comment_id, actor_id, created_at) VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT DO NOTHING",
+          )
+          .bind(crypto.randomUUID(), row.author_id, row.post_id, commentId, me.id, now),
+      );
+    }
+    await db.batch(stmts);
   }
   const count = await db.prepare("SELECT COUNT(*) AS n FROM feed_comment_likes WHERE comment_id = ?").bind(commentId).first<{ n: number }>();
   return c.json({ likes: count?.n ?? 0, liked: !removed.meta.changes });
+});
+
+/**
+ * Chi ha messo «mi piace» a un commento (dalla 2.30.0, con la pressione lunga sul cuore): dal più recente, al
+ * massimo 200. Chi vede il commento può vedere anche questo elenco; le persone con un blocco con te non ci sono.
+ */
+commentRoutes.get("/:commentId/likes", async (c) => {
+  const me = c.get("user");
+  const db = c.env.DB;
+  const commentId = c.req.param("commentId");
+  const row = await db.prepare("SELECT post_id, author_id FROM feed_comments WHERE id = ?").bind(commentId).first<{ post_id: string; author_id: string }>();
+  if (!row) throw new ApiError("NOT_FOUND", "Commento non trovato.");
+  await requireVisiblePost(db, me.id, row.post_id);
+  if (row.author_id !== me.id) {
+    const blocked = await db.prepare(`SELECT ${blockedBetweenSql("?1", "?2")} AS b`).bind(row.author_id, me.id).first<{ b: number }>();
+    if (blocked?.b) throw new ApiError("NOT_FOUND", "Commento non trovato.");
+  }
+  const { results } = await db
+    .prepare(
+      `SELECT u.id, u.username, u.display_name, u.avatar_key, u.verified_at
+         FROM feed_comment_likes l JOIN users u ON u.id = l.user_id
+        WHERE l.comment_id = ?1 AND (u.id = ?2 OR NOT ${blockedBetweenSql("u.id", "?2")})
+        ORDER BY l.created_at DESC LIMIT 200`,
+    )
+    .bind(commentId, me.id)
+    .all<UserRow>();
+  const likes: CommentLikes = { users: results.map(toUserPublic) };
+  return c.json(likes);
 });

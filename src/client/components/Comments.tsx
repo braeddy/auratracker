@@ -1,4 +1,5 @@
 import { useMemo, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
+import { useLongPress } from "../lib/useLongPress";
 import { Link } from "react-router";
 import { mentionAtCaret, splitMentions } from "../../shared/mentions";
 import { offenseError } from "../../shared/moderation";
@@ -11,6 +12,7 @@ import { timeAgo, useNow } from "../lib/time";
 import { useToast } from "../lib/toast";
 import { Avatar } from "./Avatar";
 import { ArrowUpIcon, FlagIcon, HeartIcon, TrashIcon } from "./icons";
+import { CommentLikesSheet } from "./CommentLikesSheet";
 import { ReportSheet } from "./ReportSheet";
 import { ErrorBox, Section, Spinner, cx, inputClass, noAutofill } from "./ui";
 import { UserName } from "./Badges";
@@ -59,6 +61,24 @@ function matchCandidates(all: UserPublic[], query: string): UserPublic[] {
   return all.filter((u) => !q || starts(u) || nameStarts(u)).sort((a, b) => Number(starts(b)) - Number(starts(a))).slice(0, 5);
 }
 
+/** Il cuore di un commento: tocco = «mi piace», pressione lunga = chi l'ha messo (dalla 2.30.0). */
+function LikeButton({ comment: c, onToggle, onShowLikes }: { comment: Comment; onToggle: () => void; onShowLikes: () => void }) {
+  const press = useLongPress(onShowLikes, onToggle);
+  return (
+    <button
+      type="button"
+      aria-pressed={!!c.liked}
+      aria-label={`Mi piace${c.likes ? `, ${c.likes}` : ""}. Tieni premuto per vedere a chi piace`}
+      {...press.handlers}
+      style={{ WebkitTouchCallout: "none" }}
+      className={cx("-mt-1 flex w-9 shrink-0 flex-col items-center pt-2 transition select-none active:scale-90", c.liked ? "text-brand-ink" : "text-muted/70")}
+    >
+      <HeartIcon className="size-[1.125rem]" fill={c.liked ? "currentColor" : "none"} />
+      <span className="h-4 text-xs font-semibold tabular-nums">{c.likes || ""}</span>
+    </button>
+  );
+}
+
 /** canModerate: chi ha scritto il post può togliere anche i commenti degli altri. */
 export function Comments({ post, canModerate }: { post: Post; canModerate: boolean }) {
   const me = useCurrentUser();
@@ -72,6 +92,7 @@ export function Comments({ post, canModerate }: { post: Post; canModerate: boole
   const [hidden, setHidden] = useState<Set<string>>(new Set());
   // commento da segnalare (dalla 2.16.0)
   const [reporting, setReporting] = useState<{ id: string; name: string } | null>(null);
+  const [likesOf, setLikesOf] = useState<string | null>(null);
   const now = useNow();
 
   // «@» mentre si scrive: suggerimenti sopra il campo (dalla 2.18.0)
@@ -145,6 +166,7 @@ export function Comments({ post, canModerate }: { post: Post; canModerate: boole
 
   return (
     <Section title={list && list.length > 0 ? `Commenti · ${list.length}` : "Commenti"}>
+      {likesOf && <CommentLikesSheet commentId={likesOf} onClose={() => setLikesOf(null)} />}
       {reporting && <ReportSheet kind="comment" targetId={reporting.id} name={reporting.name} onClose={() => setReporting(null)} />}
       <div className="rounded-2xl bg-card p-4">
         {comments.isPending && <Spinner className="text-brand-ink" />}
@@ -165,18 +187,7 @@ export function Comments({ post, canModerate }: { post: Post; canModerate: boole
                   </p>
                 </div>
                 {/* «mi piace» (dalla 2.21.0): con un worker vecchio i campi mancano e il cuore non c'è */}
-                {c.likes !== undefined && (
-                  <button
-                    type="button"
-                    aria-pressed={!!c.liked}
-                    aria-label={`Mi piace${c.likes ? `, ${c.likes}` : ""}`}
-                    onClick={() => like.mutate(c)}
-                    className={cx("-mt-1 flex w-9 shrink-0 flex-col items-center pt-2 transition active:scale-90", c.liked ? "text-brand-ink" : "text-muted/70")}
-                  >
-                    <HeartIcon className="size-[1.125rem]" fill={c.liked ? "currentColor" : "none"} />
-                    <span className="h-4 text-xs font-semibold tabular-nums">{c.likes || ""}</span>
-                  </button>
-                )}
+                {c.likes !== undefined && <LikeButton comment={c} onToggle={() => like.mutate(c)} onShowLikes={() => setLikesOf(c.id)} />}
                 {(c.author.id === me.id || canModerate) && (
                   <button aria-label="Elimina commento" className="-mt-1 -mr-2 grid size-11 shrink-0 place-items-center rounded-full text-muted hover:bg-fill" onClick={() => onDelete(c.id)}>
                     <TrashIcon className="size-5" />

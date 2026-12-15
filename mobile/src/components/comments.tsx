@@ -11,6 +11,7 @@ import { useAddComment, useComments, useDeleteComment, useToggleCommentLike } fr
 import { timeAgo, useNow } from "@/lib/time";
 import { font, useColors } from "@/theme/colors";
 import { ArrowUpIcon, FlagIcon, HeartFilledIcon, HeartIcon, TrashIcon } from "./icons";
+import { CommentLikesSheet } from "./comment-likes-sheet";
 import { ReportSheet } from "./report-sheet";
 import { Avatar, ErrorBox, glassTint, Section, Spinner, Txt } from "./ui";
 import { UserName } from "./badges";
@@ -82,6 +83,7 @@ export function Comments({ post, canModerate, onInputFocus, onInputBlur }: { pos
   const [pending, setPending] = useState<Set<string>>(new Set());
   // commento da segnalare (dalla 0.11.0)
   const [reporting, setReporting] = useState<{ kind: "comment"; id: string; name: string } | null>(null);
+  const [likesOf, setLikesOf] = useState<string | null>(null);
   const timers = useRef(new Map<string, ReturnType<typeof setTimeout>>());
 
   // «@» mentre si scrive: fino a 5 persone sopra il campo (dalla 0.13.0, come la webapp 2.18.0)
@@ -194,8 +196,14 @@ export function Comments({ post, canModerate, onInputFocus, onInputBlur }: { pos
                   {x.likes !== undefined ? (
                     <Pressable
                       onPress={() => like.mutate(x)}
+                      // pressione lunga: chi ha messo «mi piace» (dalla 0.26.0)
+                      onLongPress={() => setLikesOf(x.id)}
+                      delayLongPress={400}
                       accessibilityRole="button"
                       accessibilityLabel={`Mi piace${x.likes ? `, ${x.likes}` : ""}`}
+                      accessibilityHint="Tieni premuto per vedere a chi piace"
+                      accessibilityActions={[{ name: "longpress", label: "A chi piace" }]}
+                      onAccessibilityAction={(e) => e.nativeEvent.actionName === "longpress" && setLikesOf(x.id)}
                       accessibilityState={{ selected: !!x.liked }}
                       hitSlop={4}
                       style={({ pressed }) => ({ marginTop: -4, width: 36, minHeight: 44, alignItems: "center", paddingTop: 8, transform: [{ scale: pressed ? 0.9 : 1 }] })}
@@ -312,6 +320,7 @@ export function Comments({ post, canModerate, onInputFocus, onInputBlur }: { pos
           </View>
         ) : null}
       </View>
+      <CommentLikesSheet commentId={likesOf} onClose={() => setLikesOf(null)} />
       <ReportSheet target={reporting} onClose={() => setReporting(null)} />
     </Section>
   );

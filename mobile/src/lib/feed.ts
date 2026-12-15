@@ -134,6 +134,8 @@ export function useGiveAura(postId: string) {
       // cambiano l'aura delle persone del post: profili e classifica
       void qc.invalidateQueries({ queryKey: ["profile"] });
       void qc.invalidateQueries({ queryKey: ["leaderboard"] });
+      // il post esce da «Da fare» e la notifica dice quanto hai dato (dalla 0.26.0)
+      void qc.invalidateQueries({ queryKey: ["notifications"] });
     },
   });
 }

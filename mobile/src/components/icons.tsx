@@ -130,6 +130,14 @@ export const ClockIcon = icon(
     <Path d="M12 7v5l3 2" />
   </>,
 );
+/** Tre puntini: altre azioni (dalla 0.26.0). */
+export const MoreIcon = icon(
+  <>
+    <Circle cx="5" cy="12" r="1" />
+    <Circle cx="12" cy="12" r="1" />
+    <Circle cx="19" cy="12" r="1" />
+  </>,
+);
 export const FlagIcon = icon(<Path d="M5 21V4M5 4h11l-2 4 2 4H5" />);
 /** Matita: modificare la descrizione di un post (dalla 0.15.0). */
 export const PencilIcon = icon(

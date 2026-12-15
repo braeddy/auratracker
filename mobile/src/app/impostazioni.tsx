@@ -137,6 +137,7 @@ const TYPE_LABELS: Record<(typeof NOTIFY_TYPES)[number], { label: string; hint: 
   vote_closed: { label: "Risultati", hint: "" },
   friends: { label: "Amicizie", hint: "Quando qualcuno ti chiede l'amicizia o accetta la tua richiesta." },
   mentions: { label: "Menzioni", hint: "Quando qualcuno ti cita con @ in un commento." },
+  comment_likes: { label: "Mi piace ai commenti", hint: "Quando a qualcuno piace un tuo commento." },
 };
 
 /** Le notifiche push di questo telefono (dalla 0.22.0): attiva, prova, disattiva, o il rimando alle Impostazioni di iOS. */

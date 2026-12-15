@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import type { Comment, Post, ReactionCount } from "../../shared/types";
+import type { Comment, CommentLikes, Post, ReactionCount } from "../../shared/types";
 import { del, get, post, put } from "./client";
 import { POST_POLL_MS, postKeys, updatePostInCache } from "./posts";
 
@@ -69,6 +69,14 @@ export function useToggleReaction(p: Post) {
 }
 
 /** «Mi piace» a un commento (dalla 2.21.0), con aggiornamento ottimistico. */
+/** Chi ha messo «mi piace» a un commento (dalla 2.30.0). */
+export function useCommentLikes(commentId: string) {
+  return useQuery({
+    queryKey: ["comment", commentId, "likes"],
+    queryFn: ({ signal }) => get<CommentLikes>(`/comments/${commentId}/likes`, signal).then((r) => r.users),
+  });
+}
+
 export function useToggleCommentLike(postId: string) {
   const qc = useQueryClient();
   const set = (id: string, likes: number, liked: boolean) =>

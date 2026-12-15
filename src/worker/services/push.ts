@@ -63,7 +63,7 @@ interface PendingRow {
   target_name: string | null;
   /** Quante altre persone riguarda il post (dalla 1.7.0). */
   others?: number | null;
-  /** Testo del commento in cui si è citati (solo comment_mention, dalla 2.18.0). */
+  /** Testo del commento in cui si è citati (comment_mention, dalla 2.18.0) o a cui è andato il «mi piace» (comment_like, dalla 2.30.0). */
   comment_body?: string | null;
 }
 
@@ -112,6 +112,14 @@ export function pushContent(n: Pick<PendingRow, "type" | "post_id" | "actor_name
         url: n.post_id ? `/p/${n.post_id}` : "/notifiche",
         tag: n.post_id ? `m${n.post_id}` : "aura",
       };
+    case "comment_like":
+      // «mi piace» al tuo commento (dalla 2.30.0): si apre la pagina del post, dove stanno i commenti
+      return {
+        title: `❤️ A ${who} piace il tuo commento`,
+        body: n.comment_body ? `«${excerpt(n.comment_body)}»` : `${who} ha messo mi piace al tuo commento.`,
+        url: n.post_id ? `/p/${n.post_id}` : "/notifiche",
+        tag: n.post_id ? `l${n.post_id}` : "aura",
+      };
   }
 }
 
@@ -159,7 +167,15 @@ async function sendWebToUser(env: Env, userId: string, payload: PushPayload): Pr
 
 /** Preferenza che controlla un tipo di notifica (le amicizie hanno un interruttore solo). */
 const prefKey = (t: NotificationType): keyof UserSettings["push"] =>
-  t === "friend_request" || t === "friend_accepted" ? "friends" : t === "comment_mention" ? "mentions" : t === "media_consent" ? "post_about_you" : t;
+  t === "friend_request" || t === "friend_accepted"
+    ? "friends"
+    : t === "comment_mention"
+      ? "mentions"
+      : t === "comment_like"
+        ? "comment_likes"
+        : t === "media_consent"
+          ? "post_about_you"
+          : t;
 
 /** Inoltra come push le notifiche non ancora inviate (ognuna una volta sola: reclamate in modo atomico). */
 export async function flushPush(env: Env, now = Date.now()): Promise<number> {
@@ -172,11 +188,17 @@ export async function flushPush(env: Env, now = Date.now()): Promise<number> {
     )
       .bind(now)
       .all<{ id: string }>();
-  const [claimed, claimedMentions, claimedConsents] = await Promise.all([claim("user_notifications"), claim("mention_notifications"), claim("post_media_consents")]);
+  const [claimed, claimedMentions, claimedConsents, claimedLikes] = await Promise.all([
+    claim("user_notifications"),
+    claim("mention_notifications"),
+    claim("post_media_consents"),
+    claim("comment_like_notifications"),
+  ]);
   const rows = [
     ...(await loadPending(env, claimed.results.map((r) => r.id))),
     ...(await loadMentions(env, claimedMentions.results.map((r) => r.id))),
     ...(await loadConsents(env, claimedConsents.results.map((r) => r.id))),
+    ...(await loadCommentLikes(env, claimedLikes.results.map((r) => r.id))),
   ];
   if (rows.length === 0) return 0;
 
@@ -212,6 +234,27 @@ async function loadMentions(env: Env, ids: string[]): Promise<PendingRow[]> {
        LEFT JOIN users a ON a.id = n.actor_id
        LEFT JOIN feed_comments c ON c.id = n.comment_id
       WHERE n.id IN (${ids.map((_, i) => `?${i + 1}`).join(",")})
+        AND ${HAS_DEVICE}`,
+  )
+    .bind(...ids)
+    .all<PendingRow>();
+  return results;
+}
+
+/**
+ * I «mi piace» ai commenti appena reclamati (dalla 2.30.0), con il testo del commento. Se nel frattempo il «mi piace»
+ * è stato tolto, niente push (e rimettendolo non ne parte un'altra: la notifica è già stata reclamata).
+ */
+async function loadCommentLikes(env: Env, ids: string[]): Promise<PendingRow[]> {
+  if (ids.length === 0) return [];
+  const { results } = await env.DB.prepare(
+    `SELECT n.id, n.user_id, 'comment_like' AS type, n.post_id, n.created_at, a.display_name AS actor_name,
+            NULL AS target_name, 0 AS others, c.body AS comment_body
+       FROM comment_like_notifications n
+       LEFT JOIN users a ON a.id = n.actor_id
+       LEFT JOIN feed_comments c ON c.id = n.comment_id
+      WHERE n.id IN (${ids.map((_, i) => `?${i + 1}`).join(",")})
+        AND EXISTS (SELECT 1 FROM feed_comment_likes l WHERE l.comment_id = n.comment_id AND l.user_id = n.actor_id)
         AND ${HAS_DEVICE}`,
   )
     .bind(...ids)

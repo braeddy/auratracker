@@ -290,8 +290,11 @@ export interface MeSummary {
 
 export type PostNotificationType = "post_about_you" | "vote_closed" | "vote_needed";
 export type FriendNotificationType = "friend_request" | "friend_accepted";
-/** «@username» in un commento (dalla 2.18.0, tabella mention_notifications). */
-export type CommentNotificationType = "comment_mention";
+/**
+ * «@username» in un commento (dalla 2.18.0, tabella mention_notifications) e, dalla 2.30.0, «mi piace» al tuo
+ * commento (`comment_like`, tabella comment_like_notifications; solo per i client che lo chiedono con `?likes=1`).
+ */
+export type CommentNotificationType = "comment_mention" | "comment_like";
 /** «Marco vuole pubblicare un post su di te con una foto» (dalla 2.23.0, tabella post_media_consents). */
 export type ConsentNotificationType = "media_consent";
 export type NotificationType = PostNotificationType | FriendNotificationType | CommentNotificationType | ConsentNotificationType;
@@ -308,6 +311,28 @@ export interface AppNotification {
   othersCount: number;
   read: boolean;
   createdAt: number;
+  /**
+   * Aspetta ancora una tua risposta (dalla 2.30.0): richiesta d'amicizia da accettare, foto da approvare, post a cui
+   * dare aura. Queste stanno in «Da fare» (`GET /api/notifications/todo`) e la pagina le toglie da «Attività».
+   * Assente con i worker di prima.
+   */
+  todo?: boolean;
+  /** Come è finita una notifica che chiedeva qualcosa (dalla 2.30.0); assente se non è finita o non chiedeva niente. */
+  outcome?: NotificationOutcome;
+  /** Con `outcome: "voted"`: l'aura che hai dato al post. */
+  myAura?: AuraString;
+}
+
+/**
+ * Esito di una notifica che chiedeva qualcosa (dalla 2.30.0): «voted» hai dato aura (vote_needed),
+ * «approved»/«rejected»/«expired» la tua risposta sulle foto (media_consent). Le richieste d'amicizia non ne hanno:
+ * accettate o rifiutate, la loro notifica si cancella.
+ */
+export type NotificationOutcome = "voted" | "approved" | "rejected" | "expired";
+
+/** GET /api/notifications/todo (dalla 2.30.0): quello che aspetta una tua risposta, prima le foto e le amicizie. */
+export interface NotificationTodo {
+  items: AppNotification[];
 }
 
 export type FriendStatus = "none" | "friends" | "outgoing" | "incoming";
@@ -527,4 +552,9 @@ export interface AdminBoard {
   tasks: AdminTask[];
   labels: Array<AdminLabel & { open: number }>;
   team: AdminTeamMember[];
+}
+
+/** Chi ha messo «mi piace» a un commento (dalla 2.30.0, `GET /api/comments/:commentId/likes`), dal più recente. */
+export interface CommentLikes {
+  users: UserPublic[];
 }

@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
-import type { Comment, Post, ReactionCount } from "@shared/types";
+import type { Comment, CommentLikes, Post, ReactionCount } from "@shared/types";
 import { del, get, post, put } from "./api";
 import { POLL_MS, updatePostInCache } from "./feed";
 
@@ -63,6 +63,15 @@ export function useToggleReaction(p: Post) {
       // «Chi ha dato aura» mostra anche le reazioni di ciascuno (dalla 0.17.0)
       void qc.invalidateQueries({ queryKey: ["post", p.id, "votes"] });
     },
+  });
+}
+
+/** Chi ha messo «mi piace» a un commento (dalla 0.26.0, come la webapp 2.30.0). */
+export function useCommentLikes(commentId: string | null) {
+  return useQuery({
+    queryKey: ["comment", commentId, "likes"],
+    queryFn: ({ signal }) => get<CommentLikes>(`/comments/${commentId}/likes`, signal).then((r) => r.users),
+    enabled: commentId !== null,
   });
 }
 

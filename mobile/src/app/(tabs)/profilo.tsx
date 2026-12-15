@@ -53,7 +53,7 @@ export default function ProfileScreen() {
       </ScrollView>
       <TopBar
         title="Profilo"
-        smallTitle
+        titleInBar
         scrolled={scrolled}
         right={
           <RoundButton label="Impostazioni" onPress={() => router.push("/modifica")}>

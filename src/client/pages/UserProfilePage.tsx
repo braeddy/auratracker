@@ -80,6 +80,7 @@ function ProfileView({ userId }: { userId: string }) {
     <>
       {isMe ? (
         <TopBar
+          large
           title="Profilo"
           bell
           right={

@@ -23,6 +23,19 @@ export const personSql = (param: string) =>
 export const FRIEND_OF_A_PERSON_SQL = `(p.target_user_id IN (${FRIEND_IDS_SQL})
    OR EXISTS (SELECT 1 FROM feed_post_people pp WHERE pp.post_id = p.id AND pp.user_id IN (${FRIEND_IDS_SQL})))`;
 
+/** Quanto resta «da fare» un post che aspetta la tua aura: 7 giorni (numero nella Home e, dalla 2.30.0, «Da fare» nelle Notifiche). */
+export const PENDING_VOTE_WINDOW_MS = 7 * 24 * 60 * 60 * 1000;
+
+/**
+ * Il post con alias `p` aspetta l'aura di ?1: aperto, della stagione in corso, uscito e non archiviato, pubblicato
+ * dopo `since` (parametro SQL, di solito ora − PENDING_VOTE_WINDOW_MS), su un amico di ?1, senza ?1 tra le persone e
+ * senza una sua aura. Lo usano il numero della Home e «Da fare» nelle Notifiche (dalla 2.30.0), così dicono lo stesso.
+ */
+export const voteTodoSql = (since: string) => `(p.status = 'open' AND p.archived_at IS NULL AND p.season_closed_at IS NULL AND p.hidden_at IS NULL
+   AND p.awaiting_at IS NULL AND p.audience <> 'close' AND p.created_at > ${since} AND NOT ${personSql("?1")}
+   AND ${FRIEND_OF_A_PERSON_SQL}
+   AND NOT EXISTS (SELECT 1 FROM feed_votes v WHERE v.post_id = p.id AND v.user_id = ?1))`;
+
 /**
  * C'è un blocco (in un verso o nell'altro) tra `a` e `b` (espressioni SQL). Dalla 2.16.0, tabella user_blocks.
  */

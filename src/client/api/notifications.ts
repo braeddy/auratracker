@@ -1,14 +1,14 @@
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, type RefObject } from "react";
-import type { AppNotification, Page } from "../../shared/types";
+import type { AppNotification, NotificationTodo, Page } from "../../shared/types";
 import { get, post } from "./client";
 
-export const notifKeys = { list: ["notifications"] as const, unread: ["notifications", "unread"] as const };
+export const notifKeys = { list: ["notifications"] as const, unread: ["notifications", "unread"] as const, todo: ["notifications", "todo"] as const };
 
 export function useUnreadCount(enabled = true) {
   return useQuery({
     queryKey: notifKeys.unread,
-    queryFn: ({ signal }) => get<{ count: number }>("/notifications/unread-count", signal).then((r) => r.count),
+    queryFn: ({ signal }) => get<{ count: number }>("/notifications/unread-count?likes=1", signal).then((r) => r.count),
     refetchInterval: 60_000,
     enabled,
   });
@@ -17,9 +17,19 @@ export function useUnreadCount(enabled = true) {
 export function useNotifications() {
   return useInfiniteQuery({
     queryKey: notifKeys.list,
-    queryFn: ({ pageParam, signal }) => get<Page<AppNotification>>(`/notifications${pageParam ? `?cursor=${pageParam}` : ""}`, signal),
+    // likes=1: questa versione sa mostrare i «mi piace» ai commenti (dalla 2.30.0)
+    queryFn: ({ pageParam, signal }) => get<Page<AppNotification>>(`/notifications?likes=1${pageParam ? `&cursor=${pageParam}` : ""}`, signal),
     initialPageParam: null as string | null,
     getNextPageParam: (last) => last.nextCursor,
+    refetchInterval: 60_000,
+  });
+}
+
+/** Quello che aspetta una tua risposta (dalla 2.30.0): sezione «Da fare» in cima alle notifiche. */
+export function useNotificationTodo() {
+  return useQuery({
+    queryKey: notifKeys.todo,
+    queryFn: ({ signal }) => get<NotificationTodo>("/notifications/todo", signal).then((r) => r.items),
     refetchInterval: 60_000,
   });
 }
@@ -78,7 +88,7 @@ export function useMarkPostSeen() {
 
 /**
  * Menzioni lette (dalla 2.18.0): aprendo la pagina di un post, le notifiche «ti ha citato in un commento» di quel
- * post diventano lette (i commenti si vedono solo lì). Una volta per post e per visita.
+ * post (e, dalla 2.30.0, i «mi piace» ai tuoi commenti) diventano lette (i commenti si vedono solo lì). Una volta per post e per visita.
  */
 const mentionsSent = new Set<string>();
 export function useMarkMentionsSeen(postId: string | undefined) {
@@ -86,7 +96,7 @@ export function useMarkMentionsSeen(postId: string | undefined) {
   useEffect(() => {
     if (!postId || mentionsSent.has(postId)) return;
     mentionsSent.add(postId);
-    closeSystemNotifications([`m${postId}`]);
+    closeSystemNotifications([`m${postId}`, `l${postId}`]);
     post("/notifications/read", { mentionPostIds: [postId] })
       .then(() => qc.invalidateQueries({ queryKey: notifKeys.list }))
       .catch(() => mentionsSent.delete(postId));

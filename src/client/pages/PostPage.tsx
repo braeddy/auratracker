@@ -14,7 +14,10 @@ import { AuraSummary, GiveArea, PostHeader } from "../components/PostCard";
 import { PostMedia } from "../components/PostMedia";
 import { ReactionBar } from "../components/ReactionBar";
 import { ReportSheet } from "../components/ReportSheet";
-import { ArchiveIcon, FlagIcon, PencilIcon } from "../components/icons";
+import { ArchiveIcon, FlagIcon, MoreIcon, PencilIcon } from "../components/icons";
+import { BottomSheet } from "../components/BottomSheet";
+import { useLongPress } from "../lib/useLongPress";
+import type { VoteEntry } from "../../shared/types";
 import { Button, ErrorBox, FullScreenSpinner, Page, Section, Spinner, TopBar, cx, noAutofill } from "../components/ui";
 import { useCurrentUser } from "../lib/currentUser";
 import { useToast } from "../lib/toast";
@@ -43,6 +46,8 @@ export function PostPage() {
   }, [draft === null]);
   // segnalare l'aura data da qualcuno (dalla 2.19.0)
   const [reportingVote, setReportingVote] = useState<{ id: string; name: string } | null>(null);
+  // dalla 2.30.0 niente bandierina nella riga (i numeri restano in colonna): pressione lunga sulla riga o «…» nel titolo
+  const [pickingVote, setPickingVote] = useState(false);
   // aperto il post, le sue notifiche sono lette anche senza passare dalla campanella
   const markSeen = useMarkPostSeen();
   const loaded = post.isSuccess;
@@ -55,7 +60,7 @@ export function PostPage() {
   if (post.isError)
     return (
       <>
-        <TopBar title="Post" back="/" />
+        <TopBar large bell={false} title="Post" back="/" />
         <Page>
           <ErrorBox error={post.error} />
         </Page>
@@ -65,6 +70,9 @@ export function PostPage() {
   const p = post.data;
   const total = BigInt(p.auraTotal);
   const isAuthor = p.author.id === me.id;
+  // l'aura degli altri si può segnalare (dalla 2.19.0): dispetti, accordi, quantità esagerate
+  const canReportVote = (v: VoteEntry) => v.user.id !== me.id && v.value !== "0" && p.status === "open";
+  const reportable = (votes.data ?? []).filter(canReportVote);
   const setArchived = (archived: boolean) =>
     archive.mutate(
       { postId: p.id, archived },
@@ -91,7 +99,7 @@ export function PostPage() {
 
   return (
     <>
-      <TopBar title="Post" back="/" />
+      <TopBar large bell={false} title="Post" back="/" />
       <Page>
         {p.hidden && (
           <div role="status" className="mb-4 flex items-start gap-3 rounded-2xl bg-card p-4">
@@ -208,43 +216,24 @@ export function PostPage() {
         </Section>
 
         {p.status !== "invalid" && !p.awaiting && (
-          <Section title={p.status === "closed" ? "Chi ha votato cosa" : "Chi ha dato aura"}>
+          <Section
+            title={p.status === "closed" ? "Chi ha votato cosa" : "Chi ha dato aura"}
+            action={
+              reportable.length > 0 && (
+                <button type="button" aria-label="Segnala l'aura data da qualcuno" onClick={() => setPickingVote(true)} className="-my-2 -mr-2 grid size-11 place-items-center rounded-full text-muted hover:bg-fill">
+                  <MoreIcon className="size-5" />
+                </button>
+              )
+            }
+          >
             {votes.isPending && <Spinner className="text-brand-ink" />}
             {votes.isError && <ErrorBox error={votes.error} />}
             {votes.data?.length === 0 && <p className="px-1 text-base text-muted">Ancora nessuno.</p>}
             {votes.data && votes.data.length > 0 && (
               <div className="divide-y divide-line overflow-hidden rounded-2xl bg-card">
-                {votes.data.map((v) => {
-                  // l'aura degli altri si può segnalare (dalla 2.19.0): dispetti, accordi, quantità esagerate
-                  const canReport = v.user.id !== me.id && v.value !== "0" && p.status === "open";
-                  return (
-                    <div key={v.user.id} className="flex items-center">
-                      <Link to={`/u/${v.user.id}`} className={cx("flex min-h-14 min-w-0 flex-1 items-center gap-3 py-3 pl-4 hover:bg-fill/60 active:bg-fill", canReport ? "pr-1" : "pr-4")}>
-                        <Avatar user={v.user} size={36} />
-                        <span className="min-w-0 flex-1 font-semibold break-words">
-                          <UserName user={v.user} />
-                          {/* le reazioni della stessa persona (dalla 2.21.0) */}
-                          {v.reactions && v.reactions.length > 0 && (
-                            <span className="ml-1.5 font-normal" aria-label={`Reazioni: ${v.reactions.join(" ")}`}>
-                              {v.reactions.join(" ")}
-                            </span>
-                          )}
-                        </span>
-                        <AuraNumber value={v.value} signed colored className="max-w-[55%] text-right text-lg" />
-                      </Link>
-                      {canReport && (
-                        <button
-                          type="button"
-                          aria-label={`Segnala l'aura data da ${v.user.displayName}`}
-                          className="mr-1 grid size-11 shrink-0 place-items-center rounded-full text-muted/70 hover:bg-fill"
-                          onClick={() => setReportingVote({ id: v.user.id, name: v.user.displayName })}
-                        >
-                          <FlagIcon className="size-[1.125rem]" />
-                        </button>
-                      )}
-                    </div>
-                  );
-                })}
+                {votes.data.map((v) => (
+                  <VoteRow key={v.user.id} vote={v} canReport={canReportVote(v)} onReport={() => setReportingVote({ id: v.user.id, name: v.user.displayName })} />
+                ))}
               </div>
             )}
           </Section>
@@ -309,8 +298,61 @@ export function PostPage() {
           </div>
         )}
         {reporting && <ReportSheet kind="post" targetId={p.id} name={p.author.displayName} onClose={() => setReporting(false)} />}
+        {pickingVote && (
+          <BottomSheet title="Segnala l'aura di…" label="Segnala l'aura di qualcuno" onClose={() => setPickingVote(false)}>
+            <ul className="overflow-hidden rounded-2xl bg-card">
+              {reportable.map((v, i) => (
+                <li key={v.user.id} className={i > 0 ? "border-t border-line" : undefined}>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setPickingVote(false);
+                      setReportingVote({ id: v.user.id, name: v.user.displayName });
+                    }}
+                    className="flex min-h-14 w-full items-center gap-3 px-4 py-2 text-left hover:bg-fill"
+                  >
+                    <Avatar user={v.user} size={40} />
+                    <span className="min-w-0 flex-1 truncate text-base font-semibold">
+                      <UserName user={v.user} />
+                    </span>
+                    <AuraNumber value={v.value} signed colored className="text-lg" />
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </BottomSheet>
+        )}
         {reportingVote && <ReportSheet kind="vote" targetId={reportingVote.id} postId={p.id} name={reportingVote.name} onClose={() => setReportingVote(null)} />}
       </Page>
     </>
+  );
+}
+
+/**
+ * Una riga di «Chi ha dato aura»: tocco = profilo, pressione lunga = segnala l'aura (dalla 2.30.0, al posto della
+ * bandierina che spostava il numero e lasciava le colonne storte).
+ */
+function VoteRow({ vote: v, canReport, onReport }: { vote: VoteEntry; canReport: boolean; onReport: () => void }) {
+  const press = useLongPress(() => canReport && onReport());
+  return (
+    <Link
+      to={`/u/${v.user.id}`}
+      {...(canReport ? press.handlers : {})}
+      aria-description={canReport ? "Tieni premuto per segnalare l'aura" : undefined}
+      style={{ WebkitTouchCallout: "none" }}
+      className="flex min-h-14 min-w-0 items-center gap-3 px-4 py-3 select-none hover:bg-fill/60 active:bg-fill"
+    >
+      <Avatar user={v.user} size={36} />
+      <span className="min-w-0 flex-1 font-semibold break-words">
+        <UserName user={v.user} />
+        {/* le reazioni della stessa persona (dalla 2.21.0) */}
+        {v.reactions && v.reactions.length > 0 && (
+          <span className="ml-1.5 font-normal" aria-label={`Reazioni: ${v.reactions.join(" ")}`}>
+            {v.reactions.join(" ")}
+          </span>
+        )}
+      </span>
+      <AuraNumber value={v.value} signed colored className="max-w-[55%] text-right text-lg" />
+    </Link>
   );
 }

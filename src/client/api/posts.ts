@@ -189,6 +189,8 @@ export function useGiveAura(postId: string) {
     onSuccess: (p) => {
       upsertPostInCache(qc, p);
       void qc.invalidateQueries({ queryKey: postKeys.votes(p.id) });
+      // il post esce da «Da fare» e la notifica dice quanto hai dato (dalla 2.30.0)
+      void qc.invalidateQueries({ queryKey: ["notifications"] });
       invalidateAura(qc);
     },
   });

@@ -17,7 +17,9 @@ import {
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Comments } from "@/components/comments";
-import { ArchiveIcon, FlagIcon, PencilIcon } from "@/components/icons";
+import { ArchiveIcon, FlagIcon, MoreIcon, PencilIcon } from "@/components/icons";
+import { Sheet } from "@/components/admin-ui";
+import type { VoteEntry } from "@shared/types";
 import { MediaConsentBox, RemoveMediaBox } from "@/components/media-consent";
 import { QuietButton, ReportSheet } from "@/components/report-sheet";
 import { showToast } from "@/components/toast";
@@ -89,6 +91,8 @@ export default function PostScreen() {
     id: string;
     name: string;
   } | null>(null);
+  // il foglio del «…» di «Chi ha dato aura» (dalla 0.26.0)
+  const [pickingVote, setPickingVote] = useState(false);
   const scroll = useRef<ScrollViewInstance>(null);
   // la riga del campo commento, finché ha il fuoco, e dove è arrivato lo scroll
   const commentRow = useRef<ViewInstance | null>(null);
@@ -159,6 +163,10 @@ export default function PostScreen() {
     top,
   );
   const p = post.data;
+  // l'aura degli altri si può segnalare (dalla 0.14.0): dispetti, accordi, quantità esagerate
+  const canReportVote = (v: VoteEntry) =>
+    v.user.id !== me.id && v.value !== "0" && p?.status === "open";
+  const reportable = (givers.data ?? []).filter(canReportVote);
 
   function confirmDelete() {
     if (!p) return;
@@ -483,7 +491,30 @@ export default function PostScreen() {
             </View>
 
             {p.awaiting ? null : (
-            <Section title="Chi ha dato aura">
+            <Section
+              title="Chi ha dato aura"
+              action={
+                reportable.length > 0 ? (
+                  <Pressable
+                    onPress={() => setPickingVote(true)}
+                    accessibilityRole="button"
+                    accessibilityLabel="Segnala l'aura data da qualcuno"
+                    hitSlop={8}
+                    style={({ pressed }) => ({
+                      width: 36,
+                      height: 36,
+                      marginVertical: -7,
+                      borderRadius: 18,
+                      alignItems: "center",
+                      justifyContent: "center",
+                      backgroundColor: pressed ? c.fill : undefined,
+                    })}
+                  >
+                    <MoreIcon size={20} color={c.muted} />
+                  </Pressable>
+                ) : null
+              }
+            >
               {givers.isPending ? <Spinner /> : null}
               {givers.isError ? (
                 <ErrorBox
@@ -506,10 +537,7 @@ export default function PostScreen() {
                 >
                   {givers.data.map((v, i) => {
                     // l'aura degli altri si può segnalare (dalla 0.14.0): dispetti, accordi, quantità esagerate
-                    const canReport =
-                      v.user.id !== me.id &&
-                      v.value !== "0" &&
-                      p.status === "open";
+                    const canReport = canReportVote(v);
                     return (
                       <View
                         key={v.user.id}
@@ -522,13 +550,42 @@ export default function PostScreen() {
                       >
                         <Pressable
                           onPress={() => openProfile(v.user.id)}
+                          // dalla 0.26.0 niente bandierina nella riga (i numeri restano in colonna): si segnala
+                          // tenendo premuto o dal «…» nel titolo
+                          onLongPress={
+                            canReport
+                              ? () =>
+                                  setReportingVote({
+                                    id: v.user.id,
+                                    name: v.user.displayName,
+                                  })
+                              : undefined
+                          }
+                          delayLongPress={400}
                           accessibilityRole="link"
+                          accessibilityHint={
+                            canReport
+                              ? "Tieni premuto per segnalare l'aura"
+                              : undefined
+                          }
+                          accessibilityActions={
+                            canReport
+                              ? [{ name: "longpress", label: "Segnala l'aura" }]
+                              : undefined
+                          }
+                          onAccessibilityAction={() =>
+                            canReport &&
+                            setReportingVote({
+                              id: v.user.id,
+                              name: v.user.displayName,
+                            })
+                          }
                           style={({ pressed }) => ({
                             flex: 1,
                             minWidth: 0,
                             minHeight: 56,
                             paddingLeft: 16,
-                            paddingRight: canReport ? 4 : 16,
+                            paddingRight: 16,
                             paddingVertical: 12,
                             flexDirection: "row",
                             alignItems: "center",
@@ -558,29 +615,6 @@ export default function PostScreen() {
                             }}
                           />
                         </Pressable>
-                        {canReport ? (
-                          <Pressable
-                            onPress={() =>
-                              setReportingVote({
-                                id: v.user.id,
-                                name: v.user.displayName,
-                              })
-                            }
-                            accessibilityRole="button"
-                            accessibilityLabel={`Segnala l'aura data da ${v.user.displayName}`}
-                            style={({ pressed }) => ({
-                              width: 44,
-                              height: 44,
-                              marginRight: 4,
-                              borderRadius: 22,
-                              alignItems: "center",
-                              justifyContent: "center",
-                              backgroundColor: pressed ? c.fill : undefined,
-                            })}
-                          >
-                            <FlagIcon size={18} color={c.muted} />
-                          </Pressable>
-                        ) : null}
                       </View>
                     );
                   })}
@@ -678,6 +712,59 @@ export default function PostScreen() {
               }
               onClose={() => setReporting(false)}
             />
+            <Sheet
+              visible={pickingVote}
+              title="Segnala l'aura di…"
+              onClose={() => setPickingVote(false)}
+            >
+              <View
+                style={{
+                  borderRadius: 16,
+                  backgroundColor: c.card,
+                  overflow: "hidden",
+                }}
+              >
+                {reportable.map((v, i) => (
+                  <Pressable
+                    key={v.user.id}
+                    onPress={() => {
+                      setPickingVote(false);
+                      // due fogli insieme su iOS: il secondo si apre quando il primo è sceso
+                      setTimeout(
+                        () =>
+                          setReportingVote({
+                            id: v.user.id,
+                            name: v.user.displayName,
+                          }),
+                        450,
+                      );
+                    }}
+                    accessibilityRole="button"
+                    accessibilityLabel={`Segnala l'aura data da ${v.user.displayName}`}
+                    style={({ pressed }) => ({
+                      minHeight: 56,
+                      flexDirection: "row",
+                      alignItems: "center",
+                      gap: 12,
+                      paddingHorizontal: 16,
+                      paddingVertical: 8,
+                      borderTopWidth: i > 0 ? 1 : 0,
+                      borderTopColor: c.line,
+                      backgroundColor: pressed ? c.fill : "transparent",
+                    })}
+                  >
+                    <Avatar user={v.user} size={40} />
+                    <Txt
+                      numberOfLines={1}
+                      style={{ flex: 1, minWidth: 0, fontWeight: "600" }}
+                    >
+                      <UserName user={v.user} />
+                    </Txt>
+                    <AuraNumber value={v.value} style={{ fontSize: 18 }} />
+                  </Pressable>
+                ))}
+              </View>
+            </Sheet>
             <ReportSheet
               target={
                 reportingVote
@@ -694,7 +781,7 @@ export default function PostScreen() {
           </>
         ) : null}
       </ScrollView>
-      <TopBar title="Post" back smallTitle bell={false} scrolled={scrolled} />
+      <TopBar title="Post" back titleInBar bell={false} scrolled={scrolled} />
     </View>
   );
 }

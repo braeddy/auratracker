@@ -56,6 +56,8 @@ export const LogOutIcon = (p: P) => (<svg {...base} {...p}><path d="M9 21H5a2 2 
 export const SearchIcon = (p: P) => (<svg {...base} {...p}><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>);
 export const StarIcon = (p: P) => (<svg {...base} {...p}><path d="M12 3.2l2.75 5.6 6.15.9-4.45 4.35 1.05 6.15L12 17.3l-5.5 2.9 1.05-6.15L3.1 9.7l6.15-.9z" /></svg>);
 export const SparkIcon = (p: P) => (<svg {...base} {...p}><path d="M12 3l1.9 5.6L19.5 10l-5.6 1.9L12 17.5l-1.9-5.6L4.5 10l5.6-1.4z" /><path d="M19 15v4M17 17h4" /></svg>);
+/** Tre puntini: altre azioni (dalla 2.30.0). */
+export const MoreIcon = (p: P) => (<svg {...base} {...p}><circle cx="5" cy="12" r="1" /><circle cx="12" cy="12" r="1" /><circle cx="19" cy="12" r="1" /></svg>);
 export const FlagIcon = (p: P) => (<svg {...base} {...p}><path d="M5 21V4M5 4h11l-2 4 2 4H5" /></svg>);
 /** Scatola dell'archivio: archiviare un post e «Archiviati» (dalla 2.19.0). */
 /** Matita: modificare la descrizione di un post (dalla 2.20.0). */

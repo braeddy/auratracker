@@ -9,6 +9,18 @@ export const APP_VERSION: string = appJson.expo.version;
  */
 export const APP_CHANGELOG: Array<{ version: string; date: string; items: string[] }> = [
   {
+    version: "0.26.0",
+    date: "2026-12-15",
+    items: [
+      "✅ Notifiche più ordinate: in cima c'è «Da fare», con le richieste d'amicizia (accetti o rifiuti senza cambiare pagina), le foto da approvare e i post che aspettano la tua aura. Quando hai fatto, la voce sparisce.",
+      "🗓️ Sotto, il resto è diviso in Oggi, Ieri, Questa settimana e Prima, con frasi più corte. Quello che hai già fatto resta come promemoria: «Hai dato +25 al post su Sara».",
+      "❤️ Tieni premuto il cuore di un commento per vedere a chi piace.",
+      "🔔 Ti avvisiamo quando a qualcuno piace un tuo commento (si può spegnere nelle impostazioni delle notifiche).",
+      "📐 Notifiche, Profilo e Post hanno il titolo grande accanto alla freccia, come le altre pagine.",
+      "🚩 In «Chi ha dato aura» i numeri sono in colonna: per segnalare l'aura di qualcuno tieni premuta la riga o tocca «…» accanto al titolo.",
+    ],
+  },
+  {
     version: "0.25.1",
     date: "2026-12-14",
     items: ["🎯 La spunta «verificato» resta centrata sul nome anche con il testo più grande (di iPhone o dell'app)."],

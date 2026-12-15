@@ -11,7 +11,6 @@ import { seasonExpired } from "../services/season";
 import {
   decodeCursor,
   encodeCursor,
-  FRIEND_OF_A_PERSON_SQL,
   getPost,
   MAX_POST_PEOPLE,
   NOT_HIDDEN_SQL,
@@ -20,11 +19,12 @@ import {
   queryPosts,
   postMediaKeys,
   requireVisiblePost,
+  PENDING_VOTE_WINDOW_MS,
+  voteTodoSql,
 } from "../services/posts";
 import { toUserPublic, type AppEnv, type UserRow } from "../types";
 
 const PAGE_SIZE = 20;
-const PENDING_WINDOW_MS = 7 * 24 * 60 * 60 * 1000;
 
 /**
  * GET /api/feed: post che riguardano un tuo amico o sono scritti da un tuo amico (più i tuoi), dal più recente.
@@ -382,13 +382,8 @@ postRoutes.delete("/:postId", async (c) => {
 /** Post degli ultimi 7 giorni sui tuoi amici (dove non ci sei anche tu) e dove non hai ancora dato aura. */
 export async function pendingVotesCount(db: D1Database, meId: string, now = Date.now()) {
   const row = await db
-    .prepare(
-      `SELECT COUNT(*) AS n FROM feed_posts p
-        WHERE p.status = 'open' AND p.archived_at IS NULL AND p.season_closed_at IS NULL AND p.hidden_at IS NULL AND p.awaiting_at IS NULL AND p.audience <> 'close' AND p.created_at > ?2 AND NOT ${personSql("?1")}
-          AND ${FRIEND_OF_A_PERSON_SQL}
-          AND NOT EXISTS (SELECT 1 FROM feed_votes v WHERE v.post_id = p.id AND v.user_id = ?1)`,
-    )
-    .bind(meId, now - PENDING_WINDOW_MS)
+    .prepare(`SELECT COUNT(*) AS n FROM feed_posts p WHERE ${voteTodoSql("?2")}`)
+    .bind(meId, now - PENDING_VOTE_WINDOW_MS)
     .first<{ n: number }>();
   return row?.n ?? 0;
 }
