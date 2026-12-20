@@ -9,6 +9,14 @@ export const APP_VERSION: string = appJson.expo.version;
  */
 export const APP_CHANGELOG: Array<{ version: string; date: string; items: string[] }> = [
   {
+    version: "0.27.1",
+    date: "2026-12-20",
+    items: [
+      "📣 In cima alla Home torna il riquadro delle novità, con quelle delle ultime versioni: descrizione del profilo, Impostazioni nuove, «Da fare» nelle notifiche e cuori ai commenti.",
+      "🖼️ Il logo in «Versione e novità» si vede di nuovo.",
+    ],
+  },
+  {
     version: "0.27.0",
     date: "2026-12-20",
     items: [

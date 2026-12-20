@@ -1,6 +1,11 @@
 /** Novità dell'app, dalla più recente. Aggiornare insieme alla "version" in package.json. */
 export const CHANGELOG: Array<{ version: string; date: string; items: string[] }> = [
   {
+    version: "2.31.1",
+    date: "2026-12-20",
+    items: ["📣 In cima alla Home torna il riquadro delle novità, con quelle delle ultime versioni: descrizione del profilo, Impostazioni nuove, «Da fare» nelle notifiche e cuori ai commenti."],
+  },
+  {
     version: "2.31.0",
     date: "2026-12-20",
     items: [

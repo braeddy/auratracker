@@ -226,7 +226,7 @@ function InfoTab() {
   return (
     <>
       <View style={{ marginBottom: 24, alignItems: "center", borderRadius: 16, backgroundColor: c.card, paddingHorizontal: 16, paddingVertical: 24 }}>
-        <Image source={require("../../assets/images/icon.png")} style={{ width: 64, height: 64, borderRadius: 17 }} accessibilityIgnoresInvertColors />
+        <Image source={require("../../../assets/images/icon.png")} style={{ width: 64, height: 64, borderRadius: 17 }} accessibilityIgnoresInvertColors />
         <View style={{ marginTop: 12 }}>
           <Wordmark size={24} />
         </View>

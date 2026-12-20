@@ -2,7 +2,7 @@
 
 Dettagli su come funziona oggi il gioco, con la storia delle scelte («dalla x.y.z»). Indice e regole di lavoro in [../CLAUDE.md](../CLAUDE.md).
 
-## Le regole del gioco oggi (versione 2.31.0)
+## Le regole del gioco oggi (versione 2.31.1)
 
 - **Badge degli account** (dalla 2.29.0 e app 0.25.0, migrazione 0026; richiesta dell'utente: «un badge da mettere nel profilo di un utente "verificato"… direttamente dalla dashboard admin», «il badge deve comparire ovunque», «anche gli admin abbiano un badge, solo nel profilo quello però»). Due badge, che dà un admin dalla scheda di una persona nella dashboard (Utenti):
   - **Verificato:** spunta viola su sigillo accanto al nome **ovunque** compaia (post, commenti e suggerimenti delle menzioni, classifica, amici, notifiche, aura data, bilancio, profilo, barra laterale). Sul riquadro scuro è bianca col segno viola. Viaggia come `UserPublic.verified` (presente solo se vero, lo aggiunge `toUserPublic` da `users.verified_at`): ogni query che costruisce un `UserPublic` legge anche `verified_at`. Componenti: `VerifiedBadge` e `UserName` in `src/client/components/Badges.tsx` e `mobile/src/components/badges.tsx` (la spunta resta attaccata all'ultima parola del nome; nell'app, dalla 0.25.1, misura e altezza seguono la grandezza del testo di iOS e delle impostazioni, e `nudge` corregge i nomi con un'interlinea fissa, come nel profilo). La mostrano anche gli elenchi utenti della dashboard. Tutorial e landing (persone di esempio) no.

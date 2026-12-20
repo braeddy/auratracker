@@ -5,15 +5,16 @@
  * della webapp che lo porta) e il testo, e lo rivedono tutti.
  */
 export const ANNOUNCEMENT = {
-  key: "2.27.0",
-  title: "Arrivano le stagioni dell'aura",
+  key: "2.31.1",
+  title: "Scrivi chi sei nel tuo profilo",
   items: [
-    "🍂 Ogni 3 mesi l'aura di tutti riparte da zero: Autunno 2026 finisce a Capodanno, a mezzanotte.",
-    "🏆 Chi chiude tra i primi vince una fascia (🥉 🥈 🥇 💎): trofeo nel profilo e cornice intorno alla foto.",
-    "🎁 A fine stagione arriva il tuo bilancio, a schermate come le storie.",
+    "✍️ Al posto delle frasi automatiche sull'aura ora c'è la tua descrizione, scritta da te (fino a 150 caratteri).",
+    "⚙️ Impostazioni riordinate in un solo elenco, e «Modifica profilo» sta nel riquadro del tuo profilo.",
+    "✅ Nelle notifiche c'è «Da fare»: richieste d'amicizia, foto da approvare e post che aspettano la tua aura.",
+    "❤️ Ai commenti si mette il cuore: tienilo premuto per vedere a chi piace.",
   ],
   /** Il collegamento in fondo: una pagina che esiste sia nella webapp sia nell'app. */
-  link: { to: "/classifica", label: "Vedi quanto manca →" },
+  link: { to: "/profilo", label: "Scrivi la tua descrizione →" },
 } as const;
 
 /** «2.27» da «2.27.0», per l'intestazione della webapp. */
