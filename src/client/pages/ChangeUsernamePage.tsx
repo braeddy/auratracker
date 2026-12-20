@@ -1,8 +1,9 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { useNavigate } from "react-router";
 import { usernameSchema } from "../../shared/schemas";
-import { ApiError } from "../api/client";
-import { useChangeUsername, useUsernameAvailable } from "../api/auth";
+import { ApiError } from "../../common/http";
+import { useChangeUsername } from "../api/auth";
+import { useUsernameAvailable } from "../../common/account";
 import { CheckIcon } from "../components/icons";
 import { Button, ErrorBox, Field, Page, Section, Spinner, TopBar, cx } from "../components/ui";
 import { useCurrentUser } from "../lib/currentUser";

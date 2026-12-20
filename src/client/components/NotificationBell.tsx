@@ -1,5 +1,5 @@
 import { Link } from "react-router";
-import { useUnreadCount } from "../api/notifications";
+import { useUnreadCount } from "../../common/notifications";
 import { BellIcon } from "./icons";
 
 /** Campanella in alto a destra: apre le notifiche, con il numero rosso di quelle non lette. */

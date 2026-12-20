@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from "react";
 import { bioSchema, displayNameSchema, LIMITS } from "../../shared/schemas";
-import { useUserProfile } from "../api/stats";
+import { useUserProfile } from "../../common/stats";
 import { useUpdateMe } from "../api/auth";
 import { useRemoveAvatar, useUploadAvatar } from "../api/uploads";
 import { Avatar } from "../components/Avatar";

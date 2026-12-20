@@ -1,8 +1,8 @@
-import type { SeasonRecap, SeasonStatus } from "@shared/types";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { get, post } from "./api";
+import type { SeasonRecap, SeasonStatus } from "../shared/types";
+import { get, post } from "./http";
 
-/** Stagione in corso e bilancio da aprire (GET /api/seasons/current, dall'app 0.23.0), come la webapp. */
+/** Stagione in corso e bilancio da aprire (dalla 2.27.0). */
 export function useSeasonStatus() {
   return useQuery({
     queryKey: ["season", "current"],

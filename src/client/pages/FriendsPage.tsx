@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { joinNames } from "../../shared/people";
 import type { FriendStatus, FriendSuggestion, UserPublic } from "../../shared/types";
-import { useFriendAction, useFriends, useFriendSuggestions, useUserSearch } from "../api/friends";
+import { readHiddenSuggestions, saveHiddenSuggestions, useFriendAction, useFriends, useFriendSuggestions, useUserSearch } from "../../common/friends";
 import { FriendRow } from "../components/FriendRow";
 import { CloseIcon } from "../components/icons";
 import { ShareAppRow } from "../components/ShareApp";
@@ -50,18 +50,7 @@ function ActionButton({ user, status }: { user: UserPublic; status: FriendStatus
   );
 }
 
-/** Suggerimenti nascosti con la ×: solo su questo dispositivo. */
-const HIDDEN_KEY = "aura:suggerimenti-nascosti";
 const SHOWN_AT_FIRST = 5;
-
-function readHidden(): string[] {
-  try {
-    const v: unknown = JSON.parse(localStorage.getItem(HIDDEN_KEY) ?? "[]");
-    return Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : [];
-  } catch {
-    return [];
-  }
-}
 
 /** Perché te lo suggeriamo: gli amici in comune (con qualche nome). */
 function reason(s: FriendSuggestion) {
@@ -74,18 +63,14 @@ function reason(s: FriendSuggestion) {
 /** «Persone che potresti conoscere» (dalla 1.8.0): amici di amici. */
 function Suggestions() {
   const suggestions = useFriendSuggestions();
-  const [hidden, setHidden] = useState(readHidden);
+  const [hidden, setHidden] = useState(readHiddenSuggestions);
   const [all, setAll] = useState(false);
   const list = (suggestions.data ?? []).filter((s) => !hidden.includes(s.user.id));
   if (list.length === 0) return null;
   const hide = (id: string) => {
     const next = [...hidden, id].slice(-200);
     setHidden(next);
-    try {
-      localStorage.setItem(HIDDEN_KEY, JSON.stringify(next));
-    } catch {
-      // pazienza: resta nascosto finché la pagina è aperta
-    }
+    saveHiddenSuggestions(next);
   };
   const shown = all ? list : list.slice(0, SHOWN_AT_FIRST);
   return (

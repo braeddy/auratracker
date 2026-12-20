@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
-import type { LeaderboardEntry, UserProfile } from "../../shared/types";
-import { get } from "./client";
+import type { LeaderboardEntry, UserProfile } from "../shared/types";
+import { get } from "./http";
 
 /** Classifica tra te e i tuoi amici (dalla 2.0.0). */
 export function useLeaderboard() {
@@ -11,9 +11,11 @@ export function useLeaderboard() {
   });
 }
 
+/** Profilo di una persona (il proprio compreso). */
 export function useUserProfile(userId: string) {
   return useQuery({
     queryKey: ["profile", userId],
     queryFn: ({ signal }) => get<UserProfile>(`/users/${userId}/profile`, signal),
+    enabled: !!userId,
   });
 }

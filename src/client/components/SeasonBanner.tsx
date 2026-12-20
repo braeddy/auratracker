@@ -1,6 +1,6 @@
 import { Link } from "react-router";
 import { endsInLabel } from "../../shared/seasons";
-import { useSeasonStatus } from "../api/seasons";
+import { useSeasonStatus } from "../../common/seasons";
 import { useNow } from "../lib/time";
 import { ChevronRightIcon } from "./icons";
 

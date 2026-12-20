@@ -1,33 +1,15 @@
 import { useState } from "react";
 import { Link } from "react-router";
 import { ANNOUNCEMENT, ANNOUNCEMENT_VERSION } from "../../shared/announcement";
+import { isAnnouncementSeen, markAnnouncementSeen } from "../../common/announcement";
 import { CloseIcon } from "./icons";
 
 /**
  * Annuncio dell'ultima versione: compare nella Home finché non lo chiudi con la croce, poi mai più (su questo
  * dispositivo). Il testo sta in `src/shared/announcement.ts` (dalla 2.28.0), lo stesso che mostra l'app.
  */
-const KEY = `aura:annuncio:${ANNOUNCEMENT.key}`;
-
-function seen() {
-  try {
-    return localStorage.getItem(KEY) === "1";
-  } catch {
-    return false;
-  }
-}
-
-/** Chi si è appena registrato vede già il tutorial: l'annuncio per lui non serve. */
-export function markAnnouncementSeen() {
-  try {
-    localStorage.setItem(KEY, "1");
-  } catch {
-    // pazienza
-  }
-}
-
 export function Announcement() {
-  const [hidden, setHidden] = useState(seen);
+  const [hidden, setHidden] = useState(isAnnouncementSeen);
   if (hidden) return null;
   const close = () => {
     markAnnouncementSeen();

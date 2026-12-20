@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from "react";
 import { Link, useNavigate } from "react-router";
-import { ApiError } from "../api/client";
+import { ApiError } from "../../common/http";
 import { useDeleteAccount } from "../api/auth";
 import { Button, ErrorBox, Field, Page, Section, TopBar } from "../components/ui";
 import { useCurrentUser } from "../lib/currentUser";

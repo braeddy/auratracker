@@ -8,6 +8,7 @@ import { PushHost } from "@/components/push-host";
 import { ToastHost } from "@/components/toast";
 import { TutorialHost } from "@/components/tutorial";
 import { ApiError } from "@/lib/api";
+import "@/lib/storage";
 import { AuthProvider, useAuth } from "@/lib/auth";
 import { brand, useColors, useWall } from "@/theme/colors";
 

@@ -5,8 +5,8 @@ import { createContext, use, useEffect, useState, type ReactNode } from "react";
 import { ApiError, get, onUnauthorized, post } from "./api";
 import { forgetPushToken } from "./push";
 import { clearToken, loadToken, saveToken } from "./token";
-import { markTutorialPending } from "./tutorial";
-import { markAnnouncementSeen } from "./announcement";
+import { markTutorialPending } from "@common/tutorial";
+import { markAnnouncementSeen } from "@common/announcement";
 
 type Status = "loading" | "signedOut" | "signedIn";
 

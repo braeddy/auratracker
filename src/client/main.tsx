@@ -2,7 +2,8 @@ import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { RouterProvider } from "react-router";
-import { ApiError, onUnauthorized } from "./api/client";
+import { ApiError, onUnauthorized } from "../common/http";
+import { configureStorage } from "../common/storage";
 import { meKey } from "./api/auth";
 import { startViewportFix } from "./lib/viewport";
 import { registerServiceWorker } from "./pwa";
@@ -10,6 +11,13 @@ import { router } from "./router";
 import "./styles/index.css";
 // tema, vetro e grandezza del testo: applicati prima del primo disegno
 import "./lib/prefs";
+
+// bozze, tutorial, suggerimenti nascosti e annuncio (src/common/storage.ts) stanno nel localStorage del browser
+try {
+  configureStorage(window.localStorage);
+} catch {
+  // localStorage vietato (alcune navigazioni private): restano in memoria finché la pagina è aperta
+}
 
 const queryClient = new QueryClient({
   defaultOptions: {

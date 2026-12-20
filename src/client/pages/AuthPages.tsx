@@ -2,7 +2,7 @@ import { useState, type FormEvent } from "react";
 import { Link, useSearchParams } from "react-router";
 import { loginSchema, registerSchema } from "../../shared/schemas";
 import { useLogin, useRegister } from "../api/auth";
-import { ApiError } from "../api/client";
+import { ApiError } from "../../common/http";
 import { Wordmark } from "../components/Wordmark";
 import { Button, ErrorBox, Field, cx, noAutofill } from "../components/ui";
 

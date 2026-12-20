@@ -2,8 +2,7 @@ import { useEffect, type MouseEvent, type ReactNode, type SVGProps } from "react
 import { useQueryClient } from "@tanstack/react-query";
 import { Link, NavLink, Navigate, Outlet, useLocation } from "react-router";
 import { useMe } from "../api/auth";
-import { useFriends } from "../api/friends";
-import { summaryKey } from "../api/posts";
+import { useFriends } from "../../common/friends";
 import { CurrentUserContext, useCurrentUser } from "../lib/currentUser";
 import { syncPush } from "../lib/push";
 import { LandingPage } from "../pages/LandingPage";
@@ -111,7 +110,6 @@ function useTabTap() {
       return;
     }
     void qc.invalidateQueries({ queryKey: ["feed", "all"] });
-    void qc.invalidateQueries({ queryKey: summaryKey });
   };
 }
 

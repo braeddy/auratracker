@@ -9,8 +9,7 @@ import { CommunityTab, UsersTab } from "@/components/admin-people";
 import { ReportsTab } from "@/components/admin-reports";
 import { Segmented } from "@/components/settings-ui";
 import { EmptyState, TOP_BAR_HEIGHT, TopBar } from "@/components/ui";
-import { useIsAdmin } from "@/lib/account";
-import { adminKeys } from "@/lib/admin";
+import { adminKeys, useIsAdmin } from "@common/admin";
 import { usePullRefresh } from "@/lib/use-pull-refresh";
 
 // le segnalazioni (dalla 0.11.0) con la sola bandierina: cinque parole non ci stanno

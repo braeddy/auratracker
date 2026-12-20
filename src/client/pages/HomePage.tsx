@@ -1,5 +1,5 @@
 import { Link } from "react-router";
-import { useFeed } from "../api/posts";
+import { useFeed } from "../../common/posts";
 import { Announcement } from "../components/Announcement";
 import { LoaderIcon } from "../components/icons";
 import { LoadMore } from "../components/InfiniteList";
@@ -18,7 +18,7 @@ import { PULL_THRESHOLD, usePullToRefresh } from "../lib/usePullToRefresh";
  */
 export function HomePage() {
   const me = useCurrentUser();
-  const feed = useFeed();
+  const feed = useFeed({}, { poll: true });
   const ptr = usePullToRefresh(() => feed.refetch());
   const posts = feed.data?.pages.flatMap((p) => p.items) ?? [];
   const offset = ptr.refreshing ? Math.max(ptr.pull, 48) : ptr.pull;

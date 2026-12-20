@@ -3,10 +3,10 @@ import { Link, Navigate, useLocation, useParams, useSearchParams } from "react-r
 import { formatFull } from "../../shared/aura";
 import { tierInfo } from "../../shared/seasons";
 import type { Trophy, UserProfile } from "../../shared/types";
-import { useFriendAction } from "../api/friends";
-import { useBlock } from "../api/reports";
-import { useFeed } from "../api/posts";
-import { useUserProfile } from "../api/stats";
+import { useFriendAction } from "../../common/friends";
+import { useBlock } from "../../common/reports";
+import { useFeed } from "../../common/posts";
+import { useUserProfile } from "../../common/stats";
 import { AuraChart } from "../components/AuraChart";
 import { AuraNumber } from "../components/AuraNumber";
 import { Avatar } from "../components/Avatar";
@@ -378,7 +378,7 @@ function SafetyActions({ p, first }: { p: UserProfile; first: string }) {
 
 /** I post su di lui o scritti da lui, tra quelli che puoi vedere. */
 function PostsTab({ userId, by, empty }: { userId: string; by: "about" | "author"; empty: { emoji: string; title: string; text?: string } }) {
-  const posts = useFeed(userId, by);
+  const posts = useFeed(by === "author" ? { author: userId } : { user: userId });
   const list = posts.data?.pages.flatMap((pg) => pg.items) ?? [];
   return (
     <section aria-label={by === "author" ? "Post fatti da te" : "Post che lo riguardano"}>

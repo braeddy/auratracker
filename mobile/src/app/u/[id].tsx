@@ -6,7 +6,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { ProfileBody } from "@/components/profile-view";
 import { ErrorBox, Spinner, TOP_BAR_HEIGHT, TopBar } from "@/components/ui";
 import { useCurrentUser } from "@/lib/auth";
-import { useProfile } from "@/lib/feed";
+import { useUserProfile } from "@common/stats";
 import { usePullRefresh } from "@/lib/use-pull-refresh";
 import { useWall } from "@/theme/colors";
 
@@ -20,10 +20,10 @@ export default function UserProfileScreen() {
   const wall = useWall();
   const qc = useQueryClient();
   const insets = useSafeAreaInsets();
-  const profile = useProfile(id);
+  const profile = useUserProfile(id);
   const [scrolled, setScrolled] = useState(false);
   const top = insets.top + TOP_BAR_HEIGHT;
-  const { refreshControl, scrollProps } = usePullRefresh(() => Promise.all([qc.refetchQueries({ queryKey: ["profile", id] }), qc.refetchQueries({ queryKey: ["feed", "user", id] })]), top);
+  const { refreshControl, scrollProps } = usePullRefresh(() => Promise.all([qc.refetchQueries({ queryKey: ["profile", id] }), qc.refetchQueries({ queryKey: ["feed", id] })]), top);
 
   if (id === me.id) return <Redirect href="/profilo" />;
 

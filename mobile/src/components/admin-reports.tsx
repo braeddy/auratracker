@@ -2,7 +2,7 @@ import type { AdminReport } from "@shared/types";
 import { router } from "expo-router";
 import { useState } from "react";
 import { Alert, View } from "react-native";
-import { useAdminReports, useResolveReport } from "@/lib/reports";
+import { useAdminReports, useResolveReport } from "@common/reports";
 import { timeAgo } from "@/lib/time";
 import { useColors } from "@/theme/colors";
 import { Loading, formatDateTime } from "./admin-ui";

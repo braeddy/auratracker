@@ -2,7 +2,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import * as Notifications from "expo-notifications";
 import { useRootNavigationState } from "expo-router";
 import { useEffect, useRef } from "react";
-import { notifKeys } from "@/lib/notifications";
+import { notifKeys } from "@common/notifications";
 import { notificationUrl, openPushUrl, syncPush, watchPushToken } from "@/lib/push";
 
 /**

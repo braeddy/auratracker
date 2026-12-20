@@ -24,7 +24,7 @@ import { getToken } from "@/lib/token";
 import { font, hero, useColors } from "@/theme/colors";
 import { router } from "expo-router";
 import { BackIcon, BellIcon, LoaderIcon } from "./icons";
-import { useUnreadCount } from "@/lib/notifications";
+import { useUnreadCount } from "@common/notifications";
 import { usePrefs } from "@/lib/prefs";
 
 /**

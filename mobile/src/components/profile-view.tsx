@@ -12,10 +12,10 @@ import { AuraNumber } from "./post-card";
 import { PostGrid } from "./post-grid";
 import { showToast } from "./toast";
 import { Avatar, Button, EmptyState, ErrorBox, heroSurface, Section, Spinner, Txt } from "./ui";
-import { useFeed } from "@/lib/feed";
-import { useFriendAction } from "@/lib/friends";
+import { useFeed } from "@common/posts";
+import { useFriendAction } from "@common/friends";
 import { usePrefs } from "@/lib/prefs";
-import { useBlock } from "@/lib/reports";
+import { useBlock } from "@common/reports";
 import { font, hero, useColors } from "@/theme/colors";
 import { UserName } from "./badges";
 

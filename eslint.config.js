@@ -5,7 +5,7 @@ import tseslint from "typescript-eslint";
 
 export default tseslint.config(
   // mobile/ (app Expo) ha la sua configurazione e le sue dipendenze: qui non si controlla.
-  { ignores: ["dist", ".wrangler", "node_modules", "dev-dist", "src/worker/worker-configuration.d.ts", "mobile"] },
+  { ignores: ["dist", ".wrangler", "node_modules", "dev-dist", "src/worker/worker-configuration.d.ts", "mobile", "marketing"] },
   {
     extends: [js.configs.recommended, ...tseslint.configs.recommended],
     files: ["**/*.{ts,tsx,js,mjs}"],
@@ -15,7 +15,7 @@ export default tseslint.config(
     },
   },
   {
-    files: ["src/client/**/*.{ts,tsx}"],
+    files: ["src/client/**/*.{ts,tsx}", "src/common/**/*.{ts,tsx}"],
     plugins: { "react-hooks": reactHooks },
     rules: {
       ...reactHooks.configs.recommended.rules,

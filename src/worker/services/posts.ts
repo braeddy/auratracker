@@ -54,7 +54,7 @@ const blockedWithPostSql = (viewer: string) =>
 
 /**
  * Chi vede un post: l'autore, le persone del post e gli amici delle persone.
- * I vecchi post «amici stretti» (audience 'close', 2.10–2.11) non li vede nessuno: il cron li elimina (dalla 2.12.0).
+ * I vecchi post «amici stretti» (audience 'close', 2.10–2.11) non li vede nessuno (in produzione non ne resta nessuno).
  * Dalla 2.2.0 nessuno vede più i post di prima dell'azzeramento (archived_at, migrazione 0010):
  * non contavano per l'aura. Restano nel database (migrazioni solo additive, rollback), ma l'app non li mostra.
  * Dalla 2.1.0 non più gli amici di chi l'ha scritto: un post su Marco lo vedono gli amici di Marco.
@@ -126,9 +126,35 @@ const POST_SELECT = `
          p.target_user_id IN (${FRIEND_IDS_SQL}) AS is_friend,
          ${personSql("?1")} AS am_person,
          (SELECT COUNT(*) FROM feed_comments c WHERE c.post_id = p.id) AS comment_count
-    FROM feed_posts p
+`;
+
+const POST_JOINS = `
     JOIN users a ON a.id = p.author_id
     JOIN users t ON t.id = p.target_user_id`;
+
+/** Io e i miei amici (?1). */
+const ME_AND_FRIENDS_SQL = `SELECT ?1 UNION ALL ${FRIEND_IDS_SQL}`;
+
+/**
+ * Feed (dalla 2.32.0), quando tra i post recenti del sito non ce ne sono abbastanza di visibili: i post che ?1 può
+ * vedere si cercano dagli indici. Sono quelli scritti da ?1, quelli con ?1 o un suo amico tra le persone e quelli delle
+ * vecchie votazioni con ?1 tra gli aventi diritto: gli stessi casi di `VISIBLE_SQL`, che poi decide davvero. Così le
+ * righe lette crescono con i post della propria cerchia, non con quelli di tutto il sito. Dà `rowid` (`rid`): gli
+ * indici lo contengono già, senza leggere il post.
+ */
+export const FEED_CANDIDATES_SQL = `
+  SELECT x.rowid AS rid FROM feed_posts x WHERE x.author_id = ?1
+  UNION SELECT x.rowid FROM feed_posts x WHERE x.target_user_id IN (${ME_AND_FRIENDS_SQL})
+  UNION SELECT x.rowid FROM feed_post_people pp CROSS JOIN feed_posts x ON x.id = pp.post_id WHERE pp.user_id IN (${ME_AND_FRIENDS_SQL})
+  UNION SELECT x.rowid FROM feed_post_voters fv CROSS JOIN feed_posts x ON x.id = fv.post_id WHERE fv.user_id = ?1`;
+
+/** I post con `param` tra le persone (prima o una delle altre), dagli indici: per il profilo (dalla 2.32.0). */
+export const personCandidatesSql = (param: string) => `
+  SELECT x.rowid AS rid FROM feed_posts x WHERE x.target_user_id = ${param}
+  UNION SELECT x.rowid FROM feed_post_people pp CROSS JOIN feed_posts x ON x.id = pp.post_id WHERE pp.user_id = ${param}`;
+
+/** I post scritti da ?1, dagli indici (dalla 2.32.0). */
+export const MY_POSTS_CANDIDATES_SQL = "SELECT x.rowid AS rid FROM feed_posts x WHERE x.author_id = ?1";
 
 interface ExtraPerson {
   user: UserPublic;
@@ -264,13 +290,35 @@ export async function postMediaKeys(db: D1Database, postId: string, imageKey: st
   return [...(imageKey ? [imageKey] : []), ...results.map((r) => r.media_key)];
 }
 
+/** Da dove prendere i post (dalla 2.32.0). */
+export type PostSource =
+  /** Una SELECT di `rid` (rowid), presa dagli indici: si guardano solo quei post. */
+  | { candidates: string }
+  /** Gli ultimi `count` post del sito (dopo `where`, condizione su `x`), dal più recente, fermandosi ai primi visibili. */
+  | { recent: number; where: string };
+
 /**
  * Post che soddisfano `where` (parametri da ?2 in poi) e che `meId` può vedere, già serializzati.
- * Con `limit`: le pagine del feed, dal più recente (si scorre l'indice per data e ci si ferma ai primi visibili).
+ * Con `limit`: le pagine del feed, dal più recente. Senza `source` si scorre l'indice per data finché se ne trovano
+ * abbastanza. Con `source` (dalla 2.32.0) si fa in due passi: prima gli id della pagina, poi voti, commenti e il resto
+ * solo per quelli (in un passo solo, con i candidati, si calcolavano per tutti prima di ordinarli: il doppio delle
+ * righe lette, misurato in produzione). CROSS JOIN perché SQLite non riordini le tabelle e parta davvero da lì.
  */
-export async function queryPosts(db: D1Database, meId: string, where: string, binds: unknown[], limit?: number): Promise<Post[]> {
-  const tail = limit === undefined ? "" : ` ORDER BY p.created_at DESC, p.id DESC LIMIT ${Math.trunc(limit)}`;
-  const sql = `${POST_SELECT} WHERE ${VISIBLE_SQL} AND (${where})${tail}`;
+export async function queryPosts(db: D1Database, meId: string, where: string, binds: unknown[], limit?: number, source?: PostSource): Promise<Post[]> {
+  const order = " ORDER BY p.created_at DESC, p.id DESC";
+  const tail = limit === undefined ? "" : `${order} LIMIT ${Math.trunc(limit)}`;
+  const filter = `${VISIBLE_SQL} AND (${where})`;
+  let pick: string | null = null;
+  if (source && "candidates" in source) {
+    pick = `SELECT p.id FROM (${source.candidates}) c CROSS JOIN feed_posts p ON p.rowid = c.rid WHERE ${filter}${tail}`;
+  } else if (source) {
+    // nessun ORDER BY fuori: i post arrivano già in ordine dalla sottoquery, e così ci si ferma ai primi visibili
+    pick = `SELECT p.id FROM (SELECT x.rowid AS rid FROM feed_posts x WHERE ${source.where} ORDER BY x.created_at DESC, x.id DESC LIMIT ${Math.trunc(source.recent)}) r
+              CROSS JOIN feed_posts p ON p.rowid = r.rid WHERE ${filter}${limit === undefined ? "" : ` LIMIT ${Math.trunc(limit)}`}`;
+  }
+  const sql = pick
+    ? `${POST_SELECT} FROM (${pick}) pg CROSS JOIN feed_posts p ON p.id = pg.id${POST_JOINS}${order}`
+    : `${POST_SELECT} FROM feed_posts p${POST_JOINS} WHERE ${filter}${tail}`;
   const { results } = await db.prepare(sql).bind(meId, ...binds).all<PostRow>();
   const ids = results.map((r) => r.id);
   const [reactions, extra, media, awaiting] = await Promise.all([

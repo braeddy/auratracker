@@ -1,7 +1,7 @@
 import type { AdminWeekDay } from "@shared/types";
 import { useState } from "react";
 import { Pressable, View } from "react-native";
-import { useAdminOverview } from "@/lib/admin";
+import { useAdminOverview } from "@common/admin";
 import { timeAgo } from "@/lib/time";
 import { hero, useColors } from "@/theme/colors";
 import { Fact, Loading, Note, Sheet, Stat, formatDateTime } from "./admin-ui";

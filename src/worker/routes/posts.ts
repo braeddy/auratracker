@@ -17,6 +17,9 @@ import {
   personSql,
   postPeopleIds,
   queryPosts,
+  FEED_CANDIDATES_SQL,
+  MY_POSTS_CANDIDATES_SQL,
+  personCandidatesSql,
   postMediaKeys,
   requireVisiblePost,
   PENDING_VOTE_WINDOW_MS,
@@ -25,6 +28,12 @@ import {
 import { toUserPublic, type AppEnv, type UserRow } from "../types";
 
 const PAGE_SIZE = 20;
+
+/**
+ * La Home guarda prima gli ultimi post del sito (dalla 2.32.0): finché quasi tutti sono della tua cerchia è il modo
+ * che legge meno righe. Se tra questi non ne trova una pagina, passa ai post della cerchia presi dagli indici.
+ */
+const FEED_RECENT_SCAN = 100;
 
 /**
  * GET /api/feed: post che riguardano un tuo amico o sono scritti da un tuo amico (più i tuoi), dal più recente.
@@ -46,6 +55,8 @@ feedRoutes.get("/", async (c) => {
 
   const where = [archivedOnly ? "p.author_id = ?1 AND p.hidden_at IS NOT NULL" : NOT_HIDDEN_SQL];
   const binds: unknown[] = [];
+  // da dove partire (dalla 2.32.0): solo i post possibili, presi dagli indici, non tutti quelli del sito
+  let candidates: string | null = archivedOnly ? MY_POSTS_CANDIDATES_SQL : null;
   if (cursor) {
     where.push(`(p.created_at < ?${binds.length + 2} OR (p.created_at = ?${binds.length + 2} AND p.id < ?${binds.length + 3}))`);
     binds.push(cursor.createdAt, cursor.id);
@@ -54,6 +65,7 @@ feedRoutes.get("/", async (c) => {
     // profilo privato (dalla 2.14.0): i post su una persona si elencano solo a lei e ai suoi amici
     if (userFilter !== me.id && !(await areFriends(db, me.id, userFilter))) return c.json({ items: [], nextCursor: null } satisfies Page<Post>);
     // la persona è nel post, come prima o insieme ad altri
+    candidates = personCandidatesSql(`?${binds.length + 2}`);
     where.push(personSql(`?${binds.length + 2}`));
     binds.push(userFilter);
   }
@@ -61,10 +73,18 @@ feedRoutes.get("/", async (c) => {
     // «Scritti» (dalla 2.1.0) si vede solo nel proprio profilo: i post scritti dagli altri non si elencano
     if (authorFilter !== me.id) return c.json({ items: [], nextCursor: null } satisfies Page<Post>);
     // i post dove c'è anche lei stanno già tra quelli «su» di lei
+    candidates = MY_POSTS_CANDIDATES_SQL;
     where.push(`p.author_id = ?${binds.length + 2} AND NOT ${personSql(`?${binds.length + 2}`)}`);
     binds.push(authorFilter);
   }
-  const rows = await queryPosts(db, me.id, where.join(" AND "), binds, PAGE_SIZE + 1);
+  let rows: Post[];
+  if (candidates) {
+    rows = await queryPosts(db, me.id, where.join(" AND "), binds, PAGE_SIZE + 1, { candidates });
+  } else {
+    const before = cursor ? "(x.created_at < ?2 OR (x.created_at = ?2 AND x.id < ?3))" : "1";
+    rows = await queryPosts(db, me.id, where.join(" AND "), binds, PAGE_SIZE + 1, { recent: FEED_RECENT_SCAN, where: before });
+    if (rows.length <= PAGE_SIZE) rows = await queryPosts(db, me.id, where.join(" AND "), binds, PAGE_SIZE + 1, { candidates: FEED_CANDIDATES_SQL });
+  }
   const items = rows.slice(0, PAGE_SIZE);
   const last = items.at(-1);
   const page: Page<Post> = { items, nextCursor: rows.length > PAGE_SIZE && last ? encodeCursor(last.createdAt, last.id) : null };
@@ -83,10 +103,6 @@ postRoutes.post("/", async (c) => {
   const me = c.get("user");
   const db = c.env.DB;
   const input = await readJson(c, createPostSchema);
-  // Un'app ancora alla 2.10–2.11 potrebbe chiedere un post «amici stretti»: non c'è più, meglio dirlo che pubblicarlo per tutti.
-  if (input.audience === "close") {
-    throw new ApiError("VALIDATION", "Gli amici stretti non ci sono più: aggiorna l'app e pubblica di nuovo.", { audience: "Non più disponibile." });
-  }
   const ids = [...new Set(input.targetUserIds ?? (input.targetUserId ? [input.targetUserId] : []))];
   if (ids.length === 0) throw new ApiError("VALIDATION", "Scegli la persona.", { targetUserIds: "Scegli la persona." });
   if (ids.length > MAX_POST_PEOPLE) {

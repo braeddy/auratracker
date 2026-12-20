@@ -13,8 +13,10 @@ import { showToast } from "@/components/toast";
 import { Avatar, EmptyState, ErrorBox, glassTint, Spinner, TOP_BAR_HEIGHT, TopBar, Txt } from "@/components/ui";
 import { useCurrentUser } from "@/lib/auth";
 import { useCaptureListener, type PickedMedia } from "@/lib/capture";
-import { useCreatePost, useFriends, useUploadPostMedia, type UploadedMedia } from "@/lib/compose";
-import { clearDraft, loadDraft, saveDraft } from "@/lib/draft";
+import { useFriends } from "@common/friends";
+import { useCreatePost } from "@common/posts";
+import { checkLocalFile, useUploadPostMedia, type UploadedMedia } from "@/lib/compose";
+import { clearDraft, loadDraft, saveDraft } from "@common/draft";
 import { usePullRefresh } from "@/lib/use-pull-refresh";
 import { font, useColors, useWall, type Palette } from "@/theme/colors";
 
@@ -40,7 +42,7 @@ export default function NewPostScreen() {
   const { persona } = useLocalSearchParams<{ persona?: string }>();
   // Le persone del post, nell'ordine in cui le hai toccate (la prima è quella principale).
   // la bozza lasciata l'ultima volta su questo telefono (dalla 0.13.0); con ?persona= vale quella persona
-  const [draft] = useState(() => loadDraft(me.id));
+  const [draft] = useState(() => loadDraft<UploadedMedia>(me.id, checkLocalFile));
   const [targets, setTargets] = useState<string[]>(() => (persona ? [persona] : (draft?.targets ?? [])));
   const [q, setQ] = useState("");
   const [body, setBody] = useState(draft?.body ?? "");

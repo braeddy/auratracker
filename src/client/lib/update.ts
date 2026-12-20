@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { get } from "../api/client";
+import { get } from "../../common/http";
 
 /**
  * Aggiornamenti dell'app.

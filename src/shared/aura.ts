@@ -9,7 +9,7 @@ export const VOTE_LIMIT = 1_000n;
 const INTEGER_RE = /^[+-]?\d+$/;
 
 /** Converte una stringa intera esatta in BigInt; null se non è un intero valido. */
-export function parseAura(value: string, maxDigits = 40): bigint | null {
+function parseAura(value: string, maxDigits = 40): bigint | null {
   if (!INTEGER_RE.test(value)) return null;
   const digits = value.replace(/^[+-]/, "").replace(/^0+(?=\d)/, "");
   if (digits.length > maxDigits) return null;

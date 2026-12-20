@@ -42,7 +42,7 @@ function applyTheme(p: DevicePrefs) {
 }
 applyTheme(current);
 
-export function getPrefs() {
+function getPrefs() {
   return current;
 }
 

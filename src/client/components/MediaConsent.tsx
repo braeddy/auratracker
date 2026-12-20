@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { joinNames } from "../../shared/people";
 import type { Post, PostMediaItem } from "../../shared/types";
-import { useMediaConsent, useRemoveMedia } from "../api/posts";
+import { useMediaConsent, useRemoveMedia } from "../../common/posts";
 import { useCurrentUser } from "../lib/currentUser";
 import { useToast } from "../lib/toast";
 import { CheckIcon, TrashIcon, VideoIcon } from "./icons";

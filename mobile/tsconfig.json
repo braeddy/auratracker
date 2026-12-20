@@ -4,11 +4,32 @@
     "strict": true,
     "noUncheckedIndexedAccess": true,
     "paths": {
-      "@/*": ["./src/*"],
-      "@/assets/*": ["./assets/*"],
-      "@shared/*": ["../src/shared/*"],
-      "zod": ["./node_modules/zod"]
+      "@/*": [
+        "./src/*"
+      ],
+      "@/assets/*": [
+        "./assets/*"
+      ],
+      "@shared/*": [
+        "../src/shared/*"
+      ],
+      "zod": [
+        "./node_modules/zod"
+      ],
+      "@common/*": [
+        "../src/common/*"
+      ],
+      "@tanstack/react-query": [
+        "./node_modules/@tanstack/react-query"
+      ]
     }
   },
-  "include": ["**/*.ts", "**/*.tsx", "../src/shared/**/*.ts", ".expo/types/**/*.ts", "expo-env.d.ts"]
+  "include": [
+    "**/*.ts",
+    "**/*.tsx",
+    "../src/shared/**/*.ts",
+    "../src/common/**/*.ts",
+    ".expo/types/**/*.ts",
+    "expo-env.d.ts"
+  ]
 }

@@ -1,9 +1,8 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import type { FriendsOverview, FriendStatus, FriendSuggestion, FriendUser } from "@shared/types";
-import { File, Paths } from "expo-file-system";
-import { del, get, post } from "./api";
+import type { FriendsOverview, FriendStatus, FriendSuggestion, FriendUser } from "../shared/types";
+import { del, get, post } from "./http";
+import { readJson, writeJson } from "./storage";
 
-/** Le stesse chiavi della webapp (src/client/api/friends.ts): i suggerimenti stanno sotto `all`, così si aggiornano con il resto. */
 export const friendKeys = {
   all: ["friends"] as const,
   overview: ["friends", "overview"] as const,
@@ -11,7 +10,6 @@ export const friendKeys = {
   suggestions: ["friends", "suggestions"] as const,
 };
 
-/** Amici, richieste ricevute e inviate (GET /api/friends). */
 export function useFriends() {
   return useQuery({
     queryKey: friendKeys.overview,
@@ -20,7 +18,7 @@ export function useFriends() {
   });
 }
 
-/** Persone che potresti conoscere: amici di amici (GET /api/friends/suggestions). */
+/** Persone che potresti conoscere: amici di amici. */
 export function useFriendSuggestions() {
   return useQuery({
     queryKey: friendKeys.suggestions,
@@ -29,7 +27,6 @@ export function useFriendSuggestions() {
   });
 }
 
-/** Ricerca per nome o @username, da 2 lettere in su (GET /api/users/search). */
 export function useUserSearch(q: string) {
   const term = q.trim();
   return useQuery({
@@ -47,40 +44,26 @@ export function useFriendAction() {
     mutationFn: ({ userId, action }: { userId: string; action: "add" | "remove" }) =>
       (action === "add" ? post<{ status: FriendStatus }>(`/friends/${userId}`) : del<{ status: FriendStatus }>(`/friends/${userId}`)).then((r) => r.status),
     onSuccess: () => {
-      // Con un amico in più (o in meno) cambiano anche il feed, i profili e la classifica.
+      // Con un amico in più (o in meno) cambiano anche il feed, i profili visibili e la classifica.
       void qc.invalidateQueries({ queryKey: friendKeys.all });
       void qc.invalidateQueries({ queryKey: ["feed"] });
       void qc.invalidateQueries({ queryKey: ["profile"] });
       void qc.invalidateQueries({ queryKey: ["leaderboard"] });
-      // la richiesta esce da «Da fare» nelle notifiche (dalla 0.26.0)
+      // la richiesta esce da «Da fare» nelle notifiche (dalla 2.30.0)
       void qc.invalidateQueries({ queryKey: ["notifications"] });
     },
   });
 }
 
-/**
- * Suggerimenti nascosti con la ×: solo su questo telefono, al massimo 200 id (come `aura:suggerimenti-nascosti`
- * della webapp), in un file dell'app.
- */
-const hiddenFile = () => new File(Paths.document, "suggerimenti-nascosti.json");
+/** Suggerimenti nascosti con la ×: solo su questo dispositivo, al massimo 200 id. */
+const HIDDEN_KEY = "aura:suggerimenti-nascosti";
 
 export function readHiddenSuggestions(): string[] {
-  try {
-    const f = hiddenFile();
-    if (!f.exists) return [];
-    const v: unknown = JSON.parse(f.textSync());
-    return Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : [];
-  } catch {
-    return [];
-  }
+  const v = readJson(HIDDEN_KEY);
+  return Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : [];
 }
 
+/** Se non si salva, pazienza: resta nascosto finché la pagina è aperta. */
 export function saveHiddenSuggestions(ids: string[]) {
-  try {
-    const f = hiddenFile();
-    if (!f.exists) f.create();
-    f.write(JSON.stringify(ids.slice(-200)));
-  } catch {
-    // pazienza: resta nascosto finché l'app è aperta
-  }
+  writeJson(HIDDEN_KEY, ids.slice(-200));
 }

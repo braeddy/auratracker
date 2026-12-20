@@ -19,7 +19,6 @@ import { leaderboardRoutes, statsRoutes, userProfileRoutes } from "./routes/stat
 import { seasonRoutes } from "./routes/seasons";
 import { reportRoutes } from "./routes/reports";
 import { flushPush } from "./services/push";
-import { deleteCloseFriendsPosts } from "./services/postDelete";
 import { cleanupOrphanUploads } from "./services/uploads";
 import { applyPendingContributions } from "./services/contributions";
 import { runSeasons } from "./services/season";
@@ -162,14 +161,12 @@ export default {
           env.DB.prepare("DELETE FROM sessions WHERE expires_at <= ?").bind(now),
           env.DB.prepare("DELETE FROM login_attempts WHERE window_start <= ?").bind(now - 24 * 60 * 60 * 1000),
         ]);
-        // Post «amici stretti» rimasti dalla 2.10–2.11 (dalla 2.12.0): si eliminano come farebbe l'autore.
-        const closePosts = await deleteCloseFriendsPosts(env, (p) => ctx.waitUntil(p));
         const orphans = await cleanupOrphanUploads(env.DB, env.BUCKET, now);
         // Post in attesa da 7 giorni (dalla 2.23.0): chi non ha risposto conta come un no, escono senza foto.
         const expired = await expireAwaitingPosts(env, now, (p) => ctx.waitUntil(p));
         await flushPush(env, now);
         await markCronRun(env.DB, now);
-        console.log(`Cron: ${applied} aggiunte di aura sommate, ${orphans} foto inutilizzate eliminate, ${closePosts} post amici stretti eliminati, ${expired} post in attesa usciti senza foto`);
+        console.log(`Cron: ${applied} aggiunte di aura sommate, ${orphans} foto inutilizzate eliminate, ${expired} post in attesa usciti senza foto`);
       })().catch(async (err) => {
         console.error("Cron fallito", err);
         await recordError(env, "cron */5", err);

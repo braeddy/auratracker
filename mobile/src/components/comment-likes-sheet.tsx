@@ -1,6 +1,6 @@
 import { Pressable, View } from "react-native";
 import { useOpenProfile } from "@/lib/profile-link";
-import { useCommentLikes } from "@/lib/social";
+import { useCommentLikes } from "@common/social";
 import { useColors } from "@/theme/colors";
 import { Sheet } from "./admin-ui";
 import { UserName } from "./badges";

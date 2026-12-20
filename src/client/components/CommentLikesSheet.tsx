@@ -1,5 +1,5 @@
 import { Link } from "react-router";
-import { useCommentLikes } from "../api/social";
+import { useCommentLikes } from "../../common/social";
 import { Avatar } from "./Avatar";
 import { UserName } from "./Badges";
 import { BottomSheet } from "./BottomSheet";

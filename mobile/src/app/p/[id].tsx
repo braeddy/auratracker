@@ -48,10 +48,10 @@ import {
   useEditPost,
   useGivers,
   usePost,
-} from "@/lib/feed";
-import { markMentionsSeen, markPostSeen } from "@/lib/notifications";
+} from "@common/posts";
+import { markMentionsSeen, markPostSeen } from "@common/notifications";
 import { useOpenProfile } from "@/lib/profile-link";
-import { commentsKey } from "@/lib/social";
+import { commentKeys } from "@common/social";
 import { usePullRefresh } from "@/lib/use-pull-refresh";
 import { font, hero, useColors, useWall } from "@/theme/colors";
 import { UserName } from "@/components/badges";
@@ -158,7 +158,7 @@ export default function PostScreen() {
       Promise.all([
         post.refetch(),
         givers.refetch(),
-        qc.refetchQueries({ queryKey: commentsKey(id) }),
+        qc.refetchQueries({ queryKey: commentKeys.list(id) }),
       ]),
     top,
   );

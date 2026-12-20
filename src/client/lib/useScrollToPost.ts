@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router";
-import type { useFeed } from "../api/posts";
+import type { useFeed } from "../../common/posts";
 
 /** Quante pagine del feed caricare al massimo per trovare il post di una notifica. */
 const MAX_PAGES = 8;

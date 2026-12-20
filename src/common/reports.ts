@@ -1,18 +1,18 @@
-import type { ReportInput } from "@shared/schemas";
-import type { AdminReport, UserPublic } from "@shared/types";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import type { ReportInput } from "../shared/schemas";
+import type { AdminReport, UserPublic } from "../shared/types";
+import { del, get, post } from "./http";
 import { adminKeys } from "./admin";
-import { del, get, post } from "./api";
 import { friendKeys } from "./friends";
 
-/** Segnalazioni e blocchi (dalla 0.11.0 dell'app): stesse API e chiavi di src/client/api/reports.ts. */
+/** Segnalazioni e blocchi (dalla 2.16.0). */
 export const blockKeys = { list: ["blocked"] as const };
 
 export function useReport() {
   return useMutation({ mutationFn: (input: ReportInput) => post<{ ok: true; created: boolean }>("/reports", input) });
 }
 
-/** Blocca o sblocca: cambiano amici, feed, profili, post, notifiche e classifica. */
+/** Blocca o sblocca: cambiano amici, feed, profili, notifiche e classifica. */
 export function useBlock() {
   const qc = useQueryClient();
   return useMutation({

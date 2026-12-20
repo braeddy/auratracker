@@ -15,7 +15,7 @@ export const REFRESH_MIN_MS = 900;
  * necessario per l'aggiornamento è troppo, accorcialo»). La soglia di iOS non si può cambiare ed è circa il doppio:
  * qui si guarda lo scroll mentre il dito tira e si fa partire `refresh()` da soli, una volta per trascinamento.
  */
-export const PULL_TRIGGER = 60;
+const PULL_TRIGGER = 60;
 /** Oltre questo la rotellina si chiude comunque (rete appesa); i dati arrivano poi da soli. */
 const REFRESH_MAX_MS = 15_000;
 

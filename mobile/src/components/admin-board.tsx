@@ -3,7 +3,7 @@ import type { AdminLabel, AdminTask, AdminTaskStatus } from "@shared/types";
 import { useState } from "react";
 import { Alert, Pressable, TextInput, View } from "react-native";
 import { useCurrentUser } from "@/lib/auth";
-import { useAdminBoard, useCreateLabel, useCreateTask, useDeleteLabel, useDeleteTask, useUpdateTask } from "@/lib/admin";
+import { useAdminBoard, useCreateLabel, useCreateTask, useDeleteLabel, useDeleteTask, useUpdateTask } from "@common/admin";
 import { timeAgo } from "@/lib/time";
 import { font, useColors } from "@/theme/colors";
 import { Chip, ChipRow, ChipWrap, Label, Loading, Note, Sheet, formatDateTime } from "./admin-ui";

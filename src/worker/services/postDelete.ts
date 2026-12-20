@@ -69,21 +69,3 @@ export async function deletePost(env: Env, postId: string, waitUntil: (p: Promis
   }
   throw new ApiError("CONFLICT", "Il post è cambiato proprio adesso. Riprova.");
 }
-
-/**
- * Gli «amici stretti» (2.10.0–2.11.0) sono stati tolti nella 2.12.0, su richiesta dell'utente: i post pubblicati
- * così (`feed_posts.audience = 'close'`) vengono eliminati dal cron, a gruppi, come se li eliminasse l'autore.
- * Intanto non li vede nessuno (`VISIBLE_SQL`). La tabella `close_friends` resta (migrazioni solo additive).
- */
-export async function deleteCloseFriendsPosts(env: Env, waitUntil?: (p: Promise<unknown>) => void, limit = 20): Promise<number> {
-  const { results } = await env.DB.prepare("SELECT id FROM feed_posts WHERE audience = 'close' LIMIT ?").bind(limit).all<{ id: string }>();
-  let n = 0;
-  for (const { id } of results) {
-    try {
-      if (await deletePost(env, id, waitUntil)) n++;
-    } catch (err) {
-      console.error("Post amici stretti non eliminato", id, err);
-    }
-  }
-  return n;
-}

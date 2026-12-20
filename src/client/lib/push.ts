@@ -1,9 +1,9 @@
-import { get, post } from "../api/client";
+import { get, post } from "../../common/http";
 import { isIOS, isStandalone } from "../pwa";
 
 export type PushState = "unsupported" | "needs-install" | "no-sw" | "denied" | "off" | "on";
 
-export function pushSupported() {
+function pushSupported() {
   return "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
 }
 

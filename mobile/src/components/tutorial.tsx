@@ -2,7 +2,7 @@ import { formatFull } from "@shared/aura";
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { Modal, View, type StyleProp, type ViewStyle } from "react-native";
 import { useCurrentUser } from "@/lib/auth";
-import { clearTutorialPending, isTutorialPending, onTutorialOpen } from "@/lib/tutorial";
+import { clearTutorialPending, isTutorialPending, onTutorialOpen } from "@common/tutorial";
 import { useColors, type Palette } from "@/theme/colors";
 import { BellIcon, ImageIcon, PlusIcon, SearchIcon } from "./icons";
 import { Story, type StorySlide } from "./story";

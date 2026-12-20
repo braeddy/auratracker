@@ -1,4 +1,4 @@
-import { useArchivedPosts } from "../api/posts";
+import { useFeed } from "../../common/posts";
 import { LoadMore } from "../components/InfiniteList";
 import { PostGrid } from "../components/PostGrid";
 import { EmptyState, ErrorBox, Page, Spinner, TopBar } from "../components/ui";
@@ -8,7 +8,7 @@ import { EmptyState, ErrorBox, Page, Spinner, TopBar } from "../components/ui";
  * Dal post si possono rimettere nel profilo o eliminare.
  */
 export function ArchivedPage() {
-  const posts = useArchivedPosts();
+  const posts = useFeed({ archived: true });
   const list = posts.data?.pages.flatMap((pg) => pg.items) ?? [];
   return (
     <>

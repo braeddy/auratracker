@@ -2,11 +2,7 @@ import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { formatFull } from "../../shared/aura";
 import { useCurrentUser } from "../lib/currentUser";
-import {
-  TUTORIAL_OPEN_EVENT,
-  clearTutorialPending,
-  isTutorialPending,
-} from "../lib/tutorial";
+import { clearTutorialPending, isTutorialPending, onTutorialOpen } from "../../common/tutorial";
 import { Avatar } from "./Avatar";
 import {
   BellIcon,
@@ -29,11 +25,7 @@ import { Wordmark } from "./Wordmark";
 export function TutorialHost() {
   const me = useCurrentUser();
   const [open, setOpen] = useState(() => isTutorialPending(me.id));
-  useEffect(() => {
-    const onOpen = () => setOpen(true);
-    window.addEventListener(TUTORIAL_OPEN_EVENT, onOpen);
-    return () => window.removeEventListener(TUTORIAL_OPEN_EVENT, onOpen);
-  }, []);
+  useEffect(() => onTutorialOpen(() => setOpen(true)), []);
   const close = useCallback(() => {
     clearTutorialPending(me.id);
     setOpen(false);

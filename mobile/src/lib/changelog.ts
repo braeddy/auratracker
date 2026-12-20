@@ -9,6 +9,16 @@ export const APP_VERSION: string = appJson.expo.version;
  */
 export const APP_CHANGELOG: Array<{ version: string; date: string; items: string[] }> = [
   {
+    version: "0.28.0",
+    date: "2026-12-20",
+    items: [
+      "⚡ Sotto il cofano la webapp e l'app ora usano lo stesso codice per parlare col server: le novità arrivano insieme sui due lati e ci sono meno differenze tra l'una e l'altra.",
+      "🏆 Quando accetti o togli un amico, o pubblichi un post, la classifica e il profilo si aggiornano subito, senza ricaricare.",
+      "🚀 La Home e i profili leggono molti meno dati dal server: il feed parte dai post dei tuoi amici invece di scorrere quelli di tutti, così resta veloce anche quando gli iscritti crescono.",
+      "🧹 Tolto il codice che non serviva più: l'app è un po' più leggera.",
+    ],
+  },
+  {
     version: "0.27.1",
     date: "2026-12-20",
     items: [

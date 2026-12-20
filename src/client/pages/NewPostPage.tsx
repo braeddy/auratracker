@@ -4,15 +4,15 @@ import { joinNames } from "../../shared/people";
 import { offenseError } from "../../shared/moderation";
 import { LIMITS } from "../../shared/schemas";
 import type { UserPublic } from "../../shared/types";
-import { useFriends } from "../api/friends";
-import { useCreatePost } from "../api/posts";
+import { useFriends } from "../../common/friends";
+import { useCreatePost } from "../../common/posts";
 import { MAX_VIDEO_MB, useUploadPostMedia, type UploadedMedia } from "../api/uploads";
 import { Avatar } from "../components/Avatar";
 import { CameraIcon, CheckIcon, CloseIcon, ImageIcon, PlusIcon, SearchIcon, VideoIcon } from "../components/icons";
 import { EmptyState, ErrorBox, Page, Spinner, TopBar, cx, inputClass, noAutofill } from "../components/ui";
 import { AuraPicker, type VoteParse } from "../components/AuraPicker";
 import { useCurrentUser } from "../lib/currentUser";
-import { clearDraft, loadDraft, saveDraft } from "../lib/draft";
+import { clearDraft, loadDraft, saveDraft } from "../../common/draft";
 import { useToast } from "../lib/toast";
 
 /**
@@ -37,7 +37,7 @@ export function NewPostPage() {
   const [params] = useSearchParams();
   const toast = useToast();
   // La bozza lasciata l'ultima volta (dalla 2.18.0), letta una volta sola all'apertura.
-  const [draft] = useState(() => loadDraft(me.id));
+  const [draft] = useState(() => loadDraft<UploadedMedia>(me.id));
   // Le persone del post, nell'ordine in cui le hai toccate (la prima è quella principale). Dalla 1.7.0 più di una.
   // Con ?persona= (da un profilo) vale quella persona, anche se nella bozza ce n'erano altre.
   const [targets, setTargets] = useState<string[]>(() => {

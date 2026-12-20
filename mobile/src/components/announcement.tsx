@@ -4,7 +4,7 @@ import { useState } from "react";
 import { Pressable, View } from "react-native";
 import { CloseIcon } from "./icons";
 import { Txt } from "./ui";
-import { isAnnouncementSeen, markAnnouncementSeen } from "@/lib/announcement";
+import { isAnnouncementSeen, markAnnouncementSeen } from "@common/announcement";
 import { useColors } from "@/theme/colors";
 
 /**

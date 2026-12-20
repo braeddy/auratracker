@@ -2,7 +2,7 @@ import { router, useLocalSearchParams } from "expo-router";
 import { useEffect, useRef, useState, type RefObject } from "react";
 import { useWindowDimensions, type FlatList } from "react-native";
 import type { Post } from "@shared/types";
-import type { useFeed } from "./feed";
+import type { useFeed } from "@common/posts";
 
 /** Quante pagine del feed caricare al massimo per trovare il post di una notifica. */
 const MAX_PAGES = 8;

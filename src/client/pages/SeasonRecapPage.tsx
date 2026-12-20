@@ -3,7 +3,7 @@ import { Link, useNavigate, useParams } from "react-router";
 import { compareAura, formatFull } from "../../shared/aura";
 import { TIER_RULES, tierInfo } from "../../shared/seasons";
 import type { RecapPost, SeasonRecap } from "../../shared/types";
-import { useMarkRecapSeen, useSeasonRecap } from "../api/seasons";
+import { useMarkRecapSeen, useSeasonRecap } from "../../common/seasons";
 import { AuraChart } from "../components/AuraChart";
 import { AuraNumber } from "../components/AuraNumber";
 import { Avatar } from "../components/Avatar";

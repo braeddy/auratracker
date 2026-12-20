@@ -43,12 +43,13 @@ Un solo Cloudflare Worker serve l'API (Hono, `basePath /api`) e la SPA React.
 | Worker e rotte | `src/worker/index.ts`, `src/worker/routes/*` |
 | Servizi | `src/worker/services/*` |
 | Condiviso client/server | `src/shared/` (aura BigInt, schemi Zod, tipi) |
+| Logica comune ai client | `src/common/` (API, query, bozze, orologio: niente DOM né React Native) |
 | Client | `src/client/` (React, React Router, TanStack Query, Tailwind) |
 | App mobile | `mobile/` (Expo) |
 | Database | D1 `auratracker-db`, migrazioni in `migrations/` (0001…0028) |
 | File | R2 `auratracker-media`, serviti da `/api/files/*` con controllo di visibilità |
 
-Versione della webapp oggi: **2.31.1**; app mobile: **0.27.1**.
+Versione della webapp oggi: **2.32.0**; app mobile: **0.28.0**.
 
 ## Comandi
 

@@ -7,11 +7,11 @@ import { RowList } from "@/components/friend-row";
 import { ChevronRightIcon } from "@/components/icons";
 import { Row } from "@/components/settings-ui";
 import { Avatar, Section, TOP_BAR_HEIGHT, TopBar, Txt } from "@/components/ui";
-import { useIsAdmin } from "@/lib/account";
+import { useIsAdmin } from "@common/admin";
 import { useAuth, useCurrentUser } from "@/lib/auth";
 import { APP_VERSION } from "@/lib/changelog";
 import { openPrivacy, openSupport, openTerms } from "@/lib/privacy";
-import { openTutorial } from "@/lib/tutorial";
+import { openTutorial } from "@common/tutorial";
 import { useColors } from "@/theme/colors";
 
 /** I vecchi indirizzi con ?tab= (fino all'app 0.26.0) portano alla sottopagina giusta. */

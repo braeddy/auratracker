@@ -54,7 +54,7 @@ export const usernameSchema = clean(usernameBase, "L'username", true);
 
 export const displayNameSchema = clean(trimmed(LIMITS.displayNameMax, "Nome visualizzato"), "Il nome", true);
 
-export const passwordSchema = z
+const passwordSchema = z
   .string({ error: "Password obbligatoria." })
   .min(LIMITS.passwordMin, { error: `La password deve avere almeno ${LIMITS.passwordMin} caratteri.` })
   .max(LIMITS.passwordMax, { error: `La password può avere al massimo ${LIMITS.passwordMax} caratteri.` });
@@ -168,7 +168,8 @@ export const createPostSchema = z
   /** Più foto o video, in ordine (dalla 2.18.0; il primo è la copertina). Se c'è, vale al posto di imageKey. */
   imageKeys: z.array(z.string().max(200)).max(LIMITS.postMediaMax, { error: `Al massimo ${LIMITS.postMediaMax} foto o video.` }).optional(),
   /** Solo per le app ferme alla 2.10–2.11: «close» (amici stretti, tolti nella 2.12.0) viene rifiutato. */
-  audience: z.enum(["friends", "close"]).optional(),
+  // «close» (amici stretti, 2.10–2.11) non c'è più: un'app così vecchia riceve un errore invece di pubblicare per tutti
+  audience: z.enum(["friends"]).optional(),
 })
   .refine((p) => p.body.length > 0 || !!p.imageKey || (p.imageKeys?.length ?? 0) > 0, { path: ["body"], error: "Scrivi cosa è successo o aggiungi una foto o un video." });
 
@@ -277,7 +278,7 @@ export const REPORT_REASONS = {
 } as const;
 export type ReportReason = keyof typeof REPORT_REASONS;
 /** «vote» (dalla 2.19.0): l'aura che una persona (`targetId`) ha dato sul post `postId`. */
-export const REPORT_KINDS = ["post", "comment", "user", "vote"] as const;
+const REPORT_KINDS = ["post", "comment", "user", "vote"] as const;
 export type ReportKind = (typeof REPORT_KINDS)[number];
 
 /** I motivi che si possono scegliere per ogni cosa segnalata (in quest'ordine). */
@@ -309,7 +310,6 @@ export const resolveReportSchema = z.object({
 
 export type RegisterInput = z.infer<typeof registerSchema>;
 export type LoginInput = z.infer<typeof loginSchema>;
-export type GroupInput = z.input<typeof groupSchema>;
 export type CreatePostInput = z.input<typeof createPostSchema>;
 
 // ---------------------------------------------------------------------------

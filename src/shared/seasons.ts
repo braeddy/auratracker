@@ -61,7 +61,7 @@ const DAY = 24 * 60 * 60 * 1000;
 export const FINAL_WEEK_MS = 7 * DAY;
 
 /** Giorni interi che mancano alla fine (arrotondati per eccesso: «manca 1 giorno» fino all'ultimo). */
-export const daysLeft = (endsAt: number, now: number) => Math.max(0, Math.ceil((endsAt - now) / DAY));
+const daysLeft = (endsAt: number, now: number) => Math.max(0, Math.ceil((endsAt - now) / DAY));
 
 /** «Finisce tra 3 giorni», «Finisce domani», «Finisce oggi». */
 export function endsInLabel(endsAt: number, now: number): string {
@@ -141,9 +141,6 @@ export function assignTiers(players: ReadonlyArray<{ id: string; aura: string }>
 export function tierInfo(tier: SeasonTier): TierInfo {
   return tier === "cursed" ? CURSED_TIER : TIERS.find((t) => t.tier === tier)!;
 }
-
-/** Le fasce con la regola, per spiegarle («💎 primo 5%»). */
-export const TIER_LIST: TierInfo[] = [...TIERS, CURSED_TIER];
 
 /** «💎 primo 5%, 🥇 primo 15%, 🥈 primo 30%, 🥉 prima metà» (dalla 2.28.0, per il bilancio senza fascia). */
 export const TIER_RULES = TIERS.map((t) => `${t.emoji} ${t.rule}`).join(", ");

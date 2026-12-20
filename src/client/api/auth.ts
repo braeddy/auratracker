@@ -1,9 +1,9 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
 import type { LoginInput, RegisterInput } from "../../shared/schemas";
 import type { UserPublic } from "../../shared/types";
-import { ApiError, get, patch, post } from "./client";
-import { markAnnouncementSeen } from "../components/Announcement";
-import { markTutorialPending } from "../lib/tutorial";
+import { ApiError, get, patch, post } from "../../common/http";
+import { markAnnouncementSeen } from "../../common/announcement";
+import { markTutorialPending } from "../../common/tutorial";
 
 export const meKey = ["me"] as const;
 
@@ -11,7 +11,7 @@ export const meKey = ["me"] as const;
  * Cambio di utente: elimina la cache di tutto tranne "me" e aggiorna "me".
  * (queryClient.clear() staccherebbe gli observer già montati di "me", che non vedrebbero l'aggiornamento.)
  */
-function switchUser(qc: ReturnType<typeof useQueryClient>, user: UserPublic | null) {
+function switchUser(qc: QueryClient, user: UserPublic | null) {
   qc.removeQueries({ predicate: (q) => q.queryKey[0] !== meKey[0] });
   qc.setQueryData(meKey, user);
 }
@@ -69,17 +69,6 @@ export function useUpdateMe() {
       qc.setQueryData(meKey, user);
       void qc.invalidateQueries({ predicate: (q) => q.queryKey[0] !== "me" });
     },
-  });
-}
-
-/** Mentre si scrive il nuovo username (dalla 2.11.0): formato giusto e libero? */
-export function useUsernameAvailable(username: string) {
-  const u = username.trim();
-  return useQuery({
-    queryKey: ["username-available", u],
-    queryFn: ({ signal }) => get<{ available: boolean; error?: string }>(`/me/username-available?u=${encodeURIComponent(u)}`, signal),
-    enabled: u.length > 0,
-    staleTime: 10_000,
   });
 }
 

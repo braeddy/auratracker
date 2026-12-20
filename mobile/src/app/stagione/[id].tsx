@@ -10,7 +10,7 @@ import { AuraChart } from "@/components/aura-chart";
 import { AuraNumber } from "@/components/post-card";
 import { Story, type StorySlide } from "@/components/story";
 import { Avatar, Button, ErrorBox, heroSurface, Spinner, Txt } from "@/components/ui";
-import { useMarkRecapSeen, useSeasonRecap } from "@/lib/seasons";
+import { useMarkRecapSeen, useSeasonRecap } from "@common/seasons";
 import { hero, useColors } from "@/theme/colors";
 import { UserName } from "@/components/badges";
 

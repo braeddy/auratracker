@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState, type CSSProperties } from "re
 import { REACTIONS_PER_USER_MAX } from "../../shared/emoji";
 import { REACTIONS } from "../../shared/schemas";
 import type { Post } from "../../shared/types";
-import { useToggleReaction } from "../api/social";
+import { useToggleReaction } from "../../common/social";
 import { useToast } from "../lib/toast";
 import { EmojiPicker } from "./EmojiPicker";
 import { SmilePlusIcon } from "./icons";

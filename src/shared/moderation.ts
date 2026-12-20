@@ -15,7 +15,7 @@ export type OffenseKind = "hate" | "sexual" | "threat" | "blasphemy";
  * (n3gro → negro), lettere ripetute ridotte a una (frociooo → frocio, puttana → putana), lettere staccate
  * riunite (f r o c i o, f.r.o.c.i.o → frocio). Tutto il resto diventa uno spazio.
  */
-export function normalizeForModeration(text: string): string {
+function normalizeForModeration(text: string): string {
   let s = text.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
   s = s.replace(/[013457@$€]/g, (ch) => LEET[ch] ?? ch);
   s = s.replace(/[^a-z]+/g, " ");

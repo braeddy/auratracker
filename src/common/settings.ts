@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import type { UserSettings } from "../../shared/schemas";
-import { get, put } from "./client";
+import type { UserSettings } from "../shared/schemas";
+import { get, put } from "./http";
 
 const key = ["me", "settings"] as const;
 

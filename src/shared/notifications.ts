@@ -6,7 +6,7 @@ export type NotificationPeriod = "Oggi" | "Ieri" | "Questa settimana" | "Prima";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
-export function notificationPeriod(createdAt: number, now: number): NotificationPeriod {
+function notificationPeriod(createdAt: number, now: number): NotificationPeriod {
   const today = new Date(now);
   today.setHours(0, 0, 0, 0);
   const start = today.getTime();

@@ -10,7 +10,7 @@ import { CloseIcon } from "@/components/icons";
 import { showToast } from "@/components/toast";
 import { EmptyState, ErrorBox, Section, Spinner, TOP_BAR_HEIGHT, TopBar, Txt, useTabBarSpace } from "@/components/ui";
 import { useCurrentUser } from "@/lib/auth";
-import { friendKeys, readHiddenSuggestions, saveHiddenSuggestions, useFriendAction, useFriends, useFriendSuggestions, useUserSearch } from "@/lib/friends";
+import { friendKeys, readHiddenSuggestions, saveHiddenSuggestions, useFriendAction, useFriends, useFriendSuggestions, useUserSearch } from "@common/friends";
 import { onTabRefresh } from "@/lib/home-refresh";
 import { usePullRefresh } from "@/lib/use-pull-refresh";
 import { font, useColors } from "@/theme/colors";

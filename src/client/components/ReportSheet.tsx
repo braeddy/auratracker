@@ -2,7 +2,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import { createPortal } from "react-dom";
 import { Link } from "react-router";
 import { REPORT_REASONS, REPORT_REASONS_BY_KIND, type ReportKind, type ReportReason } from "../../shared/schemas";
-import { useReport } from "../api/reports";
+import { useReport } from "../../common/reports";
 import { useToast } from "../lib/toast";
 import { CloseIcon } from "./icons";
 import { Button, ErrorBox, TextArea, cx } from "./ui";

@@ -46,4 +46,28 @@ describe("feed con meno righe lette (dalla 2.22.0)", () => {
     expect(p2.body.nextCursor).toBeNull();
     expect(await feedIds(b!, `?author=${b!.id}`)).toEqual([onC.id]);
   });
+
+  it("dalla 2.32.0: con tanti post recenti di altre cerchie la Home passa ai post della propria cerchia", async () => {
+    const [a, b] = await circle(2);
+    const mine: string[] = [];
+    for (let i = 0; i < 22; i++) mine.unshift((await createPost(a!, b!.id, "1")).id);
+    // 120 post più recenti tra due sconosciuti: tra gli ultimi del sito non ce n'è nessuno di a
+    const [x, y] = await circle(2);
+    const seed = await createPost(x!, y!.id, "1");
+    await env.DB.prepare(
+      `WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 120)
+       INSERT INTO feed_posts (id, author_id, target_user_id, body, proposed_value, status, created_at, closes_at)
+       SELECT 'altro-' || i, author_id, target_user_id, body, proposed_value, status, created_at + i, closes_at FROM feed_posts, n WHERE id = ?`,
+    ).bind(seed.id).run();
+
+    const p1 = await a!.get<Page<Post>>("/feed");
+    expect(p1.body.items.map((p) => p.id)).toEqual(mine.slice(0, 20));
+    const p2 = await a!.get<Page<Post>>(`/feed?cursor=${p1.body.nextCursor}`);
+    expect(p2.body.items.map((p) => p.id)).toEqual(mine.slice(20));
+    expect(p2.body.nextCursor).toBeNull();
+    // e chi è della cerchia degli sconosciuti vede i suoi, dai più recenti
+    const px = await x!.get<Page<Post>>("/feed");
+    expect(px.body.items[0]!.id).toBe("altro-120");
+    expect(px.body.items).toHaveLength(20);
+  });
 });

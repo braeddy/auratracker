@@ -1,6 +1,6 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import type { Comment, CommentLikes, Post, ReactionCount } from "../../shared/types";
-import { del, get, post, put } from "./client";
+import { useMutation, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
+import type { Comment, CommentLikes, Post, ReactionCount } from "../shared/types";
+import { del, get, post, put } from "./http";
 import { POST_POLL_MS, postKeys, updatePostInCache } from "./posts";
 
 export const commentKeys = { list: (postId: string) => ["post", postId, "comments"] as const };
@@ -13,39 +13,36 @@ export function useComments(postId: string) {
   });
 }
 
-function bumpCommentCount(qc: ReturnType<typeof useQueryClient>, p: Post, delta: number) {
-  updatePostInCache(qc, p.id, (x) => ({ ...x, commentCount: Math.max(0, x.commentCount + delta) }));
+function bumpCommentCount(qc: QueryClient, postId: string, delta: number) {
+  updatePostInCache(qc, postId, (x) => ({ ...x, commentCount: Math.max(0, x.commentCount + delta) }));
 }
 
-export function useAddComment(p: Post) {
+export function useAddComment(postId: string) {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (body: string) => post<{ comment: Comment }>(`/posts/${p.id}/comments`, { body }).then((r) => r.comment),
+    mutationFn: (body: string) => post<{ comment: Comment }>(`/posts/${postId}/comments`, { body }).then((r) => r.comment),
     onSuccess: (c) => {
-      qc.setQueryData<Comment[]>(commentKeys.list(p.id), (list) => [...(list ?? []), c]);
-      bumpCommentCount(qc, p, 1);
+      qc.setQueryData<Comment[]>(commentKeys.list(postId), (list) => [...(list ?? []), c]);
+      bumpCommentCount(qc, postId, 1);
     },
   });
 }
 
-export function useDeleteComment(p: Post) {
+export function useDeleteComment(postId: string) {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (id: string) => del(`/comments/${id}`).then(() => id),
     onSuccess: (id) => {
-      qc.setQueryData<Comment[]>(commentKeys.list(p.id), (list) => list?.filter((c) => c.id !== id));
-      bumpCommentCount(qc, p, -1);
+      qc.setQueryData<Comment[]>(commentKeys.list(postId), (list) => list?.filter((c) => c.id !== id));
+      bumpCommentCount(qc, postId, -1);
     },
   });
-}
-
-function applyReactions(qc: ReturnType<typeof useQueryClient>, p: Post, reactions: ReactionCount[]) {
-  updatePostInCache(qc, p.id, (x) => ({ ...x, reactions }));
 }
 
 /** Reazione con aggiornamento ottimistico (l'interfaccia risponde subito). */
 export function useToggleReaction(p: Post) {
   const qc = useQueryClient();
+  const apply = (reactions: ReactionCount[]) => updatePostInCache(qc, p.id, (x) => ({ ...x, reactions }));
   return useMutation({
     // dalla 2.21.0 anche un'emoji scelta dal pannello, non solo le cinque fisse
     mutationFn: (emoji: string) => put<{ reactions: ReactionCount[] }>(`/posts/${p.id}/reactions/${encodeURIComponent(emoji)}`).then((r) => r.reactions),
@@ -56,27 +53,28 @@ export function useToggleReaction(p: Post) {
       if (existing?.mine) next = prev.map((r) => (r.emoji === emoji ? { ...r, count: r.count - 1, mine: false } : r)).filter((r) => r.count > 0);
       else if (existing) next = prev.map((r) => (r.emoji === emoji ? { ...r, count: r.count + 1, mine: true } : r));
       else next = [...prev, { emoji, count: 1, mine: true }];
-      applyReactions(qc, p, next);
+      apply(next);
       return { prev };
     },
-    onError: (_e, _v, ctx) => ctx && applyReactions(qc, p, ctx.prev),
+    onError: (_e, _v, ctx) => ctx && apply(ctx.prev),
     onSuccess: (reactions) => {
-      applyReactions(qc, p, reactions);
+      apply(reactions);
       // «Chi ha dato aura» mostra anche le reazioni di ciascuno (dalla 2.21.0)
       void qc.invalidateQueries({ queryKey: postKeys.votes(p.id) });
     },
   });
 }
 
-/** «Mi piace» a un commento (dalla 2.21.0), con aggiornamento ottimistico. */
-/** Chi ha messo «mi piace» a un commento (dalla 2.30.0). */
-export function useCommentLikes(commentId: string) {
+/** Chi ha messo «mi piace» a un commento (dalla 2.30.0); null = foglio chiuso, nessuna richiesta. */
+export function useCommentLikes(commentId: string | null) {
   return useQuery({
     queryKey: ["comment", commentId, "likes"],
     queryFn: ({ signal }) => get<CommentLikes>(`/comments/${commentId}/likes`, signal).then((r) => r.users),
+    enabled: commentId !== null,
   });
 }
 
+/** «Mi piace» a un commento (dalla 2.21.0), con aggiornamento ottimistico. */
 export function useToggleCommentLike(postId: string) {
   const qc = useQueryClient();
   const set = (id: string, likes: number, liked: boolean) =>

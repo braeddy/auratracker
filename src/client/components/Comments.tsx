@@ -5,8 +5,8 @@ import { mentionAtCaret, splitMentions } from "../../shared/mentions";
 import { offenseError } from "../../shared/moderation";
 import { LIMITS } from "../../shared/schemas";
 import type { Comment, Post, UserPublic } from "../../shared/types";
-import { useFriends } from "../api/friends";
-import { useAddComment, useComments, useDeleteComment, useToggleCommentLike } from "../api/social";
+import { useFriends } from "../../common/friends";
+import { useAddComment, useComments, useDeleteComment, useToggleCommentLike } from "../../common/social";
 import { useCurrentUser } from "../lib/currentUser";
 import { timeAgo, useNow } from "../lib/time";
 import { useToast } from "../lib/toast";
@@ -83,8 +83,8 @@ function LikeButton({ comment: c, onToggle, onShowLikes }: { comment: Comment; o
 export function Comments({ post, canModerate }: { post: Post; canModerate: boolean }) {
   const me = useCurrentUser();
   const comments = useComments(post.id);
-  const add = useAddComment(post);
-  const remove = useDeleteComment(post);
+  const add = useAddComment(post.id);
+  const remove = useDeleteComment(post.id);
   const like = useToggleCommentLike(post.id);
   const toast = useToast();
   const [text, setText] = useState("");

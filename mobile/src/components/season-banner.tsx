@@ -3,7 +3,7 @@ import { router } from "expo-router";
 import { Pressable, View } from "react-native";
 import { ChevronRightIcon } from "./icons";
 import { heroSurface, Txt } from "./ui";
-import { useSeasonStatus } from "@/lib/seasons";
+import { useSeasonStatus } from "@common/seasons";
 import { useNow } from "@/lib/time";
 import { hero, useColors } from "@/theme/colors";
 

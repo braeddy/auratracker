@@ -13,7 +13,7 @@ import { useCurrentUser } from "@/lib/auth";
 import { useCaptureListener } from "@/lib/capture";
 import { pickFromSystem, SYSTEM_PICKER } from "@/lib/gallery";
 import { useColors } from "@/theme/colors";
-import { useProfile } from "@/lib/feed";
+import { useUserProfile } from "@common/stats";
 import { UserName } from "@/components/badges";
 
 /**
@@ -31,7 +31,7 @@ export default function EditProfileScreen() {
   const [name, setName] = useState(me.displayName);
   const [nameError, setNameError] = useState<string>();
   // la descrizione sta nel profilo: finché non arriva il campo resta in attesa
-  const profile = useProfile(me.id);
+  const profile = useUserProfile(me.id);
   const [bio, setBio] = useState<string>();
   const bioValue = bio ?? profile.data?.bio ?? "";
   const [bioError, setBioError] = useState<string>();

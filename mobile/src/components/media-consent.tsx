@@ -4,7 +4,7 @@ import { Image } from "expo-image";
 import { useState } from "react";
 import { Alert, Pressable, View } from "react-native";
 import { useCurrentUser } from "@/lib/auth";
-import { useMediaConsent, useRemoveMedia } from "@/lib/feed";
+import { useMediaConsent, useRemoveMedia } from "@common/posts";
 import { postMediaList } from "@/lib/media";
 import { cachedVideoThumb } from "@/lib/video-thumbs";
 import { useColors } from "@/theme/colors";

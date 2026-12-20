@@ -3,7 +3,7 @@ import { ScrollView, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { PostGrid } from "@/components/post-grid";
 import { Button, EmptyState, ErrorBox, Spinner, TOP_BAR_HEIGHT, TopBar, Txt } from "@/components/ui";
-import { useFeed } from "@/lib/feed";
+import { useFeed } from "@common/posts";
 import { usePullRefresh } from "@/lib/use-pull-refresh";
 import { useColors, useWall } from "@/theme/colors";
 

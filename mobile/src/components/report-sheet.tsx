@@ -2,7 +2,7 @@ import { REPORT_REASONS, REPORT_REASONS_BY_KIND, type ReportKind, type ReportRea
 import { useState, type ReactNode } from "react";
 import { Pressable, TextInput, View } from "react-native";
 import { openTerms } from "@/lib/privacy";
-import { useReport } from "@/lib/reports";
+import { useReport } from "@common/reports";
 import { font, useColors } from "@/theme/colors";
 import { Sheet } from "./admin-ui";
 import { showToast } from "./toast";

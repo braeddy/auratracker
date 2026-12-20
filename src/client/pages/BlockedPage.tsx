@@ -1,4 +1,4 @@
-import { useBlock, useBlockedUsers } from "../api/reports";
+import { useBlock, useBlockedUsers } from "../../common/reports";
 import { FriendRow } from "../components/FriendRow";
 import { Button, EmptyState, ErrorBox, Page, RowList, Spinner, TopBar } from "../components/ui";
 import { useToast } from "../lib/toast";

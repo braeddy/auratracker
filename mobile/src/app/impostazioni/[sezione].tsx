@@ -8,7 +8,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { RowList } from "@/components/friend-row";
 import { Segmented, Toggle } from "@/components/settings-ui";
 import { Button, ErrorBox, Section, Spinner, TOP_BAR_HEIGHT, TopBar, Txt, Wordmark } from "@/components/ui";
-import { useSaveSettings, useSettings } from "@/lib/account";
+import { useSaveSettings, useSettings } from "@common/settings";
 import { APP_CHANGELOG, APP_VERSION } from "@/lib/changelog";
 import { post } from "@/lib/api";
 import { disablePush, enablePush, pushAvailable, usePushState } from "@/lib/push";

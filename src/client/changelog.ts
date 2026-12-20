@@ -1,6 +1,16 @@
 /** Novità dell'app, dalla più recente. Aggiornare insieme alla "version" in package.json. */
 export const CHANGELOG: Array<{ version: string; date: string; items: string[] }> = [
   {
+    version: "2.32.0",
+    date: "2026-12-20",
+    items: [
+      "⚡ Sotto il cofano la webapp e l'app ora usano lo stesso codice per parlare col server: le novità arrivano insieme sui due lati e ci sono meno differenze tra l'una e l'altra.",
+      "🏆 Quando accetti o togli un amico, o pubblichi un post, la classifica e il profilo si aggiornano subito, senza ricaricare.",
+      "🚀 La Home e i profili leggono molti meno dati dal server: il feed parte dai post dei tuoi amici invece di scorrere quelli di tutti, così resta veloce anche quando gli iscritti crescono.",
+      "🧹 Tolto il codice che non serviva più: l'app è un po' più leggera.",
+    ],
+  },
+  {
     version: "2.31.1",
     date: "2026-12-20",
     items: ["📣 In cima alla Home torna il riquadro delle novità, con quelle delle ultime versioni: descrizione del profilo, Impostazioni nuove, «Da fare» nelle notifiche e cuori ai commenti."],

@@ -38,7 +38,7 @@ export function systemNoGlass() {
   return typeof window !== "undefined" && window.matchMedia("(prefers-reduced-transparency: reduce), (prefers-contrast: more)").matches;
 }
 
-export function resolvedTheme(p: DevicePrefs = current): "chiaro" | "scuro" {
+function resolvedTheme(p: DevicePrefs = current): "chiaro" | "scuro" {
   return p.theme === "auto" ? (darkQuery?.matches ? "scuro" : "chiaro") : p.theme;
 }
 

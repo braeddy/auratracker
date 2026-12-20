@@ -4,7 +4,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { FriendRow, RowList } from "@/components/friend-row";
 import { showToast } from "@/components/toast";
 import { Button, EmptyState, ErrorBox, Spinner, TOP_BAR_HEIGHT, TopBar, Txt } from "@/components/ui";
-import { useBlock, useBlockedUsers } from "@/lib/reports";
+import { useBlock, useBlockedUsers } from "@common/reports";
 import { usePullRefresh } from "@/lib/use-pull-refresh";
 import { useColors, useWall } from "@/theme/colors";
 

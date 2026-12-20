@@ -1,7 +1,7 @@
 import type { AdminUserInfo, AdminUserRow } from "@shared/types";
 import { useState, type ReactNode } from "react";
 import { Alert, Pressable, TextInput, View } from "react-native";
-import { useAdminCommunity, useAdminUser, useAdminUserSearch, useAdminUsers, useSetUserFlag } from "@/lib/admin";
+import { useAdminCommunity, useAdminUser, useAdminUserSearch, useAdminUsers, useSetUserFlag } from "@common/admin";
 import { useCurrentUser } from "@/lib/auth";
 import { useOpenProfile } from "@/lib/profile-link";
 import { timeAgo } from "@/lib/time";

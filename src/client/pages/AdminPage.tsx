@@ -16,8 +16,8 @@ import {
   useDeleteTask,
   useSetUserFlag,
   useUpdateTask,
-} from "../api/admin";
-import { useAdminReports, useResolveReport } from "../api/reports";
+} from "../../common/admin";
+import { useAdminReports, useResolveReport } from "../../common/reports";
 import { AuraNumber } from "../components/AuraNumber";
 import { Avatar } from "../components/Avatar";
 import { UserName } from "../components/Badges";
