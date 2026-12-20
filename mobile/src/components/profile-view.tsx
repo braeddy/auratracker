@@ -1,9 +1,8 @@
-import { randomAuraPhrase } from "@shared/auraPhrases";
 import { formatFull } from "@shared/aura";
 import { tierInfo } from "@shared/seasons";
 import type { Trophy, UserProfile } from "@shared/types";
 import { router } from "expo-router";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Alert, Animated, Pressable, ScrollView, View } from "react-native";
 import { AuraChart } from "./aura-chart";
 import { ArchiveIcon, BlockIcon, ChevronRightIcon, FlagIcon, ShieldIcon } from "./icons";
@@ -85,7 +84,6 @@ export function ProfileBody({ p }: { p: UserProfile }) {
 
 /** Il riquadro scuro (.hero-surface): foto, nome, aura con la frase, i numeri e, negli altri, l'azione principale. */
 function ProfileHero({ p, first, onTab }: { p: UserProfile; first: string; onTab: (t: ProfileTab) => void }) {
-  const phrase = useMemo(() => randomAuraPhrase(p.aura), [p.aura]);
   const isMe = p.friendship === "self";
   const friend = useFriendAction();
   // toccando la foto profilo si apre grande, come nella webapp
@@ -149,12 +147,19 @@ function ProfileHero({ p, first, onTab }: { p: UserProfile; first: string; onTab
           ) : null}
         </View>
       </View>
+      {/* la descrizione scritta dall'utente (dall'app 0.26.0) al posto delle frasi automatiche sull'aura */}
+      {p.bio ? (
+        <Txt style={{ marginTop: 16, color: "rgba(255, 255, 255, 0.9)", lineHeight: 22 }}>{p.bio}</Txt>
+      ) : isMe ? (
+        <Pressable onPress={() => router.push("/modifica")} accessibilityRole="button" style={{ marginTop: 12, minHeight: 44, justifyContent: "center", alignSelf: "flex-start" }}>
+          <Txt style={{ color: hero.muted, fontSize: 15, fontWeight: "600" }}>＋ Aggiungi una descrizione</Txt>
+        </Pressable>
+      ) : null}
       {photoOpen && p.user.avatarUrl ? <MediaViewer items={[{ url: p.user.avatarUrl, label: `Foto di ${p.user.displayName}` }]} onClose={() => setPhotoOpen(false)} /> : null}
 
       <View style={{ marginTop: 20 }}>
         <Txt style={{ color: hero.muted }}>{isMe ? "La tua aura" : `Aura di ${first}`}</Txt>
         <AuraNumber value={p.aura} up={hero.upInk} down={hero.downInk} style={{ marginTop: 4, fontSize: 60, lineHeight: 64, letterSpacing: -2.1 }} />
-        <Txt style={{ marginTop: 6, color: "rgba(255, 255, 255, 0.8)", fontSize: 15, lineHeight: 20 }}>{phrase}</Txt>
       </View>
 
       <Trophies trophies={p.trophies ?? []} />
@@ -164,6 +169,27 @@ function ProfileHero({ p, first, onTab }: { p: UserProfile; first: string; onTab
         {stat(p.friendsCount, p.friendsCount === 1 ? "amico" : "amici", isMe ? () => router.navigate("/amici") : undefined)}
         {isMe ? stat(p.postsWrittenCount, "fatti da te", () => onTab("scritti")) : null}
       </View>
+
+      {/* «Modifica profilo» qui (dall'app 0.26.0): l'ingranaggio in alto apre le Impostazioni */}
+      {isMe ? (
+        <Pressable
+          onPress={() => router.push("/modifica")}
+          accessibilityRole="button"
+          style={({ pressed }) => ({
+            marginTop: 16,
+            minHeight: 44,
+            borderRadius: 22,
+            alignItems: "center",
+            justifyContent: "center",
+            backgroundColor: pressed ? "rgba(255,255,255,0.22)" : "rgba(255,255,255,0.15)",
+            borderWidth: 1,
+            borderColor: "rgba(255,255,255,0.2)",
+            transform: [{ scale: pressed ? 0.98 : 1 }],
+          })}
+        >
+          <Txt style={{ fontSize: 15, fontWeight: "600", color: "#fff" }}>Modifica profilo</Txt>
+        </Pressable>
+      ) : null}
 
       {!isMe && !p.blockedByMe ? (
         <View style={{ marginTop: 16 }}>

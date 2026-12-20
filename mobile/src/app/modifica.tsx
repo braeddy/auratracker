@@ -1,4 +1,4 @@
-import { displayNameSchema } from "@shared/schemas";
+import { bioSchema, displayNameSchema, LIMITS } from "@shared/schemas";
 import { router } from "expo-router";
 import { useState } from "react";
 import { ActionSheetIOS, Alert, KeyboardAvoidingView, Platform, Pressable, ScrollView, View } from "react-native";
@@ -6,35 +6,36 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { RowList } from "@/components/friend-row";
 import { CameraIcon } from "@/components/icons";
 import { Row } from "@/components/settings-ui";
-import { openPrivacy, openSupport, openTerms } from "@/lib/privacy";
 import { showToast } from "@/components/toast";
 import { Avatar, Button, ErrorBox, Field, Section, Spinner, TOP_BAR_HEIGHT, TopBar, Txt, glassTint } from "@/components/ui";
-import { useIsAdmin, useRemoveAvatar, useUpdateName, useUploadAvatar } from "@/lib/account";
-import { useAuth, useCurrentUser } from "@/lib/auth";
+import { useRemoveAvatar, useUpdateProfile, useUploadAvatar } from "@/lib/account";
+import { useCurrentUser } from "@/lib/auth";
 import { useCaptureListener } from "@/lib/capture";
 import { pickFromSystem, SYSTEM_PICKER } from "@/lib/gallery";
-import { APP_VERSION } from "@/lib/changelog";
-import { openTutorial } from "@/lib/tutorial";
 import { useColors } from "@/theme/colors";
+import { useProfile } from "@/lib/feed";
 import { UserName } from "@/components/badges";
 
 /**
- * «Modifica profilo», come ProfileSettingsPage della webapp (/profilo/modifica): si apre dall'ingranaggio del profilo.
+ * «Modifica profilo», come ProfileSettingsPage della webapp (/profilo/modifica): dal pulsante nel riquadro del profilo
+ * o dalla scheda in cima alle Impostazioni. Dall'app 0.27.0 contiene solo foto, nome, descrizione e username.
  * La foto si scatta con la nostra fotocamera o si sceglie dalla nostra galleria (solo foto), poi si ritaglia quadrata.
  */
 export default function EditProfileScreen() {
   const me = useCurrentUser();
-  const { logout } = useAuth();
   const c = useColors();
   const insets = useSafeAreaInsets();
-  const update = useUpdateName();
+  const update = useUpdateProfile();
   const upload = useUploadAvatar();
   const remove = useRemoveAvatar();
-  const isAdmin = useIsAdmin();
   const [name, setName] = useState(me.displayName);
   const [nameError, setNameError] = useState<string>();
+  // la descrizione sta nel profilo: finché non arriva il campo resta in attesa
+  const profile = useProfile(me.id);
+  const [bio, setBio] = useState<string>();
+  const bioValue = bio ?? profile.data?.bio ?? "";
+  const [bioError, setBioError] = useState<string>();
   const [scrolled, setScrolled] = useState(false);
-  const [leaving, setLeaving] = useState(false);
   const top = insets.top + TOP_BAR_HEIGHT;
 
   // la foto arriva dalla fotocamera o dalla galleria (schermate sopra questa)
@@ -67,16 +68,21 @@ export default function EditProfileScreen() {
     }
   }
 
-  function saveName() {
+  function saveProfile() {
     const parsed = displayNameSchema.safeParse(name);
-    if (!parsed.success) return setNameError(parsed.error.issues[0]?.message);
-    setNameError(undefined);
-    update.mutate(parsed.data, { onSuccess: () => showToast({ message: "Nome salvato" }) });
-  }
-
-  function out() {
-    setLeaving(true);
-    void logout();
+    const parsedBio = bioSchema.safeParse(bioValue);
+    setNameError(parsed.success ? undefined : parsed.error.issues[0]?.message);
+    setBioError(parsedBio.success ? undefined : parsedBio.error.issues[0]?.message);
+    if (!parsed.success || !parsedBio.success) return;
+    update.mutate(
+      { displayName: parsed.data, bio: parsedBio.data },
+      {
+        onSuccess: () => {
+          setBio(parsedBio.data);
+          showToast({ message: "Profilo salvato" });
+        },
+      },
+    );
   }
 
   return (
@@ -114,7 +120,7 @@ export default function EditProfileScreen() {
           </View>
         ) : null}
 
-        <Section title="Il tuo nome">
+        <Section title="Il tuo profilo">
           <View style={{ gap: 16, borderRadius: 16, backgroundColor: c.card, padding: 16 }}>
             <Field
               label="Nome visualizzato"
@@ -128,34 +134,33 @@ export default function EditProfileScreen() {
               autoComplete="off"
               textContentType="none"
               returnKeyType="done"
-              onSubmitEditing={saveName}
               maxLength={60}
             />
+            <Field
+              label={`Descrizione · ${bioValue.trim().length}/${LIMITS.bioMax}`}
+              value={bioValue}
+              editable={!profile.isPending}
+              onChangeText={(t) => {
+                setBio(t);
+                if (bioError) setBioError(undefined);
+              }}
+              placeholder="Qualcosa su di te: la vedono tutti nel tuo profilo."
+              error={bioError}
+              multiline
+              autoComplete="off"
+              textContentType="none"
+              maxLength={LIMITS.bioMax + 20}
+            />
             {update.error ? <ErrorBox message={update.error.message} /> : null}
-            <Button title="Salva" variant="secondary" loading={update.isPending} onPress={saveName} />
+            <Button title="Salva" variant="secondary" loading={update.isPending} onPress={saveProfile} />
           </View>
-        </Section>
-
-        <Section title="App">
-          <RowList>
-            <Row icon="🎨" title="Aspetto e preferenze" detail="Tema, grandezza del testo, effetto vetro" onPress={() => router.push("/impostazioni?tab=generali")} />
-            <Row icon="🔔" title="Notifiche" onPress={() => router.push("/impostazioni?tab=notifiche")} />
-            <Row icon="🧭" title="Come funziona" detail="Rivedi il tutorial" onPress={openTutorial} />
-            {isAdmin ? <Row icon="🛠️" title="Dashboard admin" detail="Statistiche, bacheca e utenti" onPress={() => router.push("/admin")} /> : null}
-            <Row icon="ℹ️" title="Versione e novità" value={APP_VERSION} onPress={() => router.push("/impostazioni?tab=info")} />
-            <Row icon="📜" title="Termini d'uso" detail="Le regole, segnalare e bloccare" onPress={openTerms} />
-            <Row icon="🔒" title="Privacy" detail="Quali dati usiamo e perché" onPress={openPrivacy} />
-            <Row icon="🛟" title="Supporto" detail="Aiuto e contatti" onPress={openSupport} />
-          </RowList>
         </Section>
 
         <Section title="Account">
           <RowList>
             <Row icon="🪪" title="Username" value={`@${me.username}`} onPress={() => router.push("/username")} />
-            <Row icon="🚫" title="Persone bloccate" onPress={() => router.push("/bloccati")} />
-            <Row icon="🚪" title={leaving ? "Uscita…" : "Esci"} danger disabled={leaving} onPress={out} />
-            <Row icon="🗑️" title="Elimina account" danger disabled={leaving} onPress={() => router.push("/elimina-account")} />
           </RowList>
+          <Txt style={{ marginTop: 8, paddingHorizontal: 4, fontSize: 14, color: c.muted }}>Preferenze, notifiche, aiuto e uscita stanno nelle Impostazioni (l'ingranaggio nel profilo).</Txt>
         </Section>
       </ScrollView>
       <TopBar title="Modifica profilo" back bell={false} smallTitle scrolled={scrolled} />

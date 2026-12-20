@@ -237,6 +237,8 @@ export function Field({ label, error, hint, ...props }: TextInputProps & { label
             fontSize: 16,
             color: c.ink,
           },
+          // su più righe (la descrizione del profilo, dall'app 0.27.0): cresce col testo
+          props.multiline ? { height: undefined, minHeight: 96, paddingTop: 12, paddingBottom: 12, lineHeight: 22, textAlignVertical: "top" } : null,
         ]}
         accessibilityLabel={label}
         {...props}

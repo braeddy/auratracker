@@ -1,41 +1,131 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import type { ReactNode } from "react";
-import { useSearchParams } from "react-router";
+import { Link, Navigate, useNavigate, useSearchParams } from "react-router";
 import { NOTIFY_TYPES, type UserSettings } from "../../shared/schemas";
 import { post } from "../api/client";
 import { useSaveSettings, useSettings } from "../api/settings";
 import { CHANGELOG } from "../changelog";
-import { CheckIcon, ChevronDownIcon, RefreshIcon } from "../components/icons";
+import { CheckIcon, ChevronDownIcon, ChevronRightIcon, RefreshIcon } from "../components/icons";
 import { Wordmark } from "../components/Wordmark";
 import { applyUpdate, fetchLatest, isOutdated, type LatestVersion } from "../lib/update";
-import { Button, ErrorBox, Page, RowList, Section, Segmented, Spinner, Toggle, TopBar } from "../components/ui";
+import { useIsAdmin } from "../api/admin";
+import { useLogout } from "../api/auth";
+import { Avatar } from "../components/Avatar";
+import { UserName } from "../components/Badges";
+import { Button, ErrorBox, Page, RowButton, RowLink, RowList, Section, Segmented, Spinner, Toggle, TopBar } from "../components/ui";
+import { useCurrentUser } from "../lib/currentUser";
+import { openTutorial } from "../lib/tutorial";
 import { setPrefs, systemNoGlass, usePrefs, type TextSize, type Theme } from "../lib/prefs";
 import { usePushState } from "../lib/usePushState";
 import { useViewportInfo } from "../lib/viewport";
 import { isStandalone } from "../pwa";
 
-const TABS = [
-  { id: "generali", label: "Generali" },
-  { id: "notifiche", label: "Notifiche" },
-  { id: "info", label: "Info" },
-] as const;
-type TabId = (typeof TABS)[number]["id"];
+/**
+ * /impostazioni (dalla 2.31.0): un solo elenco a gruppi, come Instagram. Le preferenze più lunghe hanno una pagina
+ * loro (/impostazioni/aspetto, /notifiche, /info); foto, nome, descrizione e username stanno in «Modifica profilo».
+ * I vecchi indirizzi con ?tab= portano alla sottopagina giusta.
+ */
+const OLD_TABS: Record<string, string> = { generali: "aspetto", notifiche: "notifiche", info: "info" };
 
 export function SettingsPage() {
-  const [params, setParams] = useSearchParams();
-  const tab: TabId = TABS.some((t) => t.id === params.get("tab")) ? (params.get("tab") as TabId) : "generali";
+  const me = useCurrentUser();
+  const [params] = useSearchParams();
+  const logout = useLogout();
+  const navigate = useNavigate();
+  // Solo gli admin vedono la voce; per gli altri la richiesta risponde 404 e non compare nulla.
+  const isAdmin = useIsAdmin();
+  const oldTab = OLD_TABS[params.get("tab") ?? ""];
+  if (oldTab) return <Navigate to={`/impostazioni/${oldTab}`} replace />;
 
   return (
     <>
-      <TopBar title="Impostazioni" back="/profilo/modifica" />
+      <TopBar title="Impostazioni" back="/profilo" />
       <Page>
-        <div className="mb-6">
-          <Segmented label="Sezioni delle impostazioni" options={TABS.map((t) => ({ value: t.id, label: t.label }))} value={tab} onChange={(id) => setParams({ tab: id }, { replace: true })} />
-        </div>
-        {tab === "generali" && <GeneralTab />}
-        {tab === "notifiche" && <NotificationsTab />}
-        {tab === "info" && <InfoTab />}
+        {/* la tua scheda in cima: porta a «Modifica profilo» */}
+        <Link to="/profilo/modifica" className="mb-6 flex min-h-20 items-center gap-4 rounded-2xl bg-card p-4 transition-colors hover:bg-fill/60 active:bg-fill">
+          <Avatar user={me} size={56} />
+          <div className="min-w-0 flex-1">
+            <p className="text-[1.125rem] leading-tight font-bold break-words">
+              <UserName user={me} />
+            </p>
+            <p className="text-base text-muted">Modifica profilo</p>
+          </div>
+          <ChevronRightIcon className="size-5 shrink-0 text-muted" />
+        </Link>
+
+        <Section title="Preferenze">
+          <RowList>
+            <RowLink to="/impostazioni/aspetto" icon="🎨" title="Aspetto" detail="Tema, testo, effetto vetro, numeri" />
+            <RowLink to="/impostazioni/notifiche" icon="🔔" title="Notifiche" />
+          </RowList>
+        </Section>
+
+        <Section title="Privacy e sicurezza">
+          <RowList>
+            <RowLink to="/profilo/archiviati" icon="🗂️" title="Post archiviati" detail="Li vedi solo tu" />
+            <RowLink to="/profilo/bloccati" icon="🚫" title="Persone bloccate" />
+          </RowList>
+        </Section>
+
+        <Section title="Aiuto">
+          <RowList>
+            <RowButton onClick={openTutorial} icon="🧭" title="Come funziona" detail="Rivedi il tutorial" />
+            <RowLink to="/supporto" icon="🛟" title="Supporto" detail="Aiuto e contatti" />
+            <RowLink to="/termini" icon="📜" title="Termini d'uso" detail="Le regole, segnalare e bloccare" />
+            <RowLink to="/privacy" icon="🔒" title="Privacy" detail="Quali dati usiamo e perché" />
+          </RowList>
+        </Section>
+
+        <Section title="Info">
+          <RowList>
+            <RowLink to="/impostazioni/info" icon="ℹ️" title="Versione e novità" value={__APP_VERSION__} />
+            {isAdmin && <RowLink to="/admin" icon="🛠️" title="Dashboard admin" detail="Statistiche, salute e bacheca del team" />}
+          </RowList>
+        </Section>
+
+        <Section>
+          <RowList>
+            <RowButton onClick={() => logout.mutate()} disabled={logout.isPending} danger icon="🚪" title={logout.isPending ? "Uscita…" : "Esci"} />
+            <RowButton onClick={() => navigate("/profilo/elimina")} danger icon="🗑️" title="Elimina account" />
+          </RowList>
+        </Section>
+      </Page>
+    </>
+  );
+}
+
+/** /impostazioni/aspetto */
+export function AppearanceSettingsPage() {
+  return (
+    <>
+      <TopBar title="Aspetto" back="/impostazioni" />
+      <Page>
+        <GeneralTab />
+      </Page>
+    </>
+  );
+}
+
+/** /impostazioni/notifiche */
+export function NotificationSettingsPage() {
+  return (
+    <>
+      <TopBar title="Notifiche" back="/impostazioni" />
+      <Page>
+        <NotificationsTab />
+      </Page>
+    </>
+  );
+}
+
+/** /impostazioni/info */
+export function InfoSettingsPage() {
+  return (
+    <>
+      <TopBar title="Versione e novità" back="/impostazioni" />
+      <Page>
+        <InfoTab />
       </Page>
     </>
   );

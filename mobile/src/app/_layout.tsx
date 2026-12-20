@@ -69,9 +69,10 @@ function RootStack() {
           <Stack.Screen name="fotocamera" options={{ presentation: "fullScreenModal", animation: "fade_from_bottom", contentStyle: { backgroundColor: "#000" }, statusBarStyle: "light" }} />
           {/* la galleria dell'app, sopra il nuovo post (lo sfondo se lo disegna lei) */}
           <Stack.Screen name="galleria" options={{ presentation: "fullScreenModal", animation: "slide_from_bottom" }} />
-          {/* dall'ingranaggio del profilo: Modifica profilo, poi impostazioni e username */}
+          {/* dall'ingranaggio del profilo le impostazioni (elenco e sottopagine); Modifica profilo dal riquadro */}
           <Stack.Screen name="modifica" />
-          <Stack.Screen name="impostazioni" />
+          <Stack.Screen name="impostazioni/index" />
+          <Stack.Screen name="impostazioni/[sezione]" />
           <Stack.Screen name="username" />
           <Stack.Screen name="elimina-account" />
           <Stack.Screen name="bloccati" />

@@ -14,7 +14,7 @@ import { useColors } from "@/theme/colors";
 
 /**
  * Il tuo profilo, come /profilo della webapp (il contenuto è `ProfileBody`, condiviso con i profili degli altri).
- * L'ingranaggio apre «Modifica profilo» (/modifica). Tirando giù si aggiorna.
+ * L'ingranaggio apre le Impostazioni (dall'app 0.26.0); «Modifica profilo» sta nel riquadro. Tirando giù si aggiorna.
  */
 export default function ProfileScreen() {
   const me = useCurrentUser();
@@ -56,7 +56,7 @@ export default function ProfileScreen() {
         titleInBar
         scrolled={scrolled}
         right={
-          <RoundButton label="Impostazioni" onPress={() => router.push("/modifica")}>
+          <RoundButton label="Impostazioni" onPress={() => router.push("/impostazioni")}>
             <SettingsIcon size={22} color={c.ink} />
           </RoundButton>
         }

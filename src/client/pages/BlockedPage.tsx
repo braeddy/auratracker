@@ -10,7 +10,7 @@ export function BlockedPage() {
   const toast = useToast();
   return (
     <>
-      <TopBar title="Persone bloccate" back="/profilo/modifica" />
+      <TopBar title="Persone bloccate" back="/impostazioni" />
       <Page>
         <p className="mb-4 text-base text-muted">
           Chi blocchi non vede i tuoi post e il tuo profilo, non può commentare né chiederti l'amicizia, e tu non vedi i suoi. Non

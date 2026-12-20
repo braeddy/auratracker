@@ -29,8 +29,14 @@ meRoutes.get("/summary", async (c) => {
 meRoutes.patch("/", async (c) => {
   const input = await readJson(c, updateMeSchema);
   const { sessionId: _s, ...user } = c.get("user");
-  await c.env.DB.prepare("UPDATE users SET display_name = ? WHERE id = ?").bind(input.displayName, user.id).run();
-  return c.json({ user: { ...user, displayName: input.displayName } });
+  // la descrizione vuota si salva come NULL (dalla 2.31.0); ciò che non arriva resta com'è
+  const bio = input.bio === undefined ? undefined : input.bio || null;
+  await c.env.DB.prepare(
+    "UPDATE users SET display_name = COALESCE(?, display_name), bio = CASE WHEN ? THEN ? ELSE bio END WHERE id = ?",
+  )
+    .bind(input.displayName ?? null, bio !== undefined ? 1 : 0, bio ?? null, user.id)
+    .run();
+  return c.json({ user: { ...user, displayName: input.displayName ?? user.displayName }, ...(input.bio !== undefined ? { bio: input.bio } : {}) });
 });
 
 // --- Cambio username (dalla 2.11.0) ---------------------------------------------------------------------

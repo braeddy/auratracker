@@ -138,9 +138,9 @@ userProfileRoutes.get("/:userId/profile", async (c) => {
   const userId = c.req.param("userId");
   const db = c.env.DB;
   const user = await db
-    .prepare("SELECT id, username, display_name, avatar_key, verified_at, admin_at, aura FROM users WHERE id = ?")
+    .prepare("SELECT id, username, display_name, avatar_key, verified_at, admin_at, aura, bio FROM users WHERE id = ?")
     .bind(userId)
-    .first<UserRow & { aura: string; admin_at: number | null }>();
+    .first<UserRow & { aura: string; admin_at: number | null; bio: string | null }>();
   if (!user) throw new ApiError("NOT_FOUND", "Utente non trovato.");
   // Badge «admin» solo nel profilo (dalla 2.29.0): fa parte del team, fisso o aggiunto dalla dashboard.
   const adminBadge = adminKind(c.env, user.username, user.admin_at) ? { admin: true } : {};
@@ -158,6 +158,7 @@ userProfileRoutes.get("/:userId/profile", async (c) => {
       .first<{ friends: number; about: number }>();
     const profile: UserProfile = {
       user: toUserPublic(user),
+      bio: user.bio ?? "",
       aura: user.aura,
       friendship,
       isPrivate: true,
@@ -205,6 +206,7 @@ userProfileRoutes.get("/:userId/profile", async (c) => {
 
   const profile: UserProfile = {
     user: toUserPublic(user),
+    bio: user.bio ?? "",
     aura: user.aura,
     friendship,
     isPrivate: false,

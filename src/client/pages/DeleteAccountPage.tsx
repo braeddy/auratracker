@@ -36,7 +36,7 @@ export function DeleteAccountPage() {
 
   return (
     <>
-      <TopBar title="Elimina account" back="/profilo/modifica" />
+      <TopBar title="Elimina account" back="/impostazioni" />
       <Page>
         <Section>
           <form onSubmit={onSubmit} noValidate className="space-y-4 rounded-2xl bg-card p-4">
@@ -66,7 +66,7 @@ export function DeleteAccountPage() {
             <Button type="submit" variant="danger" className="w-full" loading={del.isPending} disabled={!password}>
               Elimina per sempre
             </Button>
-            <Button type="button" variant="secondary" className="w-full" onClick={() => navigate("/profilo/modifica")} disabled={del.isPending}>
+            <Button type="button" variant="secondary" className="w-full" onClick={() => navigate("/impostazioni")} disabled={del.isPending}>
               Annulla
             </Button>
           </form>

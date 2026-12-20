@@ -9,6 +9,16 @@ export const APP_VERSION: string = appJson.expo.version;
  */
 export const APP_CHANGELOG: Array<{ version: string; date: string; items: string[] }> = [
   {
+    version: "0.27.0",
+    date: "2026-12-20",
+    items: [
+      "✍️ Nel tuo profilo ora c'è la tua descrizione, scritta da te, al posto delle frasi automatiche sull'aura: fino a 150 caratteri e 4 righe. La scrivi in «Modifica profilo», sotto il nome.",
+      "👀 La descrizione la vede chiunque apra il tuo profilo, anche chi non è ancora tuo amico.",
+      "⚙️ Impostazioni riordinate: l'ingranaggio nel profilo apre un solo elenco diviso in Preferenze, Privacy e sicurezza, Aiuto e Info, con Esci ed Elimina account in fondo. Niente più schede in alto.",
+      "✏️ «Modifica profilo» ora sta nel riquadro del tuo profilo (e in cima alle Impostazioni) e contiene solo foto, nome, descrizione e username.",
+    ],
+  },
+  {
     version: "0.26.0",
     date: "2026-12-15",
     items: [

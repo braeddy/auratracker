@@ -7,11 +7,12 @@ import { useAuth } from "./auth";
 import type { PickedMedia } from "./capture";
 import { postMultipart } from "./compose";
 
-/** Il nome visualizzato (PATCH /api/me), come useUpdateMe della webapp. */
-export function useUpdateName() {
+/** Nome visualizzato e descrizione (PATCH /api/me), come useUpdateMe della webapp. */
+export function useUpdateProfile() {
   const { updateUser } = useAuth();
   return useMutation({
-    mutationFn: (displayName: string) => patch<{ user: UserPublic }>("/me", { displayName }),
+    // nome e descrizione insieme (dall'app 0.27.0, webapp 2.31.0)
+    mutationFn: (input: { displayName: string; bio: string }) => patch<{ user: UserPublic; bio?: string }>("/me", input),
     onSuccess: ({ user }) => updateUser(user),
   });
 }

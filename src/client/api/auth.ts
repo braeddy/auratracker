@@ -63,7 +63,8 @@ export function useLogout() {
 export function useUpdateMe() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (displayName: string) => patch<{ user: UserPublic }>("/me", { displayName }),
+    // nome e descrizione del profilo (dalla 2.31.0) insieme
+    mutationFn: (input: { displayName: string; bio: string }) => patch<{ user: UserPublic; bio?: string }>("/me", input),
     onSuccess: ({ user }) => {
       qc.setQueryData(meKey, user);
       void qc.invalidateQueries({ predicate: (q) => q.queryKey[0] !== "me" });

@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import { Link, Navigate, useLocation, useParams, useSearchParams } from "react-router";
 import { formatFull } from "../../shared/aura";
 import { tierInfo } from "../../shared/seasons";
@@ -18,7 +18,6 @@ import { LoadMore } from "../components/InfiniteList";
 import { MediaViewer } from "../components/MediaViewer";
 import { PostGrid } from "../components/PostGrid";
 import { Button, EmptyState, ErrorBox, FullScreenSpinner, Page, Section, Segmented, Spinner, TopBar, buttonClass, cx } from "../components/ui";
-import { randomAuraPhrase } from "../../shared/auraPhrases";
 import { useCurrentUser } from "../lib/currentUser";
 import { UserName } from "../components/Badges";
 
@@ -34,7 +33,7 @@ export function UserProfilePage() {
   return <ProfileView userId={userId} />;
 }
 
-/** /profilo — il tuo profilo; foto, nome e impostazioni dietro l'ingranaggio in alto (il pulsante «Modifica profilo» non c'è più dalla 1.8.1). */
+/** /profilo — il tuo profilo; «Modifica profilo» nel riquadro scuro, le impostazioni dietro l'ingranaggio in alto (dalla 2.31.0). */
 export function MyProfilePage() {
   const me = useCurrentUser();
   return <ProfileView userId={me.id} />;
@@ -84,7 +83,7 @@ function ProfileView({ userId }: { userId: string }) {
           title="Profilo"
           bell
           right={
-            <Link to="/profilo/modifica" aria-label="Modifica profilo e impostazioni" className="glass grid size-11 place-items-center rounded-full text-ink transition-transform duration-300 ease-spring active:scale-90">
+            <Link to="/impostazioni" aria-label="Impostazioni" className="glass grid size-11 place-items-center rounded-full text-ink transition-transform duration-300 ease-spring active:scale-90">
               <SettingsIcon className="size-5" />
             </Link>
           }
@@ -207,8 +206,6 @@ function Trophies({ trophies }: { trophies: Trophy[] }) {
 
 /** Il riquadro scuro: chi è, l'aura, i numeri e l'azione principale. */
 function ProfileHero({ p, first, onTab }: { p: UserProfile; first: string; onTab: (t: Tab) => void }) {
-  // una frase a caso della fascia giusta, scelta una volta per profilo (dalla 1.8.1); cambia solo se cambia l'aura
-  const phrase = useMemo(() => randomAuraPhrase(p.aura), [p.aura]);
   const friend = useFriendAction();
   const isMe = p.friendship === "self";
   // toccando la foto profilo si apre grande, come le foto dei post (dalla 2.4.0)
@@ -256,11 +253,21 @@ function ProfileHero({ p, first, onTab }: { p: UserProfile; first: string; onTab
         </div>
       </div>
 
+      {/* la descrizione scritta dall'utente (dalla 2.31.0) al posto delle frasi automatiche sull'aura */}
+      {p.bio ? (
+        <p className="mt-4 text-base leading-snug break-words whitespace-pre-line text-white/90">{p.bio}</p>
+      ) : (
+        isMe && (
+          <Link to="/profilo/modifica" className="mt-3 inline-flex min-h-11 items-center gap-1.5 text-[0.9375rem] font-semibold text-white/80 hover:text-white">
+            <span aria-hidden>＋</span> Aggiungi una descrizione
+          </Link>
+        )
+      )}
+
       <div className="mt-5">
         <HeroLabel>{isMe ? "La tua aura" : `Aura di ${first}`}</HeroLabel>
         {/* verde o rosso come ovunque: dentro hero-surface i due colori diventano più chiari (index.css) */}
         <AuraNumber value={p.aura} signed colored className={cx(heroNumberClass, "mt-1")} />
-        <p className="mt-1.5 text-[0.9375rem] leading-snug text-white/80">{phrase}</p>
       </div>
 
       <Trophies trophies={p.trophies ?? []} />
@@ -287,7 +294,15 @@ function ProfileHero({ p, first, onTab }: { p: UserProfile; first: string; onTab
         )}
       </div>
 
-      {/* niente «Modifica profilo» dalla 1.8.1: portava dove porta già l'ingranaggio in alto */}
+      {/* «Modifica profilo» di nuovo qui (dalla 2.31.0): l'ingranaggio in alto apre le Impostazioni */}
+      {isMe && (
+        <Link
+          to="/profilo/modifica"
+          className="mt-4 flex min-h-11 w-full items-center justify-center rounded-full bg-white/15 px-4 text-[0.9375rem] font-semibold text-white ring-1 ring-white/20 transition-[transform,background-color] duration-300 ease-spring hover:bg-white/20 active:scale-[.98]"
+        >
+          Modifica profilo
+        </Link>
+      )}
       {!isMe && !p.blockedByMe && (
         <div className="mt-4">
           {p.friendship === "friends" && (

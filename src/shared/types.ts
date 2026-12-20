@@ -187,6 +187,8 @@ export interface AuraPoint {
 /** Profilo di un utente: aura totale e storico (i suoi post si leggono da /feed?user=). */
 export interface UserProfile {
   user: UserPublic;
+  /** Descrizione scritta dall'utente (dalla 2.31.0), visibile anche nei profili privati. Assente o "" se non c'è. */
+  bio?: string;
   aura: AuraString;
   friendship: FriendStatus | "self";
   /**

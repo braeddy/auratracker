@@ -192,6 +192,6 @@ export function openPushUrl(url: string | null) {
   else if (page) router.push(`/p/${page[1]}`);
   else if (season) router.push(`/stagione/${season[1]}`);
   else if (u.pathname === "/amici") router.navigate("/amici");
-  else if (u.pathname === "/impostazioni") router.push("/impostazioni?tab=notifiche");
+  else if (u.pathname === "/impostazioni" || u.pathname === "/impostazioni/notifiche") router.push("/impostazioni/notifiche");
   else router.push("/notifiche");
 }

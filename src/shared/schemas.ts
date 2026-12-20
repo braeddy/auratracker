@@ -8,6 +8,9 @@ export const LIMITS = {
   usernameMin: 3,
   usernameMax: 24,
   displayNameMax: 40,
+  /** Descrizione del profilo (dalla 2.31.0). */
+  bioMax: 150,
+  bioLinesMax: 4,
   passwordMin: 8,
   passwordMax: 128,
   groupNameMax: 50,
@@ -69,9 +72,38 @@ export const loginSchema = z.object({
   password: z.string().min(1, { error: "Inserisci la password." }).max(LIMITS.passwordMax),
 });
 
-export const updateMeSchema = z.object({
-  displayName: displayNameSchema,
-});
+/**
+ * Descrizione del profilo (dalla 2.31.0): facoltativa, fino a 150 caratteri e 4 righe. Spazi in fondo alle righe
+ * e righe vuote in più si tolgono; vuota vuol dire «nessuna descrizione».
+ */
+export const bioSchema = clean(
+  z
+    .string()
+    .transform((v) =>
+      v
+        .replace(/\r\n?/g, "\n")
+        .split("\n")
+        .map((l) => l.trimEnd())
+        .join("\n")
+        .replace(/\n{3,}/g, "\n\n")
+        .trim(),
+    )
+    .pipe(
+      z
+        .string()
+        .max(LIMITS.bioMax, { error: `Descrizione: massimo ${LIMITS.bioMax} caratteri.` })
+        .refine((v) => v.split("\n").length <= LIMITS.bioLinesMax, { error: `Descrizione: massimo ${LIMITS.bioLinesMax} righe.` }),
+    ),
+  "La descrizione",
+);
+
+/** Nome e descrizione: si manda solo quello che cambia (le app vecchie mandano solo il nome). */
+export const updateMeSchema = z
+  .object({
+    displayName: displayNameSchema.optional(),
+    bio: bioSchema.optional(),
+  })
+  .refine((v) => v.displayName !== undefined || v.bio !== undefined, { error: "Niente da salvare." });
 
 /** Cambio username (dalla 2.11.0): lo username nuovo e la password dell'account per confermare. */
 export const changeUsernameSchema = z.object({

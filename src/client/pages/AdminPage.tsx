@@ -68,7 +68,7 @@ export function AdminPage() {
 
   return (
     <>
-      <TopBar title="Dashboard admin" back="/profilo/modifica" />
+      <TopBar title="Dashboard admin" back="/impostazioni" />
       <Page className={cx("pt-0", tab === "bacheca" && "lg:max-w-6xl")}>
         <div className="mb-5">
           <Segmented label="Sezione della dashboard" value={tab} onChange={setTab} options={TABS.map((t) => ({ value: t, label: TAB_LABELS[t] }))} />

@@ -1,36 +1,46 @@
 import { useState, type FormEvent } from "react";
-import { useNavigate } from "react-router";
-import { displayNameSchema } from "../../shared/schemas";
-import { useIsAdmin } from "../api/admin";
-import { useLogout, useUpdateMe } from "../api/auth";
+import { bioSchema, displayNameSchema, LIMITS } from "../../shared/schemas";
+import { useUserProfile } from "../api/stats";
+import { useUpdateMe } from "../api/auth";
 import { useRemoveAvatar, useUploadAvatar } from "../api/uploads";
 import { Avatar } from "../components/Avatar";
-import { openTutorial } from "../lib/tutorial";
 import { CameraIcon } from "../components/icons";
-import { Button, ErrorBox, Field, Page, RowButton, RowLink, RowList, Section, Spinner, TopBar } from "../components/ui";
+import { Button, ErrorBox, Field, Page, RowLink, RowList, Section, Spinner, TextArea, TopBar } from "../components/ui";
 import { useCurrentUser } from "../lib/currentUser";
 import { useToast } from "../lib/toast";
 import { UserName } from "../components/Badges";
 
-/** /profilo/modifica — foto, nome, impostazioni dell'app e uscita. Il profilo vero e proprio sta su /profilo. */
+/** /profilo/modifica — solo foto, nome, descrizione e username (dalla 2.31.0); il resto sta in /impostazioni. */
 export function ProfileSettingsPage() {
   const me = useCurrentUser();
   const update = useUpdateMe();
-  const logout = useLogout();
-  const navigate = useNavigate();
   const toast = useToast();
   const [error, setError] = useState<string>();
+  const [bioError, setBioError] = useState<string>();
+  // la descrizione sta nel profilo (dalla 2.31.0): finché non arriva il campo resta in attesa
+  const profile = useUserProfile(me.id);
+  const [bio, setBio] = useState<string>();
+  const bioValue = bio ?? profile.data?.bio ?? "";
   const uploadAvatar = useUploadAvatar();
   const removeAvatar = useRemoveAvatar();
-  // Solo gli admin vedono la voce; per gli altri la richiesta risponde 404 e non compare nulla.
-  const isAdmin = useIsAdmin();
 
   function onSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const parsed = displayNameSchema.safeParse(new FormData(e.currentTarget).get("displayName"));
-    if (!parsed.success) return setError(parsed.error.issues[0]?.message);
-    setError(undefined);
-    update.mutate(parsed.data, { onSuccess: () => toast({ message: "Nome salvato" }) });
+    const parsedBio = bioSchema.safeParse(bioValue);
+    setError(parsed.success ? undefined : parsed.error.issues[0]?.message);
+    setBioError(parsedBio.success ? undefined : parsedBio.error.issues[0]?.message);
+    if (!parsed.success || !parsedBio.success) return;
+    update.mutate(
+      { displayName: parsed.data, bio: parsedBio.data },
+      {
+        onSuccess: () => {
+          setBio(parsedBio.data);
+          void profile.refetch();
+          toast({ message: "Profilo salvato" });
+        },
+      },
+    );
   }
 
   return (
@@ -72,9 +82,24 @@ export function ProfileSettingsPage() {
           </div>
         )}
 
-        <Section title="Il tuo nome">
+        <Section title="Il tuo profilo">
           <form onSubmit={onSubmit} autoComplete="off" className="space-y-4 rounded-2xl bg-card p-4" noValidate>
             <Field label="Nome visualizzato" name="displayName" defaultValue={me.displayName} hint="È il nome che vedono gli amici." error={error} />
+            <TextArea
+              label="Descrizione"
+              name="bio"
+              value={bioValue}
+              disabled={profile.isPending}
+              onChange={(e) => {
+                setBio(e.target.value);
+                if (bioError) setBioError(undefined);
+              }}
+              placeholder="Qualcosa su di te: la vedono tutti nel tuo profilo."
+              counter={`${bioValue.trim().length}/${LIMITS.bioMax}`}
+              maxLength={LIMITS.bioMax + 20}
+              rows={3}
+              error={bioError}
+            />
             {update.error && <ErrorBox error={update.error} />}
             <Button type="submit" variant="secondary" className="w-full" loading={update.isPending}>
               Salva
@@ -82,28 +107,11 @@ export function ProfileSettingsPage() {
           </form>
         </Section>
 
-        <Section title="App">
-          <RowList>
-            <RowLink to="/impostazioni?tab=generali" icon="🎨" title="Aspetto e preferenze" detail="Tema, grandezza del testo, effetto vetro" />
-            <RowLink to="/impostazioni?tab=notifiche" icon="🔔" title="Notifiche" />
-            <RowButton onClick={openTutorial} icon="🧭" title="Come funziona" detail="Rivedi il tutorial" />
-            {isAdmin && <RowLink to="/admin" icon="🛠️" title="Dashboard admin" detail="Statistiche, salute e bacheca del team" />}
-            {/* in fondo, subito prima di «Esci» (dalla 2.10.5); «Condividi il link dell'app» sta solo in Amici */}
-            <RowLink to="/impostazioni?tab=info" icon="ℹ️" title="Versione e novità" value={__APP_VERSION__} />
-            <RowLink to="/termini" icon="📜" title="Termini d'uso" detail="Le regole, segnalare e bloccare" />
-            <RowLink to="/privacy" icon="🔒" title="Privacy" detail="Quali dati usiamo e perché" />
-            <RowLink to="/supporto" icon="🛟" title="Supporto" detail="Aiuto e contatti" />
-          </RowList>
-        </Section>
-
         <Section title="Account">
           <RowList>
             <RowLink to="/profilo/username" icon="🪪" title="Username" value={`@${me.username}`} />
-            <RowLink to="/profilo/archiviati" icon="🗂️" title="Post archiviati" detail="Li vedi solo tu" />
-            <RowLink to="/profilo/bloccati" icon="🚫" title="Persone bloccate" />
-            <RowButton onClick={() => logout.mutate()} disabled={logout.isPending} danger icon="🚪" title={logout.isPending ? "Uscita…" : "Esci"} />
-            <RowButton onClick={() => navigate("/profilo/elimina")} danger icon="🗑️" title="Elimina account" />
           </RowList>
+          <p className="mt-2 px-1 text-sm text-muted">Preferenze, notifiche, aiuto e uscita stanno nelle Impostazioni (l'ingranaggio nel profilo).</p>
         </Section>
       </Page>
     </>

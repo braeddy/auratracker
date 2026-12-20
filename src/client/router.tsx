@@ -18,7 +18,7 @@ import { NotificationsPage } from "./pages/NotificationsPage";
 import { PostPage } from "./pages/PostPage";
 import { SeasonRecapPage } from "./pages/SeasonRecapPage";
 import { ProfileSettingsPage } from "./pages/ProfilePage";
-import { SettingsPage } from "./pages/SettingsPage";
+import { AppearanceSettingsPage, InfoSettingsPage, NotificationSettingsPage, SettingsPage } from "./pages/SettingsPage";
 import { MyProfilePage, UserProfilePage } from "./pages/UserProfilePage";
 
 /**
@@ -81,6 +81,10 @@ export const router = createBrowserRouter([
               { path: "profilo/bloccati", element: <BlockedPage /> },
               { path: "profilo/archiviati", element: <ArchivedPage /> },
               { path: "impostazioni", element: <SettingsPage /> },
+              // le sottopagine delle impostazioni (dalla 2.31.0, prima erano schede ?tab=)
+              { path: "impostazioni/aspetto", element: <AppearanceSettingsPage /> },
+              { path: "impostazioni/notifiche", element: <NotificationSettingsPage /> },
+              { path: "impostazioni/info", element: <InfoSettingsPage /> },
               { path: "classifica", element: <LeaderboardPage /> },
               { path: "stagione/:id", element: <SeasonRecapPage /> },
               // Dashboard admin (dalla 2.8.0): per chi non è admin è «Pagina non trovata».

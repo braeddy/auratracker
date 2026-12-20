@@ -1,6 +1,6 @@
 import { NOTIFY_TYPES, type UserSettings } from "@shared/schemas";
 import { Image } from "expo-image";
-import { router, useLocalSearchParams } from "expo-router";
+import { useLocalSearchParams } from "expo-router";
 import { useEffect, useState } from "react";
 import { useMutation } from "@tanstack/react-query";
 import { AccessibilityInfo, Linking, ScrollView, View } from "react-native";
@@ -15,20 +15,21 @@ import { disablePush, enablePush, pushAvailable, usePushState } from "@/lib/push
 import { setPrefs, usePrefs, type TextSize, type Theme } from "@/lib/prefs";
 import { useColors } from "@/theme/colors";
 
-const TABS = [
-  { value: "generali", label: "Generali" },
-  { value: "notifiche", label: "Notifiche" },
-  { value: "info", label: "Info" },
-] as const;
-type TabId = (typeof TABS)[number]["value"];
+const SECTIONS = {
+  aspetto: "Aspetto",
+  notifiche: "Notifiche",
+  info: "Versione e novità",
+} as const;
+type SectionId = keyof typeof SECTIONS;
 
 /**
- * Le impostazioni, come SettingsPage della webapp (/impostazioni): tre sezioni scelte in alto (`?tab=`).
- * Le preferenze di «Generali» valgono solo su questo telefono; quelle delle notifiche su tutti i dispositivi.
+ * Le sottopagine delle impostazioni (dall'app 0.27.0, prima erano tre schede in alto): /impostazioni/aspetto,
+ * /notifiche e /info, come nella webapp. L'elenco sta in impostazioni/index.tsx.
+ * L'aspetto vale solo su questo telefono; le notifiche su tutti i dispositivi.
  */
-export default function SettingsScreen() {
-  const params = useLocalSearchParams<{ tab?: string }>();
-  const [tab, setTab] = useState<TabId>(TABS.some((t) => t.value === params.tab) ? (params.tab as TabId) : "generali");
+export default function SettingsSectionScreen() {
+  const params = useLocalSearchParams<{ sezione?: string }>();
+  const section: SectionId = params.sezione && params.sezione in SECTIONS ? (params.sezione as SectionId) : "aspetto";
   const insets = useSafeAreaInsets();
   const [scrolled, setScrolled] = useState(false);
   const top = insets.top + TOP_BAR_HEIGHT;
@@ -41,19 +42,9 @@ export default function SettingsScreen() {
         onScroll={(e) => setScrolled(e.nativeEvent.contentOffset.y > 2)}
         scrollEventThrottle={32}
       >
-        <Segmented
-          label="Sezioni delle impostazioni"
-          options={TABS.map((t) => ({ value: t.value, label: t.label }))}
-          value={tab}
-          onChange={(id) => {
-            setTab(id);
-            router.setParams({ tab: id });
-          }}
-          style={{ marginBottom: 24 }}
-        />
-        {tab === "generali" ? <GeneralTab /> : tab === "notifiche" ? <NotificationsTab /> : <InfoTab />}
+        {section === "aspetto" ? <GeneralTab /> : section === "notifiche" ? <NotificationsTab /> : <InfoTab />}
       </ScrollView>
-      <TopBar title="Impostazioni" back bell={false} smallTitle scrolled={scrolled} />
+      <TopBar title={SECTIONS[section]} back bell={false} smallTitle scrolled={scrolled} />
     </View>
   );
 }

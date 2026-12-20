@@ -187,7 +187,7 @@ export function NotificationsPage() {
                     {push.busy ? "Attivazione…" : "Attiva le notifiche"}
                   </button>
                 ) : (
-                  <Link to="/impostazioni?tab=notifiche" className="flex min-h-11 shrink-0 items-center font-semibold text-brand-ink">
+                  <Link to="/impostazioni/notifiche" className="flex min-h-11 shrink-0 items-center font-semibold text-brand-ink">
                     Come fare
                   </Link>
                 )}
