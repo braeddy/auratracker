@@ -1,7 +1,7 @@
 import { Hono } from "hono";
 import { compareAura } from "../../shared/aura";
 import type { SeasonTier } from "../../shared/seasons";
-import type { AuraPoint, LeaderboardEntry, Role, Trophy, UserProfile } from "../../shared/types";
+import type { AuraPeople, AuraPoint, LeaderboardEntry, Role, Trophy, UserProfile } from "../../shared/types";
 import { ApiError } from "../lib/errors";
 import { requireMember } from "../lib/membership";
 import { blockDirection, FRIEND_IDS_SQL, friendIdsSql, friendStatus } from "../services/friends";
@@ -178,9 +178,9 @@ userProfileRoutes.get("/:userId/profile", async (c) => {
 
   const { results: hist } = await db
     // Solo dall'ultimo azzeramento dell'aura.
-    .prepare("SELECT post_id, delta, total_after, created_at FROM aura_events WHERE user_id = ? AND created_at >= ? ORDER BY rowid")
+    .prepare("SELECT post_id, actor_id, delta, total_after, created_at FROM aura_events WHERE user_id = ? AND created_at >= ? ORDER BY rowid")
     .bind(userId, await seasonStart(db))
-    .all<{ post_id: string; delta: string; total_after: string; created_at: number }>();
+    .all<{ post_id: string; actor_id: string | null; delta: string; total_after: string; created_at: number }>();
   const first = hist[0]?.created_at;
   const history: AuraPoint[] = [...(first !== undefined ? [{ t: first - 1, total: "0" }] : []), ...hist.map((h) => ({ t: h.created_at, total: h.total_after }))];
   // Record per post: quanto ha portato in tutto (somma di tutte le aggiunte, anche cambiate più volte).
@@ -218,6 +218,35 @@ userProfileRoutes.get("/:userId/profile", async (c) => {
     worstLoss: worst ? { postId: worst.post_id, delta: worst.delta } : null,
     ...(await seasonTrophies(db, userId)),
     ...adminBadge,
+    people: await auraPeople(db, me.id, userId, hist),
   };
   return c.json(profile);
 });
+
+/**
+ * Fan numero uno, nemesi e quanti hanno dato aura nella stagione (dalla 2.33.0), dai movimenti di `aura_events`.
+ * La nemesi solo nel proprio profilo. Chi è stato eliminato o ha un blocco con chi guarda non compare
+ * (resta contato in `givers`).
+ */
+async function auraPeople(db: D1Database, meId: string, userId: string, hist: ReadonlyArray<{ actor_id: string | null; delta: string }>): Promise<AuraPeople> {
+  const perGiver = new Map<string, bigint>();
+  for (const h of hist) {
+    if (h.actor_id && h.actor_id !== userId) perGiver.set(h.actor_id, (perGiver.get(h.actor_id) ?? 0n) + BigInt(h.delta));
+  }
+  let fan: [string, bigint] | null = null;
+  let nemesis: [string, bigint] | null = null;
+  for (const [id, total] of perGiver) {
+    if (total > 0n && (!fan || total > fan[1])) fan = [id, total];
+    if (total < 0n && (!nemesis || total < nemesis[1])) nemesis = [id, total];
+  }
+  const person = async (pick: [string, bigint] | null) => {
+    if (!pick) return null;
+    const [id, total] = pick;
+    if (id !== meId && (await blockDirection(db, meId, id)) !== null) return null;
+    const u = await db.prepare("SELECT id, username, display_name, avatar_key, verified_at FROM users WHERE id = ?").bind(id).first<UserRow>();
+    return u ? { user: toUserPublic(u), total: total.toString() } : null;
+  };
+  const isMe = meId === userId;
+  const [fanPerson, nemesisPerson] = await Promise.all([person(fan), isMe ? person(nemesis) : Promise.resolve(null)]);
+  return { fan: fanPerson, ...(isMe ? { nemesis: nemesisPerson } : {}), givers: perGiver.size };
+}

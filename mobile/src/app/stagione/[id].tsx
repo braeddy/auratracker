@@ -212,7 +212,7 @@ function ChartCard({ points }: { points: SeasonRecap["history"] }) {
   const c = useColors();
   return (
     <View style={{ marginTop: 20, borderRadius: 16, backgroundColor: c.card, padding: 12 }}>
-      <AuraChart points={points} />
+      <AuraChart points={points} caption="nella stagione" />
     </View>
   );
 }

@@ -1,6 +1,8 @@
-import { useEffect, useId, useRef, useState } from "react";
-import { formatCompact } from "../../shared/aura";
+import { useEffect, useId, useRef, useState, type PointerEvent } from "react";
+import { formatCompact, formatFull } from "../../shared/aura";
+import { formatPointTime, historyDeltas } from "../../shared/auraStats";
 import type { AuraPoint } from "../../shared/types";
+import { cx } from "./ui";
 
 const H = 168;
 const PAD_TOP = 18;
@@ -8,15 +10,22 @@ const PAD_BOTTOM = 14;
 const PAD_X = 10;
 
 /**
- * Andamento dell'aura in questa stagione, in SVG puro (niente librerie).
+ * Andamento dell'aura, in SVG puro (niente librerie).
  * Dalla 2.4.0 una linea morbida invece dei gradini: ogni movimento è un passo alla stessa distanza dal
  * precedente (in base al tempo i movimenti vicini si ammucchiavano in gradini minuscoli), con una sola
  * riga tratteggiata sullo zero e il valore di adesso in fondo. Il disegno usa valori approssimati,
  * le etichette i BigInt esatti. La larghezza è quella vera della scheda, così cerchi e testo non si deformano.
+ *
+ * Dalla 2.33.0 è interattivo: in alto l'aura di adesso e quanto è cambiata nel periodo (`caption`);
+ * trascinando il dito (o passando con il mouse) una linea verticale si ferma sul movimento più vicino e in alto
+ * compaiono l'aura esatta di quel momento, data e ora e la variazione. `touch-action: pan-y` lascia
+ * scorrere la pagina in verticale; quando si stacca il dito torna il valore di adesso.
  */
-export function AuraChart({ points }: { points: AuraPoint[] }) {
+export function AuraChart({ points, caption }: { points: AuraPoint[]; caption: string }) {
   const ref = useRef<HTMLDivElement>(null);
   const [W, setW] = useState(320);
+  const [active, setActive] = useState<number | null>(null);
+  const dragging = useRef(false);
   const gradientId = useId();
   useEffect(() => {
     const el = ref.current;
@@ -25,9 +34,15 @@ export function AuraChart({ points }: { points: AuraPoint[] }) {
     ro.observe(el);
     return () => ro.disconnect();
   }, []);
+  // cambiando periodo il punto toccato non vale più (azzerato durante il render, senza effetto)
+  const [seen, setSeen] = useState(points);
+  if (seen !== points) {
+    setSeen(points);
+    setActive(null);
+  }
 
   if (points.length < 2) {
-    return <p className="py-8 text-center text-base text-muted">Ancora nessuna variazione d'aura.</p>;
+    return <p className="py-8 text-center text-base text-muted">{points.length === 1 ? "Nessun movimento in questo periodo." : "Ancora nessuna variazione d'aura."}</p>;
   }
 
   const values = points.map((p) => Number(p.total));
@@ -54,10 +69,67 @@ export function AuraChart({ points }: { points: AuraPoint[] }) {
   const [lx, ly] = xy.at(-1)!;
   const moves = points.length - 1;
 
+  // In alto: il punto toccato, oppure adesso e la variazione nel periodo.
+  const deltas = historyDeltas(points);
+  const shown = active ?? points.length - 1;
+  const shownTotal = BigInt(points[shown]!.total);
+  const change = active === null ? last - BigInt(points[0]!.total) : active === 0 ? null : deltas[active]!;
+  const [ax, ay] = active === null ? [0, 0] : xy[active]!;
+
+  const pick = (e: PointerEvent<HTMLDivElement>) => {
+    const rect = e.currentTarget.getBoundingClientRect();
+    const k = (e.clientX - rect.left - PAD_X) / (rect.width - 2 * PAD_X);
+    setActive(Math.max(0, Math.min(points.length - 1, Math.round(k * (points.length - 1)))));
+  };
+
   return (
     <figure>
-      <div ref={ref} className="relative">
-        <svg viewBox={`0 0 ${W} ${H}`} width="100%" height={H} className="block overflow-visible" role="img" aria-label="Andamento dell'aura nel tempo">
+      <div className="mb-3 flex min-h-14 flex-col justify-end" aria-live="polite">
+        <span className={cx("text-[1.75rem] leading-tight font-extrabold tracking-tight tabular-nums", shownTotal < 0n ? "text-down-ink" : "text-ink")}>{formatFull(shownTotal)}</span>
+        <span className="text-sm text-muted tabular-nums">
+          {active === null ? (
+            <>
+              <span className={cx("font-semibold", change! > 0n ? "text-up-ink" : change! < 0n ? "text-down-ink" : "")}>{formatFull(change!, true)}</span> {caption}
+            </>
+          ) : (
+            <>
+              {active === 0 && points[0]!.total === "0" ? "Inizio" : formatPointTime(points[active]!.t)}
+              {change !== null && (
+                <>
+                  {" · "}
+                  <span className={cx("font-semibold", change > 0n ? "text-up-ink" : change < 0n ? "text-down-ink" : "")}>{formatFull(change, true)}</span>
+                </>
+              )}
+            </>
+          )}
+        </span>
+      </div>
+      <div
+        ref={ref}
+        className="relative cursor-crosshair touch-pan-y select-none"
+        onPointerDown={(e) => {
+          dragging.current = true;
+          try {
+            e.currentTarget.setPointerCapture(e.pointerId);
+          } catch {
+            /* il tocco va avanti anche senza cattura */
+          }
+          pick(e);
+        }}
+        onPointerMove={(e) => {
+          if (e.pointerType === "mouse" || dragging.current) pick(e);
+        }}
+        onPointerUp={(e) => {
+          dragging.current = false;
+          if (e.pointerType !== "mouse") setActive(null);
+        }}
+        onPointerCancel={() => {
+          dragging.current = false;
+          setActive(null);
+        }}
+        onPointerLeave={(e) => e.pointerType === "mouse" && setActive(null)}
+      >
+        <svg viewBox={`0 0 ${W} ${H}`} width="100%" height={H} className="block overflow-visible" role="img" aria-label="Andamento dell'aura nel tempo: trascina per vedere ogni momento">
           <defs>
             <linearGradient id={gradientId} x1="0" x2="0" y1="0" y2="1">
               <stop offset="0%" stopColor={color} stopOpacity={up ? 0.28 : 0.04} />
@@ -67,8 +139,18 @@ export function AuraChart({ points }: { points: AuraPoint[] }) {
           <line x1={PAD_X} x2={W - PAD_X} y1={zeroY} y2={zeroY} stroke="var(--color-line)" strokeWidth="1.5" strokeDasharray="3 5" strokeLinecap="round" />
           <path d={area} fill={`url(#${gradientId})`} />
           <path d={line} fill="none" stroke={color} strokeWidth="3" strokeLinejoin="round" strokeLinecap="round" />
-          <circle cx={lx} cy={ly} r="10" fill={color} opacity="0.18" />
-          <circle cx={lx} cy={ly} r="5" fill={color} stroke="var(--color-card)" strokeWidth="2.5" />
+          {active === null ? (
+            <>
+              <circle cx={lx} cy={ly} r="10" fill={color} opacity="0.18" />
+              <circle cx={lx} cy={ly} r="5" fill={color} stroke="var(--color-card)" strokeWidth="2.5" />
+            </>
+          ) : (
+            <>
+              <line x1={ax} x2={ax} y1={0} y2={H} stroke="var(--color-muted)" strokeWidth="1.5" strokeLinecap="round" opacity="0.6" />
+              <circle cx={ax} cy={ay} r="10" fill={color} opacity="0.18" />
+              <circle cx={ax} cy={ay} r="6" fill={color} stroke="var(--color-card)" strokeWidth="2.5" />
+            </>
+          )}
         </svg>
         {/* lo zero, a sinistra sopra la riga tratteggiata (solo se il grafico scende anche sotto) */}
         {minV < 0 && maxV > 0 && (

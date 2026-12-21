@@ -117,7 +117,7 @@ function buildSlides(r: SeasonRecap): Slide[] {
           <Kicker>La tua aura si è mossa</Kicker>
           <Big>{r.moves.toLocaleString("it-IT")} {r.moves === 1 ? "volta" : "volte"}</Big>
           <div className="mt-5 rounded-2xl bg-card p-3 text-ink">
-            <AuraChart points={r.history} />
+            <AuraChart points={r.history} caption="nella stagione" />
           </div>
           <div className="mt-4 grid grid-cols-2 gap-2">
             <div className="rounded-2xl bg-white/10 p-3">

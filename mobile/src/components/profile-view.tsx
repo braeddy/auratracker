@@ -1,8 +1,9 @@
 import { formatFull } from "@shared/aura";
+import { AURA_PERIODS, auraCharacter, formatDay, historyForPeriod, type AuraPeriod } from "@shared/auraStats";
 import { tierInfo } from "@shared/seasons";
 import type { Trophy, UserProfile } from "@shared/types";
 import { router } from "expo-router";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Alert, Animated, Pressable, ScrollView, View } from "react-native";
 import { AuraChart } from "./aura-chart";
 import { ArchiveIcon, BlockIcon, ChevronRightIcon, FlagIcon, ShieldIcon } from "./icons";
@@ -18,6 +19,8 @@ import { usePrefs } from "@/lib/prefs";
 import { useBlock } from "@common/reports";
 import { font, hero, useColors } from "@/theme/colors";
 import { UserName } from "./badges";
+import { Segmented as SettingsSegmented } from "./settings-ui";
+import { formatCompact } from "@/lib/format";
 
 export type ProfileTab = "su" | "scritti" | "aura";
 
@@ -75,7 +78,7 @@ export function ProfileBody({ p }: { p: UserProfile }) {
               { value: "aura", label: "Aura" },
             ]}
           />
-          {shown === "aura" ? <AuraTab p={p} /> : <PostsTab key={shown} p={p} first={first} by={shown === "su" ? "about" : "author"} />}
+          {shown === "aura" ? <AuraTab p={p} isMe={isMe} /> : <PostsTab key={shown} p={p} first={first} by={shown === "su" ? "about" : "author"} />}
         </>
       )}
     </>
@@ -384,20 +387,95 @@ function ArchivedLink() {
   );
 }
 
-/** L'andamento dell'aura in questa stagione e i record (AuraTab della webapp). */
-function AuraTab({ p }: { p: UserProfile }) {
+/**
+ * La scheda Aura (AuraTab della webapp): grafico interattivo con il periodo, il carattere dell'aura
+ * (calcolato in @shared/auraStats), le persone (fan per tutti, nemesi solo sul proprio profilo) e i record.
+ */
+function AuraTab({ p, isMe }: { p: UserProfile; isMe: boolean }) {
   const c = useColors();
+  const [period, setPeriod] = useState<AuraPeriod>("season");
+  const now = useMemo(() => Date.now(), [p.history]);
+  const shown = useMemo(() => historyForPeriod(p.history, period, now), [p.history, period, now]);
+  const caption = AURA_PERIODS.find((x) => x.value === period)!.caption;
+  const ch = useMemo(() => auraCharacter(p.history), [p.history]);
+  const people = p.people;
   const records = [
     { label: "Miglior guadagno", icon: "🚀", rec: p.bestGain },
     { label: "Peggior perdita", icon: "💀", rec: p.worstLoss },
+  ];
+  const tiles = [
+    { icon: "🏔️", label: "Picco", value: ch.peak ? formatCompact(ch.peak.total) : null, sub: ch.peak ? formatDay(ch.peak.t) : null },
+    { icon: "🕳️", label: "Punto più basso", value: ch.low ? formatCompact(ch.low.total) : null, sub: ch.low ? formatDay(ch.low.t) : null },
+    { icon: "🎢", label: "Discesa più grande", value: ch.maxDrop !== "0" ? formatCompact(`-${ch.maxDrop}`) : null, sub: null },
+    { icon: "🔄", label: "Rimonta più grande", value: ch.comeback !== "0" ? formatCompact(ch.comeback, true) : null, sub: null },
   ];
   return (
     <>
       <Section title="Aura nel tempo">
         <View style={{ borderRadius: 16, backgroundColor: c.card, padding: 16 }}>
-          <AuraChart points={p.history} />
+          <AuraChart points={shown} caption={caption} />
         </View>
+        {p.history.length >= 2 ? (
+          <SettingsSegmented
+            value={period}
+            onChange={setPeriod}
+            options={AURA_PERIODS.map((x) => ({ value: x.value, label: x.label }))}
+            label="Periodo del grafico"
+            style={{ marginTop: 12 }}
+          />
+        ) : null}
       </Section>
+      {ch.moves > 0 ? (
+        <Section title="Carattere">
+          <View style={{ borderRadius: 16, backgroundColor: c.card, padding: 16, flexDirection: "row", alignItems: "center", gap: 12 }}>
+            <View style={{ width: 52, height: 52, borderRadius: 26, backgroundColor: c.brandSoft, alignItems: "center", justifyContent: "center" }}>
+              <Txt style={{ fontSize: 28 }}>{ch.label.emoji}</Txt>
+            </View>
+            <View style={{ flex: 1, minWidth: 0 }}>
+              <Txt style={[font, { fontSize: 18, fontWeight: "700" }]}>{ch.label.title}</Txt>
+              <Txt style={{ color: c.muted }}>{ch.label.text}</Txt>
+            </View>
+          </View>
+          <View style={{ marginTop: 12, borderRadius: 16, backgroundColor: c.card, padding: 16 }}>
+            <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "baseline" }}>
+              <Txt style={{ fontWeight: "600" }}>Bilancio</Txt>
+              <Txt style={{ fontWeight: "700", fontVariant: ["tabular-nums"] }}>{ch.positiveShare}% buone vibes</Txt>
+            </View>
+            <View style={{ marginTop: 10, height: 10, borderRadius: 5, overflow: "hidden", flexDirection: "row", backgroundColor: c.down }}>
+              <View style={{ width: `${ch.positiveShare}%`, backgroundColor: c.up }} />
+            </View>
+            <Txt style={{ marginTop: 8, fontSize: 14, color: c.muted, fontVariant: ["tabular-nums"] }}>
+              {ch.ups} in su · {ch.downs} in giù
+            </Txt>
+          </View>
+          <View style={{ marginTop: 12, flexDirection: "row", flexWrap: "wrap", gap: 12 }}>
+            {tiles.map((t) => (
+              <View key={t.label} style={{ flexBasis: "47%", flexGrow: 1, borderRadius: 16, backgroundColor: c.card, padding: 14 }}>
+                <Txt style={{ fontSize: 22 }}>{t.icon}</Txt>
+                <Txt style={{ marginTop: 4, fontSize: 14, color: c.muted }}>{t.label}</Txt>
+                <Txt style={[font, { fontSize: 20, fontWeight: "800", fontVariant: ["tabular-nums"] }]}>{t.value ?? "—"}</Txt>
+                {t.sub ? <Txt style={{ fontSize: 13, color: c.muted }}>{t.sub}</Txt> : null}
+              </View>
+            ))}
+          </View>
+        </Section>
+      ) : null}
+      {people ? (
+        <Section title="Persone">
+          <View style={{ borderRadius: 16, backgroundColor: c.card, overflow: "hidden" }}>
+            <PersonRow icon="💜" label="Fan numero uno" person={people.fan} empty="ancora nessuno" />
+            {isMe ? <PersonRow icon="😈" label="La tua nemesi" person={people.nemesis ?? null} empty="nessuna, per ora" border /> : null}
+            <View style={{ minHeight: 56, flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: 16, paddingVertical: 12, borderTopWidth: 1, borderTopColor: c.line }}>
+              <Txt style={{ width: 32, textAlign: "center", fontSize: 22 }}>👥</Txt>
+              <Txt style={{ flex: 1, minWidth: 0, fontWeight: "600" }}>{isMe ? "Ti hanno dato aura" : "Gli hanno dato aura"}</Txt>
+              <Txt style={{ fontWeight: "700", fontVariant: ["tabular-nums"] }}>
+                {people.givers} {people.givers === 1 ? "persona" : "persone"}
+              </Txt>
+            </View>
+          </View>
+          {isMe ? <Txt style={{ marginTop: 8, fontSize: 13, color: c.muted }}>La nemesi la vedi solo tu.</Txt> : null}
+        </Section>
+      ) : null}
       <Section title="Record">
         <View style={{ borderRadius: 16, backgroundColor: c.card, overflow: "hidden" }}>
           {records.map(({ label, icon, rec }, i) => {
@@ -423,5 +501,29 @@ function AuraTab({ p }: { p: UserProfile }) {
         </View>
       </Section>
     </>
+  );
+}
+
+/** Una persona della sezione «Persone»: chi ti ha dato più aura (o più aura negativa), con il totale. */
+function PersonRow({ icon, label, person, empty, border }: { icon: string; label: string; person: { user: UserProfile["user"]; total: string } | null; empty: string; border?: boolean }) {
+  const c = useColors();
+  const style = { minHeight: 56, flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: 16, paddingVertical: 12, borderTopWidth: border ? 1 : 0, borderTopColor: c.line } as const;
+  const body = (
+    <>
+      <Txt style={{ width: 32, textAlign: "center", fontSize: 22 }}>{icon}</Txt>
+      <View style={{ flex: 1, minWidth: 0 }}>
+        <Txt style={{ fontWeight: "600" }}>{label}</Txt>
+        <Txt numberOfLines={1} style={{ fontSize: 14, color: c.muted }}>{person ? <UserName user={person.user} size={14} /> : empty}</Txt>
+      </View>
+      {person ? <Avatar user={person.user} size={32} /> : null}
+      {person ? <AuraNumber value={person.total} style={{ fontSize: 16 }} /> : null}
+    </>
+  );
+  return person ? (
+    <Pressable onPress={() => router.push(`/u/${person.user.id}`)} accessibilityRole="link" style={({ pressed }) => [style, pressed && { backgroundColor: c.fill }]}>
+      {body}
+    </Pressable>
+  ) : (
+    <View style={style}>{body}</View>
   );
 }

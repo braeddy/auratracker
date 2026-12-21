@@ -1,6 +1,16 @@
 /** Novità dell'app, dalla più recente. Aggiornare insieme alla "version" in package.json. */
 export const CHANGELOG: Array<{ version: string; date: string; items: string[] }> = [
   {
+    version: "2.34.0",
+    date: "2026-12-21",
+    items: [
+      "👆 Il grafico «Aura nel tempo» ora si tocca: trascina il dito (o passa col mouse) e vedi l'aura esatta di ogni momento, con data, ora e quanto è cambiata.",
+      "📅 Scegli il periodo del grafico: ultimi 7 giorni, 30 giorni o tutta la stagione, con la variazione del periodo in alto.",
+      "🎭 Nuova sezione «Carattere»: un'etichetta per la tua aura (Al top, Rimonta epica, Aura angelica, Lato oscuro, Montagne russe…), il bilancio delle buone vibes, picco, punto più basso, discesa e rimonta più grandi.",
+      "💜 Nuova sezione «Persone»: il fan numero uno (chi ti ha dato più aura), quante persone ti hanno dato aura e, solo sul tuo profilo, la tua nemesi.",
+    ],
+  },
+  {
     version: "2.33.0",
     date: "2026-12-21",
     items: [

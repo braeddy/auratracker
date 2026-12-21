@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Link, Navigate, useLocation, useParams, useSearchParams } from "react-router";
-import { formatFull } from "../../shared/aura";
+import { formatCompact, formatFull } from "../../shared/aura";
+import { AURA_PERIODS, auraCharacter, formatDay, historyForPeriod, type AuraPeriod } from "../../shared/auraStats";
 import { tierInfo } from "../../shared/seasons";
 import type { Trophy, UserProfile } from "../../shared/types";
 import { useFriendAction } from "../../common/friends";
@@ -399,15 +400,81 @@ function PostsTab({ userId, by, empty }: { userId: string; by: "about" | "author
   );
 }
 
-/** L'andamento dell'aura in questa stagione e i record. */
+/**
+ * L'andamento dell'aura in questa stagione, il carattere, le persone e i record.
+ * Dalla 2.33.0: grafico interattivo con il periodo (7 giorni, 30 giorni, stagione), «Carattere» (etichetta,
+ * bilancio, picco, discesa e rimonta, da src/shared/auraStats.ts) e «Persone» (fan numero uno, nemesi solo nel
+ * proprio profilo, quanti hanno dato aura).
+ */
 function AuraTab({ p }: { p: UserProfile }) {
+  const [period, setPeriod] = useState<AuraPeriod>("season");
+  const [now] = useState(() => Date.now());
+  const points = historyForPeriod(p.history, period, now);
+  const info = AURA_PERIODS.find((x) => x.value === period)!;
+  const ch = auraCharacter(p.history);
+  const people = p.people;
+  const isMe = p.friendship === "self";
   return (
     <>
       <Section title="Aura nel tempo">
         <div className="rounded-2xl bg-card p-4">
-          <AuraChart points={p.history} />
+          <AuraChart points={points} caption={info.caption} />
+          {p.history.length >= 2 && (
+            <div className="mt-4">
+              <Segmented label="Periodo del grafico" options={AURA_PERIODS.map((x) => ({ value: x.value, label: x.label }))} value={period} onChange={setPeriod} />
+            </div>
+          )}
         </div>
       </Section>
+
+      {ch.moves > 0 && (
+        <Section title="Carattere">
+          <div className="mb-2 flex items-center gap-3 rounded-2xl bg-card p-4">
+            <span className="grid size-12 shrink-0 place-items-center rounded-full bg-brand-soft text-[1.75rem]" aria-hidden>
+              {ch.label.emoji}
+            </span>
+            <span className="min-w-0">
+              <span className="block text-lg leading-tight font-bold">{ch.label.title}</span>
+              <span className="block text-sm text-muted">{ch.label.text}</span>
+            </span>
+          </div>
+          <div className="grid grid-cols-2 gap-2">
+            <div className="col-span-2 rounded-2xl bg-card p-4">
+              <div className="flex items-baseline justify-between gap-3">
+                <span className="font-semibold">⚖️ Bilancio</span>
+                <span className="text-sm text-muted tabular-nums">
+                  {ch.ups} in su · {ch.downs} in giù
+                </span>
+              </div>
+              <p className="mt-1 text-[1.375rem] font-extrabold tabular-nums">{ch.positiveShare}% buone vibes</p>
+              <div className="mt-2 flex h-2.5 overflow-hidden rounded-full bg-down" role="img" aria-label={`${ch.positiveShare}% dei movimenti in su`}>
+                <span className="h-full rounded-full bg-up" style={{ width: `${ch.positiveShare}%` }} />
+              </div>
+            </div>
+            <StatTile icon="🏔️" label="Picco" value={ch.peak ? formatCompact(ch.peak.total, true) : "—"} tone={ch.peak ? "up" : undefined} sub={ch.peak ? formatDay(ch.peak.t) : "mai sopra lo zero"} title={ch.peak ? formatFull(ch.peak.total, true) : undefined} />
+            <StatTile icon="🕳️" label="Punto più basso" value={ch.low ? formatCompact(ch.low.total, true) : "—"} tone={ch.low ? "down" : undefined} sub={ch.low ? formatDay(ch.low.t) : "mai sotto lo zero"} title={ch.low ? formatFull(ch.low.total, true) : undefined} />
+            <StatTile icon="🎢" label="Discesa più grande" value={ch.maxDrop === "0" ? "—" : formatCompact(`-${ch.maxDrop}`, true)} tone={ch.maxDrop === "0" ? undefined : "down"} sub="dal massimo in giù" title={formatFull(ch.maxDrop)} />
+            <StatTile icon="🔄" label="Rimonta più grande" value={ch.comeback === "0" ? "—" : formatCompact(ch.comeback, true)} tone={ch.comeback === "0" ? undefined : "up"} sub="dal minimo in su" title={formatFull(ch.comeback)} />
+          </div>
+        </Section>
+      )}
+
+      {people && (people.fan || people.nemesis || people.givers > 0) && (
+        <Section title="Persone">
+          <div className="divide-y divide-line overflow-hidden rounded-2xl bg-card">
+            {people.fan && <PersonRow icon="💜" label="Fan numero uno" person={people.fan} />}
+            {isMe && people.nemesis && <PersonRow icon="😈" label="La tua nemesi" person={people.nemesis} />}
+            <div className="flex min-h-14 items-center gap-3 px-4 py-3">
+              <span className="grid size-8 place-items-center text-[1.375rem]">👥</span>
+              <span className="min-w-0 flex-1 font-semibold">{isMe ? "Ti hanno dato aura" : "Gli hanno dato aura"}</span>
+              <span className="text-lg font-bold tabular-nums">
+                {people.givers} {people.givers === 1 ? "persona" : "persone"}
+              </span>
+            </div>
+          </div>
+          {isMe && people.nemesis && <p className="mt-2 px-1 text-sm text-muted">La nemesi la vedi solo tu.</p>}
+        </Section>
+      )}
 
       <Section title="Record">
         <div className="divide-y divide-line overflow-hidden rounded-2xl bg-card">
@@ -433,5 +500,37 @@ function AuraTab({ p }: { p: UserProfile }) {
         </div>
       </Section>
     </>
+  );
+}
+
+/** Una casella delle statistiche di «Carattere» (dalla 2.33.0). */
+function StatTile({ icon, label, value, sub, tone, title }: { icon: string; label: string; value: string; sub: string; tone?: "up" | "down"; title?: string }) {
+  return (
+    <div className="min-w-0 rounded-2xl bg-card p-4" title={title}>
+      <p className="truncate text-sm font-semibold text-muted">
+        {icon} {label}
+      </p>
+      <p className={cx("mt-1 truncate text-[1.375rem] font-extrabold tabular-nums", tone === "up" && "text-up-ink", tone === "down" && "text-down-ink")}>{value}</p>
+      <p className="truncate text-sm text-muted">{sub}</p>
+    </div>
+  );
+}
+
+/** Fan numero uno o nemesi: la persona e quanta aura ha dato in tutto (dalla 2.33.0). */
+function PersonRow({ icon, label, person }: { icon: string; label: string; person: NonNullable<NonNullable<UserProfile["people"]>["fan"]> }) {
+  return (
+    <Link to={`/u/${person.user.id}`} className="flex min-h-16 items-center gap-3 px-4 py-3 hover:bg-fill/60 active:bg-fill" title={formatFull(person.total, true)}>
+      <Avatar user={person.user} size={40} />
+      <span className="min-w-0 flex-1">
+        <span className="block text-sm text-muted">
+          {icon} {label}
+        </span>
+        <span className="block truncate font-semibold">
+          <UserName user={person.user} />
+        </span>
+      </span>
+      <AuraNumber value={person.total} signed colored compact className="text-lg" />
+      <ChevronRightIcon className="size-5 shrink-0 text-muted" />
+    </Link>
   );
 }
