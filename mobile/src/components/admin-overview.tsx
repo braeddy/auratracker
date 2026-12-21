@@ -4,6 +4,7 @@ import { Pressable, View } from "react-native";
 import { useAdminOverview } from "@common/admin";
 import { timeAgo } from "@/lib/time";
 import { hero, useColors } from "@/theme/colors";
+import { GrowthSection } from "./admin-growth";
 import { Fact, Loading, Note, Sheet, Stat, formatDateTime } from "./admin-ui";
 import { RowList } from "./friend-row";
 import { Segmented, Row } from "./settings-ui";
@@ -97,6 +98,9 @@ export function OverviewTab({ onReports }: { onReports: () => void }) {
       </Section>
 
       <WeekChart days={week} />
+
+      {/* chi apre l'app, ritorno, percorso del nuovo iscritto e diario del team (dalla 0.30.0) */}
+      <GrowthSection />
 
       <Section title="Altro">
         <RowList>

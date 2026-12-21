@@ -1,12 +1,13 @@
-import type { AdminUserInfo, AdminUserRow } from "@shared/types";
+import type { AdminUserFilter, AdminUserInfo, AdminUserRow, AdminUserSort } from "@shared/types";
 import { useState, type ReactNode } from "react";
 import { Alert, Pressable, TextInput, View } from "react-native";
-import { useAdminCommunity, useAdminUser, useAdminUserSearch, useAdminUsers, useSetUserFlag } from "@common/admin";
+import { useAdminCommunity, useAdminUser, useAdminUserList, useAdminUserSearch, useAdminUsers, useSetUserFlag } from "@common/admin";
 import { useCurrentUser } from "@/lib/auth";
 import { useOpenProfile } from "@/lib/profile-link";
 import { timeAgo } from "@/lib/time";
 import { font, useColors } from "@/theme/colors";
-import { Fact, Loading, Note, Sheet, formatDateTime } from "./admin-ui";
+import { UserModeration } from "./admin-moderation";
+import { Chip, ChipRow, Fact, Loading, Note, Sheet, formatDateTime } from "./admin-ui";
 import { RowList } from "./friend-row";
 import { SearchIcon } from "./icons";
 import { UserName } from "./badges";
@@ -21,13 +22,13 @@ import { Button, EmptyState, ErrorBox, Section, Txt } from "./ui";
  * foglio, con «Apri profilo».
  */
 
-type UsersView = "nuovi" | "attivi" | "soli";
+type UsersView = "tutti" | "nuovi" | "attivi" | "soli";
 
 export function UsersTab() {
   const c = useColors();
   const q = useAdminUsers();
   const [search, setSearch] = useState("");
-  const [view, setView] = useState<UsersView>("nuovi");
+  const [view, setView] = useState<UsersView>("tutti");
   const [picked, setPicked] = useState<string | null>(null);
   const results = useAdminUserSearch(search);
   const searching = search.trim().replace(/^@/, "").length >= 2;
@@ -67,14 +68,16 @@ export function UsersTab() {
             value={view}
             onChange={setView}
             options={[
+              { value: "tutti", label: "Tutti" },
               { value: "nuovi", label: "Nuovi" },
-              { value: "attivi", label: "Più attivi" },
-              { value: "soli", label: q.data ? `Senza amici ${q.data.lonely.total}` : "Senza amici" },
+              { value: "attivi", label: "Attivi", a11y: "Più attivi" },
+              { value: "soli", label: "Senza amici" },
             ]}
             style={{ marginBottom: 12 }}
           />
-          {q.isPending ? <Loading /> : null}
-          {q.isError ? <ErrorBox message={q.error.message} onRetry={() => void q.refetch()} /> : null}
+          {view === "tutti" ? <AllUsers onPick={setPicked} /> : null}
+          {view !== "tutti" && q.isPending ? <Loading /> : null}
+          {view !== "tutti" && q.isError ? <ErrorBox message={q.error.message} onRetry={() => void q.refetch()} /> : null}
           {q.data && view === "nuovi" ? <UserList users={q.data.recent} onPick={setPicked} right={(u) => <Muted>{timeAgo(u.createdAt)}</Muted>} /> : null}
           {q.data && view === "attivi" ? (
             q.data.active.length ? (
@@ -99,7 +102,7 @@ export function UsersTab() {
               <>
                 <UserList users={q.data.lonely.users} onPick={setPicked} right={(u) => <Muted>{timeAgo(u.createdAt)}</Muted>} />
                 <Note>
-                  {q.data.lonely.pending} con una richiesta di amicizia in sospeso
+                  {q.data.lonely.total === 1 ? "1 iscritto" : `${q.data.lonely.total} iscritti`} senza amici, {q.data.lonely.pending} con una richiesta di amicizia in sospeso
                   {q.data.lonely.total > q.data.lonely.users.length ? `; qui i ${q.data.lonely.users.length} più recenti` : ""}.
                 </Note>
               </>
@@ -111,6 +114,83 @@ export function UsersTab() {
       )}
 
       <UserSheet username={picked} onClose={() => setPicked(null)} />
+    </>
+  );
+}
+
+const SORT_OPTIONS: Array<{ value: AdminUserSort; label: string }> = [
+  { value: "recenti", label: "Iscrizione" },
+  { value: "accesso", label: "Ultimo accesso" },
+  { value: "aura", label: "Aura" },
+  { value: "amici", label: "Amici" },
+];
+const FILTER_OPTIONS: Array<{ value: AdminUserFilter; label: string }> = [
+  { value: "tutti", label: "Tutti" },
+  { value: "verificati", label: "Verificati" },
+  { value: "admin", label: "Admin" },
+  { value: "sospesi", label: "Sospesi" },
+];
+const PAGE = 20;
+
+/** Tutti gli utenti con ordinamento e filtri (dalla 0.30.0, come AllUsers della webapp 2.33.0). */
+function AllUsers({ onPick }: { onPick: (username: string) => void }) {
+  const c = useColors();
+  const [sort, setSort] = useState<AdminUserSort>("recenti");
+  const [filter, setFilter] = useState<AdminUserFilter>("tutti");
+  const [limit, setLimit] = useState(PAGE);
+  const q = useAdminUserList(sort, filter);
+  const chips = <V extends string>(label: string, options: Array<{ value: V; label: string }>, value: V, set: (v: V) => void) => (
+    <View accessibilityLabel={label}>
+      <Txt style={{ marginBottom: 6, paddingHorizontal: 4, fontSize: 14, fontWeight: "600", color: c.muted }}>{label}</Txt>
+      <ChipRow>
+        {options.map((o) => (
+          <Chip
+            key={o.value}
+            label={o.label}
+            on={value === o.value}
+            a11y={`${label}: ${o.label}`}
+            onPress={() => {
+              set(o.value);
+              setLimit(PAGE);
+            }}
+          />
+        ))}
+      </ChipRow>
+    </View>
+  );
+  const users = q.data?.users ?? [];
+  const byId = new Map(users.map((u) => [u.id, u]));
+  return (
+    <>
+      <View style={{ marginBottom: 12, gap: 10 }}>
+        {chips("Ordina per", SORT_OPTIONS, sort, setSort)}
+        {chips("Mostra", FILTER_OPTIONS, filter, setFilter)}
+      </View>
+      {q.isPending ? <Loading /> : null}
+      {q.isError ? <ErrorBox message={q.error.message} onRetry={() => void q.refetch()} /> : null}
+      {q.data && !users.length ? <Card>Nessun utente.</Card> : null}
+      {users.length ? (
+        <>
+          <UserList
+            users={users.slice(0, limit)}
+            onPick={onPick}
+            sub={(r) => {
+              const u = byId.get(r.id)!;
+              return `${u.lastSeenAt ? `visto ${timeAgo(u.lastSeenAt)}` : "mai visto"}${u.admin ? " · 🛡️ admin" : ""}${u.suspended ? " · ⏸️ sospeso" : ""}`;
+            }}
+            right={(r) => {
+              const u = byId.get(r.id)!;
+              return sort === "aura" ? (
+                <AuraNumber value={u.aura} style={{ fontSize: 15 }} />
+              ) : (
+                <Muted>{sort === "amici" ? (u.friends === 1 ? "1 amico" : `${u.friends} amici`) : sort === "accesso" ? (u.lastSeenAt ? timeAgo(u.lastSeenAt) : "mai") : timeAgo(u.createdAt)}</Muted>
+              );
+            }}
+          />
+          {users.length > limit ? <Button title={`Mostra altri (${users.length - limit})`} variant="secondary" onPress={() => setLimit(limit + PAGE * 2)} style={{ marginTop: 12 }} /> : null}
+          <Note>{q.data!.total === 1 ? "1 utente" : `${q.data!.total} utenti`}{q.data!.total > users.length ? `; qui i primi ${users.length}` : ""}.</Note>
+        </>
+      ) : null}
     </>
   );
 }
@@ -265,7 +345,8 @@ function UserSheet({ username, onClose }: { username: string | null; onClose: ()
           <Section>
             <RowList>
               <Fact label="Iscritto il">{formatDateTime(u.createdAt)}</Fact>
-              <Fact label="Ultimo accesso">{u.lastLoginAt ? formatDateTime(u.lastLoginAt) : "nessuna sessione attiva"}</Fact>
+              <Fact label="Ultimo accesso">{u.lastLoginAt ? `${timeAgo(u.lastLoginAt)} · ${formatDateTime(u.lastLoginAt)}` : "mai"}</Fact>
+              <Fact label="Ultimo login">{u.lastSignInAt ? formatDateTime(u.lastSignInAt) : "nessuna sessione attiva"}</Fact>
               <Fact label="Notifiche push">{u.pushDevices ? `sì (${u.pushDevices})` : "no"}</Fact>
             </RowList>
           </Section>
@@ -280,7 +361,10 @@ function UserSheet({ username, onClose }: { username: string | null; onClose: ()
               // il foglio deve chiudersi prima, altrimenti il profilo si aprirebbe sotto
               setTimeout(() => openProfile(u.id), 350);
             }}
+            style={{ marginBottom: 24 }}
           />
+          {/* moderazione, sospensione ed eliminazione (dalla 0.30.0) */}
+          <UserModeration user={u} onDeleted={onClose} />
         </>
       ) : null}
     </Sheet>

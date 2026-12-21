@@ -9,6 +9,15 @@ export const APP_VERSION: string = appJson.expo.version;
  */
 export const APP_CHANGELOG: Array<{ version: string; date: string; items: string[] }> = [
   {
+    version: "0.30.0",
+    date: "2026-12-21",
+    items: [
+      "📈 Dashboard admin: nello «Stato» la nuova sezione «Crescita» con chi apre l'app (oggi, 7 e 30 giorni, grafico di un mese), il ritorno dopo l'iscrizione, il percorso del nuovo iscritto e il diario del team.",
+      "🔎 Dashboard admin: in «Utenti» l'elenco «Tutti», da ordinare per iscrizione, ultimo accesso, aura o amici e da filtrare per verificati, admin o sospesi.",
+      "🛡️ Dashboard admin: nella scheda di una persona segnalazioni ricevute e fatte, blocchi, azioni del team, e i pulsanti per sospendere, riattivare o eliminare l'account.",
+    ],
+  },
+  {
     version: "0.29.0",
     date: "2026-12-21",
     items: [
