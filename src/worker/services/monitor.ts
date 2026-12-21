@@ -3,8 +3,18 @@
  * testi HTML) sia dalla dashboard admin (routes/admin.ts, che le manda come JSON). Un posto solo per i numeri.
  */
 import { compareAura } from "../../shared/aura";
+import { REPORT_REASONS, type ReportReason } from "../../shared/schemas";
 import type {
+  AdminActiveDay,
   AdminActiveUser,
+  AdminFunnel,
+  AdminGrowth,
+  AdminModeration,
+  AdminRetentionWeek,
+  AdminUserFilter,
+  AdminUserListRow,
+  AdminUserReport,
+  AdminUserSort,
   AdminErrorEntry,
   AdminHealth,
   AdminLeaderboardEntry,
@@ -14,6 +24,8 @@ import type {
   AdminUserRow,
   AdminWeekDay,
 } from "../../shared/types";
+import { romeDay } from "../lib/days";
+import { adminActionsData } from "./adminLog";
 import { personSql } from "./posts";
 import { apnsConfig, fcmConfig } from "./nativePush";
 
@@ -82,9 +94,9 @@ export async function userInfoData(
   const username = rawUsername.trim().replace(/^@/, "");
   if (!username) return null;
   const u = await db
-    .prepare("SELECT id, username, display_name, aura, created_at, verified_at, admin_at FROM users WHERE username = ? COLLATE NOCASE")
+    .prepare("SELECT id, username, display_name, aura, created_at, verified_at, admin_at, last_seen_at FROM users WHERE username = ? COLLATE NOCASE")
     .bind(username)
-    .first<UserDbRow & { aura: string; verified_at: number | null; admin_at: number | null }>();
+    .first<UserDbRow & { aura: string; verified_at: number | null; admin_at: number | null; last_seen_at: number | null }>();
   if (!u) return null;
   const [friends, postsAbout, postsWritten, auraGiven, lastSession, pushDevices] = await Promise.all([
     count(db, "SELECT COUNT(*) AS n FROM friendships WHERE status = 'accepted' AND (user_a = ?1 OR user_b = ?1)", u.id),
@@ -99,7 +111,10 @@ export async function userInfoData(
     aura: u.aura,
     verified: u.verified_at != null,
     admin: adminOf(u.username, u.admin_at),
-    lastLoginAt: lastSession?.t ?? null, friends, postsAbout, postsWritten, auraGiven, pushDevices };
+    // dalla 2.32.1 l'ultimo accesso è users.last_seen_at; prima era la creazione della sessione (= di solito l'iscrizione)
+    lastLoginAt: u.last_seen_at ?? lastSession?.t ?? null,
+    lastSignInAt: lastSession?.t ?? null,
+    friends, postsAbout, postsWritten, auraGiven, pushDevices };
 }
 
 /** Tutti gli utenti dall'aura più alta (l'ordine vero si fa con compareAura, non con aura_sort). */
@@ -294,4 +309,181 @@ export async function searchUsersData(db: D1Database, rawQuery: string): Promise
     .bind(like)
     .all<UserDbRow & { aura: string }>();
   return results.map((u) => ({ ...toUserRow(u), aura: u.aura }));
+}
+
+// --- Crescita: attivi, ritorno, percorso (dalla 2.33.0) ---------------------------------------------------
+
+/** 'AAAA-MM-GG' → numero del giorno (giorni dal 1970), per contare le distanze tra giorni. */
+const dayNumber = (day: string) => Math.round(Date.parse(`${day}T00:00:00Z`) / DAY);
+const dayFromNumber = (n: number) => new Date(n * DAY).toISOString().slice(0, 10);
+const shortLabel = new Intl.DateTimeFormat("it-IT", { timeZone: "UTC", weekday: "short", day: "2-digit", month: "2-digit" });
+const dayLabel = (day: string) => shortLabel.format(new Date(dayNumber(day) * DAY + 12 * HOUR)).replace(",", "");
+
+async function funnelData(db: D1Database, since: number): Promise<AdminFunnel> {
+  const row = await db
+    .prepare(
+      `SELECT COUNT(*) AS users,
+              COALESCE(SUM(EXISTS (SELECT 1 FROM friendships f WHERE f.status = 'accepted' AND (f.user_a = u.id OR f.user_b = u.id))), 0) AS friend,
+              COALESCE(SUM(EXISTS (SELECT 1 FROM feed_votes v WHERE v.user_id = u.id AND v.value <> '0')), 0) AS gave_aura,
+              COALESCE(SUM(EXISTS (SELECT 1 FROM feed_posts p WHERE p.author_id = u.id)), 0) AS posted,
+              COALESCE(SUM(EXISTS (SELECT 1 FROM push_subscriptions s WHERE s.user_id = u.id)
+                OR EXISTS (SELECT 1 FROM device_push_tokens t WHERE t.user_id = u.id)), 0) AS notifications
+         FROM users u WHERE u.created_at > ?`,
+    )
+    .bind(since)
+    .first<{ users: number; friend: number; gave_aura: number; posted: number; notifications: number }>();
+  return {
+    users: row?.users ?? 0,
+    friend: row?.friend ?? 0,
+    gaveAura: row?.gave_aura ?? 0,
+    posted: row?.posted ?? 0,
+    notifications: row?.notifications ?? 0,
+  };
+}
+
+/**
+ * Attivi = chi ha aperto l'app o il sito (user_days); ritorno = per settimana d'iscrizione, quanti si sono rivisti
+ * da 1, 7 e 30 giorni dopo l'iscrizione in poi; percorso = quanti hanno fatto i primi passi.
+ */
+export async function growthData(db: D1Database, now = Date.now()): Promise<AdminGrowth> {
+  const today = dayNumber(romeDay(now));
+  const first = dayFromNumber(today - 29);
+  const RET_WEEKS = 8;
+  const [daily, week, month, signups, cohort, recent, all] = await Promise.all([
+    db.prepare("SELECT day, COUNT(*) AS n FROM user_days WHERE day >= ? GROUP BY day").bind(first).all<{ day: string; n: number }>(),
+    count(db, "SELECT COUNT(DISTINCT user_id) AS n FROM user_days WHERE day >= ?", dayFromNumber(today - 6)),
+    count(db, "SELECT COUNT(DISTINCT user_id) AS n FROM user_days WHERE day >= ?", first),
+    db.prepare("SELECT created_at FROM users WHERE created_at > ?").bind(now - 31 * DAY).all<{ created_at: number }>(),
+    db
+      .prepare(
+        `SELECT u.id, u.created_at, d.day FROM users u LEFT JOIN user_days d ON d.user_id = u.id
+          WHERE u.created_at > ?`,
+      )
+      .bind(now - (RET_WEEKS * 7 + 7) * DAY)
+      .all<{ id: string; created_at: number; day: string | null }>(),
+    funnelData(db, now - 30 * DAY),
+    funnelData(db, 0),
+  ]);
+
+  const activeByDay = new Map(daily.results.map((r) => [r.day, r.n]));
+  const signupsByDay = new Map<string, number>();
+  for (const { created_at } of signups.results) {
+    const d = romeDay(created_at);
+    signupsByDay.set(d, (signupsByDay.get(d) ?? 0) + 1);
+  }
+  const days: AdminActiveDay[] = Array.from({ length: 30 }, (_, i) => {
+    const day = dayFromNumber(today - 29 + i);
+    return { day, label: dayLabel(day), active: activeByDay.get(day) ?? 0, signups: signupsByDay.get(day) ?? 0 };
+  });
+
+  // Per ogni persona: giorno d'iscrizione e ultimo giorno in cui si è vista.
+  const people = new Map<string, { signup: number; last: number }>();
+  for (const r of cohort.results) {
+    const signup = dayNumber(romeDay(r.created_at));
+    const p = people.get(r.id) ?? { signup, last: signup };
+    if (r.day) p.last = Math.max(p.last, dayNumber(r.day));
+    people.set(r.id, p);
+  }
+  // Settimane da lunedì: il 1970-01-01 (giorno 0) era un giovedì.
+  const mondayOf = (n: number) => n - ((n + 3) % 7);
+  const thisMonday = mondayOf(today);
+  const retention: AdminRetentionWeek[] = Array.from({ length: RET_WEEKS }, (_, i) => {
+    const monday = thisMonday - (RET_WEEKS - 1 - i) * 7;
+    const members = [...people.values()].filter((p) => mondayOf(p.signup) === monday);
+    const back = (after: number) => {
+      const eligible = members.filter((p) => today - p.signup >= after);
+      // la settimana conta solo quando tutti i suoi iscritti hanno avuto il tempo di tornare
+      if (!members.length || eligible.length < members.length) return null;
+      return eligible.filter((p) => p.last - p.signup >= after).length;
+    };
+    const week = dayFromNumber(monday);
+    return { week, label: `dal ${dayLabel(week).split(" ")[1]}`, users: members.length, d1: back(1), d7: back(7), d30: back(30) };
+  });
+
+  return { today: activeByDay.get(dayFromNumber(today)) ?? 0, week, month, days, retention, funnel: { recent, all } };
+}
+
+// --- Elenco utenti con filtri e ordinamento (dalla 2.33.0) ---------------------------------------------------
+
+export async function userListData(
+  db: D1Database,
+  sort: AdminUserSort,
+  filter: AdminUserFilter,
+  isAdminUser: (username: string, adminAt: number | null) => boolean,
+  limit = 500,
+): Promise<{ total: number; users: AdminUserListRow[] }> {
+  const where = filter === "verificati" ? "WHERE u.verified_at IS NOT NULL" : filter === "sospesi" ? "WHERE u.suspended_at IS NOT NULL" : "";
+  const { results } = await db
+    .prepare(
+      `SELECT u.id, u.username, u.display_name, u.created_at, u.verified_at, u.admin_at, u.aura, u.last_seen_at, u.suspended_at,
+              (SELECT COUNT(*) FROM friendships f WHERE f.status = 'accepted' AND (f.user_a = u.id OR f.user_b = u.id)) AS friends
+         FROM users u ${where}`,
+    )
+    .all<UserDbRow & { admin_at: number | null; aura: string; last_seen_at: number | null; suspended_at: number | null; friends: number }>();
+  let rows: AdminUserListRow[] = results.map((u) => ({
+    ...toUserRow(u),
+    aura: u.aura,
+    lastSeenAt: u.last_seen_at,
+    friends: u.friends,
+    admin: isAdminUser(u.username, u.admin_at),
+    suspended: u.suspended_at != null,
+  }));
+  if (filter === "admin") rows = rows.filter((u) => u.admin);
+  const byRecent = (a: AdminUserListRow, b: AdminUserListRow) => b.createdAt - a.createdAt;
+  rows.sort(
+    sort === "accesso"
+      ? (a, b) => (b.lastSeenAt ?? 0) - (a.lastSeenAt ?? 0) || byRecent(a, b)
+      : sort === "aura"
+        ? (a, b) => compareAura(b.aura, a.aura) || byRecent(a, b)
+        : sort === "amici"
+          ? (a, b) => b.friends - a.friends || byRecent(a, b)
+          : byRecent,
+  );
+  return { total: rows.length, users: rows.slice(0, Math.min(Math.max(limit, 1), 500)) };
+}
+
+// --- Moderazione sulla persona (dalla 2.33.0) ---------------------------------------------------------------
+
+type ReportDbRow = { id: string; kind: AdminUserReport["kind"]; vote_post_id: string | null; reason: string; snapshot: string; status: AdminUserReport["status"]; created_at: number; o_username: string | null; o_display_name: string | null };
+const toUserReport = (r: ReportDbRow): AdminUserReport => ({
+  id: r.id,
+  kind: r.vote_post_id ? "vote" : r.kind,
+  reasonLabel: REPORT_REASONS[r.reason as ReportReason] ?? r.reason,
+  snapshot: r.snapshot,
+  status: r.status,
+  createdAt: r.created_at,
+  other: r.o_username ? { username: r.o_username, displayName: r.o_display_name ?? r.o_username } : null,
+});
+
+export async function moderationData(db: D1Database, userId: string): Promise<AdminModeration> {
+  const reportSql = (mine: "reporter_id" | "target_user_id", other: "reporter_id" | "target_user_id") =>
+    `SELECT r.id, r.kind, r.vote_post_id, r.reason, r.snapshot, r.status, r.created_at, o.username AS o_username, o.display_name AS o_display_name
+       FROM reports r LEFT JOIN users o ON o.id = r.${other}
+      WHERE r.${mine} = ? ORDER BY r.created_at DESC LIMIT 30`;
+  const [user, blocked, blockedBy, received, made, actions] = await Promise.all([
+    db.prepare("SELECT suspended_at, suspended_by, suspended_reason FROM users WHERE id = ?").bind(userId).first<{ suspended_at: number | null; suspended_by: string | null; suspended_reason: string | null }>(),
+    db
+      .prepare("SELECT u.username, u.display_name, b.created_at FROM user_blocks b JOIN users u ON u.id = b.blocked_id WHERE b.blocker_id = ? ORDER BY b.created_at DESC")
+      .bind(userId)
+      .all<{ username: string; display_name: string; created_at: number }>(),
+    db
+      .prepare("SELECT u.username, u.display_name, b.created_at FROM user_blocks b JOIN users u ON u.id = b.blocker_id WHERE b.blocked_id = ? ORDER BY b.created_at DESC")
+      .bind(userId)
+      .all<{ username: string; display_name: string; created_at: number }>(),
+    db.prepare(reportSql("target_user_id", "reporter_id")).bind(userId).all<ReportDbRow>(),
+    db.prepare(reportSql("reporter_id", "target_user_id")).bind(userId).all<ReportDbRow>(),
+    adminActionsData(db, 30, userId),
+  ]);
+  const people = (rows: Array<{ username: string; display_name: string; created_at: number }>) =>
+    rows.map((r) => ({ username: r.username, displayName: r.display_name, at: r.created_at }));
+  return {
+    suspendedAt: user?.suspended_at ?? null,
+    suspendedBy: user?.suspended_by ?? null,
+    suspendedReason: user?.suspended_reason ?? null,
+    blocked: people(blocked.results),
+    blockedBy: people(blockedBy.results),
+    reportsReceived: received.results.map(toUserReport),
+    reportsMade: made.results.map(toUserReport),
+    actions,
+  };
 }

@@ -52,11 +52,11 @@ authRoutes.post("/login", async (c) => {
   if (await countLoginAttempt(c.env.DB, ip, input.username)) throw new ApiError("RATE_LIMITED");
 
   const row = await c.env.DB.prepare(
-    `SELECT id, username, display_name, avatar_key, verified_at, password_hash, password_salt, password_iterations
+    `SELECT id, username, display_name, avatar_key, verified_at, password_hash, password_salt, password_iterations, suspended_at
        FROM users WHERE username = ? COLLATE NOCASE`,
   )
     .bind(input.username)
-    .first<UserRow & { password_hash: string; password_salt: string; password_iterations: number }>();
+    .first<UserRow & { password_hash: string; password_salt: string; password_iterations: number; suspended_at: number | null }>();
 
   // Anche se l'utente non esiste calcoliamo un hash, per non rivelarlo dai tempi di risposta.
   const ok = await verifyPassword(
@@ -67,6 +67,8 @@ authRoutes.post("/login", async (c) => {
     throw new ApiError("UNAUTHORIZED", "Username o password non corretti.");
   }
   await clearLoginFailures(c.env.DB, ip, input.username);
+  // Sospeso dal team (dalla 2.33.0): lo si dice solo a chi ha la password giusta.
+  if (row.suspended_at != null) throw new ApiError("FORBIDDEN", "Il tuo account è sospeso. Per chiarimenti scrivi al team di AuraTracker.");
   // App mobile: il token nella risposta (va salvato nel portachiavi), niente cookie.
   if (wantsToken(c)) return c.json({ user: toUserPublic(row), token: await createSession(c, row.id, true) });
   await createSession(c, row.id);

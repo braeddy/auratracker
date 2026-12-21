@@ -317,7 +317,8 @@ export async function buildUserInfo(db: D1Database, rawUsername: string): Promis
     `👤 <b>${escapeHtml(u.displayName)}</b> (@${escapeHtml(u.username)})`,
     `Aura: <b>${formatFull(u.aura, true)}</b>`,
     `Iscritto il ${formatDate(u.createdAt)}`,
-    `Ultimo accesso: ${u.lastLoginAt ? formatDate(u.lastLoginAt) : "nessuna sessione attiva"}`,
+    `Ultimo accesso: ${u.lastLoginAt ? formatDate(u.lastLoginAt) : "mai"}`,
+    `Ultimo login: ${u.lastSignInAt ? formatDate(u.lastSignInAt) : "nessuna sessione attiva"}`,
     `Amici: ${u.friends} · post su di lui/lei: ${u.postsAbout} · scritti su altri: ${u.postsWritten}`,
     `Aura data: ${u.auraGiven} volte · push: ${u.pushDevices ? `sì (${u.pushDevices})` : "no"}`,
   ].join("\n");

@@ -1,6 +1,7 @@
 import type { Context } from "hono";
 import { deleteCookie, getCookie, setCookie } from "hono/cookie";
 import { randomHex, sha256Hex } from "./crypto";
+import { romeDay } from "./days";
 import type { SessionUser } from "../types";
 import { toUserPublic, type UserRow } from "../types";
 
@@ -8,6 +9,8 @@ export const SESSION_COOKIE = "aura_session";
 export const SESSION_TTL_MS = 30 * 24 * 60 * 60 * 1000;
 /** Rinnova la scadenza quando mancano meno di 15 giorni. */
 const RENEW_THRESHOLD_MS = 15 * 24 * 60 * 60 * 1000;
+/** Ogni quanto si riscrive users.last_seen_at (dalla 2.32.1): una scrittura ogni 5 minuti di uso, non una per richiesta. */
+export const LAST_SEEN_EVERY_MS = 5 * 60 * 1000;
 
 function cookieOptions(c: Context) {
   const secure = new URL(c.req.url).protocol === "https:";
@@ -33,14 +36,23 @@ export function bearerToken(c: Context): string | null {
   return m ? m[1]! : null;
 }
 
+/** Ultimo accesso (dalla 2.32.1) e giorno di attività (dalla 2.33.0). */
+function seenStatements(db: D1Database, userId: string, now: number) {
+  return [
+    db.prepare("UPDATE users SET last_seen_at = ? WHERE id = ?").bind(now, userId),
+    db.prepare("INSERT OR IGNORE INTO user_days (user_id, day) VALUES (?, ?)").bind(userId, romeDay(now)),
+  ];
+}
+
 /** Crea la sessione. Con `asToken` non scrive il cookie: restituisce il token (per l'app). */
 export async function createSession<E extends { Bindings: Env }>(c: Context<E>, userId: string, asToken = false): Promise<string> {
   const token = randomHex(32);
   const now = Date.now();
   const expiresAt = now + SESSION_TTL_MS;
-  await c.env.DB.prepare("INSERT INTO sessions (id, user_id, created_at, expires_at) VALUES (?, ?, ?, ?)")
-    .bind(await sha256Hex(token), userId, now, expiresAt)
-    .run();
+  await c.env.DB.batch([
+    c.env.DB.prepare("INSERT INTO sessions (id, user_id, created_at, expires_at) VALUES (?, ?, ?, ?)").bind(await sha256Hex(token), userId, now, expiresAt),
+    ...seenStatements(c.env.DB, userId, now),
+  ]);
   if (!asToken) setCookie(c, SESSION_COOKIE, token, { ...cookieOptions(c), expires: new Date(expiresAt) });
   return token;
 }
@@ -53,14 +65,15 @@ export async function loadSession<E extends { Bindings: Env }>(c: Context<E>): P
   const id = await sha256Hex(token);
   const now = Date.now();
   const row = await c.env.DB.prepare(
-    `SELECT s.expires_at, u.id, u.username, u.display_name, u.avatar_key, u.verified_at
+    `SELECT s.expires_at, u.last_seen_at, u.suspended_at, u.id, u.username, u.display_name, u.avatar_key, u.verified_at
        FROM sessions s JOIN users u ON u.id = s.user_id
       WHERE s.id = ?`,
   )
     .bind(id)
-    .first<UserRow & { expires_at: number }>();
+    .first<UserRow & { expires_at: number; last_seen_at: number | null; suspended_at: number | null }>();
   if (!row) return null;
-  if (row.expires_at <= now) {
+  // Account sospeso da un admin (dalla 2.33.0): la sessione non vale più.
+  if (row.expires_at <= now || row.suspended_at != null) {
     await c.env.DB.prepare("DELETE FROM sessions WHERE id = ?").bind(id).run();
     return null;
   }
@@ -68,6 +81,11 @@ export async function loadSession<E extends { Bindings: Env }>(c: Context<E>): P
     const expiresAt = now + SESSION_TTL_MS;
     await c.env.DB.prepare("UPDATE sessions SET expires_at = ? WHERE id = ?").bind(expiresAt, id).run();
     if (!viaBearer) setCookie(c, SESSION_COOKIE, token, { ...cookieOptions(c), expires: new Date(expiresAt) });
+  }
+  // Ultimo accesso per la dashboard admin (dalla 2.32.1): ogni richiesta con la sessione valida conta.
+  // Dalla 2.33.0 anche il giorno in user_days (attivi di ogni giorno e ritorno dopo l'iscrizione).
+  if (row.last_seen_at == null || now - row.last_seen_at >= LAST_SEEN_EVERY_MS) {
+    await c.env.DB.batch(seenStatements(c.env.DB, row.id, now));
   }
   return { ...toUserPublic(row), sessionId: id };
 }

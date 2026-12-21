@@ -1,6 +1,27 @@
 /** Novità dell'app, dalla più recente. Aggiornare insieme alla "version" in package.json. */
 export const CHANGELOG: Array<{ version: string; date: string; items: string[] }> = [
   {
+    version: "2.34.0",
+    date: "2026-12-21",
+    items: [
+      "👆 Il grafico «Aura nel tempo» ora si tocca: trascina il dito (o passa col mouse) e vedi l'aura esatta di ogni momento, con data, ora e quanto è cambiata.",
+      "📅 Scegli il periodo del grafico: ultimi 7 giorni, 30 giorni o tutta la stagione, con la variazione del periodo in alto.",
+      "🎭 Nuova sezione «Carattere»: un'etichetta per la tua aura (Al top, Rimonta epica, Aura angelica, Lato oscuro, Montagne russe…), il bilancio delle buone vibes, picco, punto più basso, discesa e rimonta più grandi.",
+      "💜 Nuova sezione «Persone»: il fan numero uno (chi ti ha dato più aura), quante persone ti hanno dato aura e, solo sul tuo profilo, la tua nemesi.",
+    ],
+  },
+  {
+    version: "2.33.0",
+    date: "2026-12-21",
+    items: [
+      "🛠️ Dashboard admin: l'ultimo accesso di ogni persona ora è davvero l'ultima volta che ha usato l'app (prima era la data del login, quasi sempre uguale all'iscrizione); le date hanno anche l'anno e accanto quanto tempo fa.",
+      "📈 Nello «Stato» della dashboard: quante persone aprono l'app ogni giorno, con il grafico degli ultimi 30 giorni, quanti tornano 1, 7 e 30 giorni dopo l'iscrizione e il percorso dei nuovi iscritti (amico, aura data, post, notifiche).",
+      "🗂️ Nella scheda Utenti l'elenco di tutti, da ordinare per iscrizione, ultimo accesso, aura o amici e da filtrare per verificati, admin e sospesi.",
+      "📓 Il diario del team: chi ha verificato, reso admin, sospeso o eliminato qualcuno e come sono finite le segnalazioni.",
+      "🛡️ Nella scheda di una persona: segnalazioni ricevute e fatte, blocchi, e i pulsanti per sospendere l'account (non può più entrare finché non lo riattivi) o eliminarlo.",
+    ],
+  },
+  {
     version: "2.32.0",
     date: "2026-12-20",
     items: [

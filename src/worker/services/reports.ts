@@ -4,6 +4,7 @@ import type { AdminReport } from "../../shared/types";
 import { ApiError } from "../lib/errors";
 import { toUserPublic, type UserRow } from "../types";
 import { deleteAccount } from "./accountDelete";
+import { logAdminAction } from "./adminLog";
 import { removeContribution } from "./contributions";
 import { blockDirection } from "./friends";
 import { deletePost } from "./postDelete";
@@ -198,9 +199,22 @@ export async function resolveReport(
 ) {
   const db = env.DB;
   const report = await db
-    .prepare("SELECT id, kind, target_id, target_user_id, vote_post_id, status FROM reports WHERE id = ?")
+    .prepare(
+      `SELECT r.id, r.kind, r.target_id, r.target_user_id, r.vote_post_id, r.status, r.reason, u.username AS t_username, u.display_name AS t_display_name
+         FROM reports r LEFT JOIN users u ON u.id = r.target_user_id WHERE r.id = ?`,
+    )
     .bind(reportId)
-    .first<{ id: string; kind: "post" | "comment" | "user"; target_id: string; target_user_id: string | null; vote_post_id: string | null; status: string }>();
+    .first<{
+      id: string;
+      kind: "post" | "comment" | "user";
+      target_id: string;
+      target_user_id: string | null;
+      vote_post_id: string | null;
+      status: string;
+      reason: string;
+      t_username: string | null;
+      t_display_name: string | null;
+    }>();
   if (!report) throw new ApiError("NOT_FOUND", "Segnalazione non trovata.");
   const now = Date.now();
 
@@ -215,6 +229,17 @@ export async function resolveReport(
     if (report.target_user_id === admin.id) throw new ApiError("VALIDATION", "Non puoi eliminare il tuo account da qui.");
     await deleteAccount(env, report.target_user_id, waitUntil);
   }
+
+  // Nel diario del team (dalla 2.33.0), con il nome letto prima: eliminando l'account non c'è più.
+  const KIND = { post: "Post", comment: "Commento", user: "Persona", vote: "Aura data" } as const;
+  await logAdminAction(
+    db,
+    { id: admin.id, name: admin.displayName },
+    action === "remove" ? "report_remove" : action === "dismiss" ? "report_dismiss" : "report_delete_account",
+    report.target_user_id && report.t_username ? { id: report.target_user_id, name: `${report.t_display_name} (@${report.t_username})` } : null,
+    `${KIND[report.vote_post_id ? "vote" : report.kind]}: ${REPORT_REASONS[report.reason as ReportReason] ?? report.reason}`,
+    now,
+  );
 
   const status = action === "dismiss" ? "dismissed" : "removed";
   await db

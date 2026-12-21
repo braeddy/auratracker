@@ -1,5 +1,21 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import type { AdminBoard, AdminCommunity, AdminLabel, AdminOverview, AdminTask, AdminTaskStatus, AdminUserInfo, AdminUserRow, AdminUsers } from "../shared/types";
+import type {
+  AdminAction,
+  AdminBoard,
+  AdminCommunity,
+  AdminGrowth,
+  AdminLabel,
+  AdminModeration,
+  AdminOverview,
+  AdminTask,
+  AdminTaskStatus,
+  AdminUserFilter,
+  AdminUserInfo,
+  AdminUserListRow,
+  AdminUserRow,
+  AdminUserSort,
+  AdminUsers,
+} from "../shared/types";
 import { ApiError, del, get, patch, post } from "./http";
 
 /** Dashboard admin (dalla 2.8.0). Per chi non è admin tutte le API rispondono 404. */
@@ -12,6 +28,10 @@ export const adminKeys = {
   user: (username: string) => ["admin", "user", username] as const,
   community: ["admin", "community"] as const,
   board: ["admin", "board"] as const,
+  growth: ["admin", "growth"] as const,
+  list: (sort: AdminUserSort, filter: AdminUserFilter) => ["admin", "list", sort, filter] as const,
+  actions: ["admin", "actions"] as const,
+  moderation: (username: string) => ["admin", "moderation", username] as const,
 };
 
 /** data: true solo per gli admin; per tutti gli altri false (la voce nel menu non compare). */
@@ -98,6 +118,52 @@ export function useSetUserFlag() {
   return useMutation({
     mutationFn: ({ username, flag, value }: { username: string; flag: "verified" | "admin"; value: boolean }) =>
       post<{ ok: true }>(`/admin/users/${encodeURIComponent(username)}/${flag}`, { value }),
+    onSettled: () => qc.invalidateQueries(),
+  });
+}
+
+// --- Dalla 2.33.0: crescita, elenco con filtri, diario, moderazione sulla persona ---------------------------
+
+export function useAdminGrowth() {
+  return useQuery({ queryKey: adminKeys.growth, queryFn: ({ signal }) => get<AdminGrowth>("/admin/growth", signal) });
+}
+
+export function useAdminUserList(sort: AdminUserSort, filter: AdminUserFilter) {
+  return useQuery({
+    queryKey: adminKeys.list(sort, filter),
+    queryFn: ({ signal }) => get<{ total: number; users: AdminUserListRow[] }>(`/admin/users/list?ordina=${sort}&filtro=${filter}`, signal),
+    placeholderData: (prev) => prev,
+  });
+}
+
+export function useAdminActions() {
+  return useQuery({ queryKey: adminKeys.actions, queryFn: ({ signal }) => get<{ actions: AdminAction[] }>("/admin/actions", signal).then((r) => r.actions) });
+}
+
+export function useAdminModeration(username: string | null) {
+  return useQuery({
+    queryKey: adminKeys.moderation(username ?? ""),
+    queryFn: ({ signal }) => get<{ moderation: AdminModeration }>(`/admin/users/${encodeURIComponent(username!)}/moderation`, signal).then((r) => r.moderation),
+    enabled: username !== null,
+  });
+}
+
+/** Sospende o riattiva un account (le sessioni si chiudono subito). */
+export function useSuspendUser() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ username, value, reason }: { username: string; value: boolean; reason?: string }) =>
+      post<{ ok: true }>(`/admin/users/${encodeURIComponent(username)}/suspend`, { value, ...(reason ? { reason } : {}) }),
+    onSettled: () => qc.invalidateQueries({ queryKey: adminKeys.all }),
+  });
+}
+
+/** Elimina un account: `confirm` è lo username riscritto. */
+export function useDeleteUser() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ username, confirm }: { username: string; confirm: string }) =>
+      post<{ ok: true }>(`/admin/users/${encodeURIComponent(username)}/delete`, { confirm }),
     onSettled: () => qc.invalidateQueries(),
   });
 }

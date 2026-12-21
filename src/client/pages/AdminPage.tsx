@@ -1,20 +1,41 @@
 import { useState, type FormEvent, type ReactNode } from "react";
 import { Link, useSearchParams } from "react-router";
 import { TASK_TITLE_MAX } from "../../shared/schemas";
-import type { AdminLabel, AdminReport, AdminTask, AdminTeamMember, AdminTaskStatus, AdminUserInfo, AdminUserRow, AdminWeekDay } from "../../shared/types";
+import type {
+  AdminAction,
+  AdminActiveDay,
+  AdminFunnel,
+  AdminLabel,
+  AdminReport,
+  AdminTask,
+  AdminTeamMember,
+  AdminTaskStatus,
+  AdminUserFilter,
+  AdminUserInfo,
+  AdminUserReport,
+  AdminUserRow,
+  AdminUserSort,
+  AdminWeekDay,
+} from "../../shared/types";
 import {
   useAdminAccess,
+  useAdminActions,
   useAdminBoard,
   useAdminCommunity,
+  useAdminGrowth,
+  useAdminModeration,
   useAdminOverview,
   useAdminUser,
+  useAdminUserList,
   useAdminUserSearch,
   useAdminUsers,
   useCreateLabel,
   useCreateTask,
   useDeleteLabel,
   useDeleteTask,
+  useDeleteUser,
   useSetUserFlag,
+  useSuspendUser,
   useUpdateTask,
 } from "../../common/admin";
 import { useAdminReports, useResolveReport } from "../../common/reports";
@@ -91,7 +112,14 @@ function Loading() {
   );
 }
 
-const dateTime = new Intl.DateTimeFormat("it-IT", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
+// con l'anno dalla 2.32.1: «03/01» da solo non diceva di che anno era l'iscrizione
+const dateTime = new Intl.DateTimeFormat("it-IT", {
+  day: "2-digit",
+  month: "2-digit",
+  year: "numeric",
+  hour: "2-digit",
+  minute: "2-digit",
+});
 const formatDateTime = (ms: number) => dateTime.format(new Date(ms));
 
 /** Stato con icona e parola, mai solo il colore. */
@@ -129,11 +157,11 @@ function OverviewTab({ onReports }: { onReports: () => void }) {
         </p>
         <div className="mt-4 grid grid-cols-2 gap-2">
           <div className="rounded-2xl bg-white/10 px-3 py-2.5">
-            <p className="text-sm text-white/75">Attivi oggi</p>
+            <p className="text-sm text-white/75">Hanno partecipato oggi</p>
             <p className="text-2xl font-extrabold tabular-nums">{s.active24h}</p>
           </div>
           <div className="rounded-2xl bg-white/10 px-3 py-2.5">
-            <p className="text-sm text-white/75">Attivi in 7 giorni</p>
+            <p className="text-sm text-white/75">Hanno partecipato in 7 giorni</p>
             <p className="text-2xl font-extrabold tabular-nums">{s.active7d}</p>
           </div>
         </div>
@@ -190,6 +218,8 @@ function OverviewTab({ onReports }: { onReports: () => void }) {
 
       <WeekChart days={week} />
 
+      <GrowthSections />
+
       <Section title="Ultimi errori">
         {errors.length ? (
           <RowList>
@@ -207,6 +237,8 @@ function OverviewTab({ onReports }: { onReports: () => void }) {
           <Card className="p-4 text-base text-muted">Nessun errore negli ultimi 30 giorni.</Card>
         )}
       </Section>
+
+      <ActionsLog />
 
       <p className="px-1 text-center text-sm text-muted">
         Versione {q.data.version}
@@ -438,6 +470,291 @@ function WeekChart({ days }: { days: AdminWeekDay[] }) {
           </tbody>
         </table>
       </Card>
+    </Section>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Crescita (dalla 2.33.0): chi apre l'app, ritorno dopo l'iscrizione, percorso del nuovo iscritto
+// ---------------------------------------------------------------------------
+
+const pct = (n: number, of: number) => (of ? Math.round((n / of) * 100) : 0);
+
+function GrowthSections() {
+  const q = useAdminGrowth();
+  if (q.isPending) return <Loading />;
+  if (q.isError) return <ErrorBox error={q.error} onRetry={() => void q.refetch()} />;
+  const g = q.data;
+  return (
+    <>
+      <Section title="Chi apre l'app">
+        <div className="mb-2 grid grid-cols-3 gap-2">
+          <Stat label="Oggi" value={g.today} />
+          <Stat label="7 giorni" value={g.week} />
+          <Stat label="30 giorni" value={g.month} />
+        </div>
+        <ActiveDaysChart days={g.days} />
+        <p className="mt-1.5 px-1 text-sm text-muted">Conta chi ha aperto l'app o il sito, anche senza scrivere o dare aura.</p>
+      </Section>
+      <RetentionSection weeks={g.retention} />
+      <FunnelSection recent={g.funnel.recent} all={g.funnel.all} />
+    </>
+  );
+}
+
+const DAY_SERIES = [
+  { key: "active", label: "Persone" },
+  { key: "signups", label: "Iscritti" },
+] as const;
+
+/** 30 barre, una serie alla volta; valore del giorno al tocco e tabella per i lettori di schermo. */
+function ActiveDaysChart({ days }: { days: AdminActiveDay[] }) {
+  const [metric, setMetric] = useState<(typeof DAY_SERIES)[number]["key"]>("active");
+  const [picked, setPicked] = useState<number | null>(null);
+  const label = DAY_SERIES.find((m) => m.key === metric)!.label;
+  const max = Math.max(1, ...days.map((d) => d[metric]));
+  const shown = picked ?? days.length - 1;
+  const day = days[shown]!;
+  return (
+    <Card className="p-4">
+      <div className="-mx-1 mb-3 flex gap-2 overflow-x-auto px-1 pb-1">
+        {DAY_SERIES.map((m) => (
+          <button key={m.key} type="button" aria-pressed={metric === m.key} className={chipClass(metric === m.key)} onClick={() => setMetric(m.key)}>
+            {m.label}
+          </button>
+        ))}
+      </div>
+      <p className="mb-3 text-sm text-muted" aria-live="polite">
+        {day.label}: <span className="font-semibold text-ink tabular-nums">{day[metric]}</span>
+      </p>
+      <div className="flex h-32 items-end" aria-hidden>
+        {days.map((d, i) => (
+          <button
+            key={d.day}
+            type="button"
+            tabIndex={-1}
+            onClick={() => setPicked(i)}
+            onMouseEnter={() => setPicked(i)}
+            className="group flex h-full flex-1 flex-col justify-end px-px"
+          >
+            <span
+              className={cx(
+                "block w-full rounded-t-[3px] transition-[height,background-color] duration-500 ease-spring",
+                i === shown ? "bg-brand" : "bg-brand/45 group-hover:bg-brand/70",
+              )}
+              style={{
+                height: `${Math.max(d[metric] ? 4 : 1, (d[metric] / max) * 100)}%`,
+              }}
+            />
+          </button>
+        ))}
+      </div>
+      <div className="mt-1.5 flex justify-between border-t border-line pt-1.5 text-sm text-muted" aria-hidden>
+        <span>{days[0]!.label.split(" ")[1]}</span>
+        <span>{days[15]!.label.split(" ")[1]}</span>
+        <span>oggi</span>
+      </div>
+      <table className="sr-only">
+        <caption>{label} negli ultimi 30 giorni</caption>
+        <tbody>
+          {days.map((d) => (
+            <tr key={d.day}>
+              <th scope="row">{d.label}</th>
+              <td>{d[metric]}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </Card>
+  );
+}
+
+function RetentionSection({
+  weeks,
+}: {
+  weeks: Array<{
+    week: string;
+    label: string;
+    users: number;
+    d1: number | null;
+    d7: number | null;
+    d30: number | null;
+  }>;
+}) {
+  const cell = (n: number | null, of: number) =>
+    n === null ? (
+      <span className="text-muted">—</span>
+    ) : (
+      <>
+        <span className="font-semibold">{pct(n, of)}%</span>
+        <span className="block text-sm text-muted">
+          {n} su {of}
+        </span>
+      </>
+    );
+  const rows = weeks.filter((w) => w.users > 0).reverse();
+  return (
+    <Section title="Ritorno dopo l'iscrizione">
+      {rows.length ? (
+        <Card className="overflow-x-auto p-0">
+          <table className="w-full text-base tabular-nums">
+            <thead>
+              <tr className="border-b border-line text-left text-sm text-muted">
+                <th scope="col" className="px-4 py-2 font-semibold">
+                  Iscritti
+                </th>
+                <th scope="col" className="px-2 py-2 text-right font-semibold">
+                  1 giorno
+                </th>
+                <th scope="col" className="px-2 py-2 text-right font-semibold">
+                  7 giorni
+                </th>
+                <th scope="col" className="px-4 py-2 text-right font-semibold">
+                  30 giorni
+                </th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-line">
+              {rows.map((w) => (
+                <tr key={w.week}>
+                  <th scope="row" className="px-4 py-2 text-left font-normal">
+                    <span className="font-semibold">{w.users}</span>
+                    <span className="block text-sm text-muted">sett. {w.label}</span>
+                  </th>
+                  <td className="px-2 py-2 text-right">{cell(w.d1, w.users)}</td>
+                  <td className="px-2 py-2 text-right">{cell(w.d7, w.users)}</td>
+                  <td className="px-4 py-2 text-right">{cell(w.d30, w.users)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </Card>
+      ) : (
+        <Card className="p-4 text-base text-muted">Nessun iscritto nelle ultime 8 settimane.</Card>
+      )}
+      <p className="mt-1.5 px-1 text-sm text-muted">
+        Per ogni settimana d'iscrizione, quanti hanno riaperto l'app almeno 1, 7 o 30 giorni dopo essersi iscritti. «—»: è ancora presto per dirlo.
+      </p>
+    </Section>
+  );
+}
+
+const FUNNEL_STEPS: Array<{
+  key: Exclude<keyof AdminFunnel, "users">;
+  label: string;
+}> = [
+  { key: "friend", label: "Ha almeno un amico" },
+  { key: "gaveAura", label: "Ha dato aura" },
+  { key: "posted", label: "Ha scritto un post" },
+  { key: "notifications", label: "Ha attivato le notifiche" },
+];
+
+function FunnelSection({ recent, all }: { recent: AdminFunnel; all: AdminFunnel }) {
+  const [period, setPeriod] = useState<"recenti" | "tutti">("recenti");
+  const f = period === "recenti" ? recent : all;
+  return (
+    <Section title="Percorso del nuovo iscritto">
+      <div className="mb-3">
+        <Segmented
+          label="Quali iscritti"
+          value={period}
+          onChange={setPeriod}
+          options={[
+            { value: "recenti", label: "Ultimi 30 giorni" },
+            { value: "tutti", label: "Da sempre" },
+          ]}
+        />
+      </div>
+      <Card className="space-y-3 p-4">
+        <p className="text-base">
+          <span className="font-bold tabular-nums">{f.users}</span> iscritti
+        </p>
+        {FUNNEL_STEPS.map((step) => (
+          <div key={step.key}>
+            <div className="flex items-baseline justify-between gap-3 text-base">
+              <span>{step.label}</span>
+              <span className="shrink-0 tabular-nums">
+                <span className="font-semibold">{pct(f[step.key], f.users)}%</span>
+                <span className="text-sm text-muted"> · {f[step.key]}</span>
+              </span>
+            </div>
+            <div className="mt-1 h-2 overflow-hidden rounded-full bg-fill" aria-hidden>
+              <div className="h-full rounded-full bg-brand transition-[width] duration-500 ease-spring" style={{ width: `${pct(f[step.key], f.users)}%` }} />
+            </div>
+          </div>
+        ))}
+      </Card>
+    </Section>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Diario delle azioni del team (dalla 2.33.0)
+// ---------------------------------------------------------------------------
+
+const ACTION_LABELS: Record<string, { icon: string; text: string }> = {
+  verify: { icon: "✔️", text: "ha verificato" },
+  unverify: { icon: "➖", text: "ha tolto il badge a" },
+  admin_add: { icon: "🛡️", text: "ha reso admin" },
+  admin_remove: { icon: "🚪", text: "ha tolto l'accesso admin a" },
+  suspend: { icon: "⏸️", text: "ha sospeso" },
+  unsuspend: { icon: "▶️", text: "ha riattivato" },
+  delete_account: { icon: "🗑️", text: "ha eliminato l'account di" },
+  report_remove: { icon: "🚩", text: "ha tolto il contenuto segnalato di" },
+  report_dismiss: { icon: "🕊️", text: "ha ignorato una segnalazione su" },
+  report_delete_account: {
+    icon: "🗑️",
+    text: "ha eliminato, da una segnalazione, l'account di",
+  },
+};
+
+function ActionRow({ a, now }: { a: AdminAction; now: number }) {
+  const l = ACTION_LABELS[a.action] ?? { icon: "•", text: a.action };
+  return (
+    <div className="flex gap-3 px-4 py-3">
+      <span aria-hidden className="mt-0.5 shrink-0">
+        {l.icon}
+      </span>
+      <div className="min-w-0 flex-1">
+        <p className="text-base break-words">
+          <span className="font-semibold">{a.adminName}</span> {l.text} <span className="font-semibold">{a.targetName ?? "qualcuno"}</span>
+        </p>
+        {a.detail && <p className="text-sm break-words text-muted">{a.detail}</p>}
+        <p className="text-sm text-muted">
+          {timeAgo(a.at, now)} · {formatDateTime(a.at)}
+        </p>
+      </div>
+    </div>
+  );
+}
+
+function ActionsLog() {
+  const q = useAdminActions();
+  const now = useNow();
+  const [all, setAll] = useState(false);
+  if (q.isPending) return <Loading />;
+  if (q.isError) return <ErrorBox error={q.error} onRetry={() => void q.refetch()} />;
+  const shown = all ? q.data : q.data.slice(0, 8);
+  return (
+    <Section title="Diario del team">
+      {q.data.length ? (
+        <>
+          <RowList>
+            {shown.map((a) => (
+              <ActionRow key={a.id} a={a} now={now} />
+            ))}
+          </RowList>
+          {q.data.length > shown.length && (
+            <Button variant="ghost" size="sm" className="mt-1 w-full" onClick={() => setAll(true)}>
+              Mostra tutte ({q.data.length})
+            </Button>
+          )}
+        </>
+      ) : (
+        <Card className="p-4 text-base text-muted">
+          Ancora nessuna azione registrata: da qui in poi compaiono verifiche, admin, sospensioni, eliminazioni e segnalazioni decise.
+        </Card>
+      )}
     </Section>
   );
 }
@@ -846,6 +1163,7 @@ function TeamSection({ team }: { team: AdminTeamMember[] }) {
 
 function UsersTab() {
   const q = useAdminUsers();
+  const now = useNow();
   const [search, setSearch] = useState("");
   const [selected, setSelected] = useState<string | null>(null);
   const results = useAdminUserSearch(search);
@@ -876,13 +1194,12 @@ function UsersTab() {
         )}
       </Section>
 
+      <AllUsers selected={selected} onPick={pick} />
+
       {q.isPending && <Loading />}
       {q.isError && <ErrorBox error={q.error} onRetry={() => void q.refetch()} />}
       {q.data && (
         <>
-          <Section title="Ultimi iscritti">
-            <UserList users={q.data.recent} selected={selected} onPick={pick} detail={(u) => timeAgo(u.createdAt)} />
-          </Section>
           <Section title="I più attivi (7 giorni)">
             {q.data.active.length ? (
               <UserList
@@ -915,7 +1232,7 @@ function UsersTab() {
                   {q.data.lonely.pending} con una richiesta di amicizia in sospeso
                   {q.data.lonely.total > q.data.lonely.users.length && `; qui i ${q.data.lonely.users.length} più recenti`}.
                 </p>
-                <UserList users={q.data.lonely.users} selected={selected} onPick={pick} detail={(u) => timeAgo(u.createdAt)} />
+                <UserList users={q.data.lonely.users} selected={selected} onPick={pick} detail={(u) => timeAgo(u.createdAt, now)} />
               </>
             ) : (
               <Card className="p-4 text-base text-muted">Tutti gli iscritti hanno almeno un amico.</Card>
@@ -927,18 +1244,112 @@ function UsersTab() {
   );
 }
 
-function UserList({
+const SORT_OPTIONS: Array<{ value: AdminUserSort; label: string }> = [
+  { value: "recenti", label: "Iscrizione" },
+  { value: "accesso", label: "Ultimo accesso" },
+  { value: "aura", label: "Aura" },
+  { value: "amici", label: "Amici" },
+];
+const FILTER_OPTIONS: Array<{ value: AdminUserFilter; label: string }> = [
+  { value: "tutti", label: "Tutti" },
+  { value: "verificati", label: "Verificati" },
+  { value: "admin", label: "Admin" },
+  { value: "sospesi", label: "Sospesi" },
+];
+const PAGE = 20;
+
+/** Tutti gli utenti con ordinamento e filtri (dalla 2.33.0); in ogni riga quando si è visto l'ultima volta. */
+function AllUsers({ selected, onPick }: { selected: string | null; onPick: (username: string) => void }) {
+  const [sort, setSort] = useState<AdminUserSort>("recenti");
+  const [filter, setFilter] = useState<AdminUserFilter>("tutti");
+  const [limit, setLimit] = useState(PAGE);
+  const q = useAdminUserList(sort, filter);
+  const now = useNow();
+  const chips = <V extends string>(label: string, options: Array<{ value: V; label: string }>, value: V, set: (v: V) => void) => (
+    <div role="group" aria-label={label}>
+      <p className="mb-1 px-1 text-sm font-semibold text-muted">{label}</p>
+      <div className="no-scrollbar -mx-1 flex gap-2 overflow-x-auto px-1 pb-1">
+        {options.map((o) => (
+          <button
+            key={o.value}
+            type="button"
+            aria-pressed={value === o.value}
+            className={chipClass(value === o.value)}
+            onClick={() => {
+              set(o.value);
+              setLimit(PAGE);
+            }}
+          >
+            {o.label}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+  const users = q.data?.users ?? [];
+  return (
+    <Section title={<>Utenti {q.data && <span className="font-normal text-muted tabular-nums">({q.data.total})</span>}</>}>
+      <div className="mb-3 space-y-2">
+        {chips("Ordina per", SORT_OPTIONS, sort, setSort)}
+        {chips("Mostra", FILTER_OPTIONS, filter, setFilter)}
+      </div>
+      {q.isPending && <Loading />}
+      {q.isError && <ErrorBox error={q.error} onRetry={() => void q.refetch()} />}
+      {q.data && !users.length && <Card className="p-4 text-base text-muted">Nessun utente.</Card>}
+      {users.length > 0 && (
+        <UserList
+          users={users.slice(0, limit)}
+          selected={selected}
+          onPick={onPick}
+          sub={(u) => (
+            <>
+              {u.lastSeenAt ? `visto ${timeAgo(u.lastSeenAt, now)}` : "mai visto"}
+              {u.admin && " · 🛡️ admin"}
+              {u.suspended && <span className="font-semibold text-bad-ink"> · sospeso</span>}
+            </>
+          )}
+          detail={(u) =>
+            sort === "aura" ? (
+              <AuraNumber value={u.aura} signed colored />
+            ) : sort === "amici" ? (
+              u.friends === 1 ? (
+                "1 amico"
+              ) : (
+                `${u.friends} amici`
+              )
+            ) : sort === "accesso" ? (
+              u.lastSeenAt ? (
+                timeAgo(u.lastSeenAt, now)
+              ) : (
+                "mai"
+              )
+            ) : (
+              timeAgo(u.createdAt, now)
+            )
+          }
+        />
+      )}
+      {users.length > limit && (
+        <Button variant="ghost" size="sm" className="mt-1 w-full" onClick={() => setLimit(limit + PAGE * 2)}>
+          Mostra altri ({users.length - limit})
+        </Button>
+      )}
+    </Section>
+  );
+}
+
+function UserList<T extends AdminUserRow>({
   users,
   selected,
   onPick,
   detail,
   sub,
 }: {
-  users: AdminUserRow[];
+  users: T[];
   selected: string | null;
   onPick: (username: string) => void;
-  detail?: (u: AdminUserRow) => ReactNode;
-  sub?: (u: AdminUserRow) => ReactNode;
+  detail?: (u: T) => ReactNode;
+  sub?: (u: T) => ReactNode;
 }) {
   return (
     <RowList>
@@ -968,15 +1379,32 @@ function UserList({
   );
 }
 
+/** Data e ora con, accanto, quanto tempo fa (dalla 2.32.1). */
+function When({ ts, now }: { ts: number; now: number }) {
+  return (
+    <>
+      {timeAgo(ts, now)}
+      <span className="block text-sm font-normal text-muted">{formatDateTime(ts)}</span>
+    </>
+  );
+}
+
 function UserDetail({ username }: { username: string }) {
   const q = useAdminUser(username);
+  const now = useNow();
   if (q.isPending) return <Loading />;
-  if (q.isError) return <div className="px-4 pb-3"><ErrorBox error={q.error} /></div>;
+  if (q.isError)
+    return (
+      <div className="px-4 pb-3">
+        <ErrorBox error={q.error} />
+      </div>
+    );
   const u = q.data;
   const facts: Array<[string, ReactNode]> = [
     ["Aura", <AuraNumber key="a" value={u.aura} signed colored full />],
-    ["Iscritto il", formatDateTime(u.createdAt)],
-    ["Ultimo accesso", u.lastLoginAt ? formatDateTime(u.lastLoginAt) : "nessuna sessione attiva"],
+    ["Iscrizione", <When key="c" ts={u.createdAt} now={now} />],
+    ["Ultimo accesso", u.lastLoginAt ? <When key="s" ts={u.lastLoginAt} now={now} /> : "mai"],
+    ["Ultimo login", u.lastSignInAt ? <When key="l" ts={u.lastSignInAt} now={now} /> : "nessuna sessione attiva"],
     ["Amici", u.friends],
     ["Post su questa persona", u.postsAbout],
     ["Scritti su altri", u.postsWritten],
@@ -994,6 +1422,7 @@ function UserDetail({ username }: { username: string }) {
         ))}
       </dl>
       <UserFlags user={u} />
+      <UserModeration user={u} />
     </div>
   );
 }
@@ -1046,6 +1475,211 @@ function UserFlags({ user }: { user: AdminUserInfo }) {
         disabled={setFlag.isPending || user.admin === "fixed" || (isMe && user.admin !== null)}
         onChange={(v) => change("admin", v)}
       />
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Moderazione sulla persona (dalla 2.33.0): blocchi, segnalazioni, sospensione, eliminazione
+// ---------------------------------------------------------------------------
+
+const REPORT_STATUS: Record<AdminUserReport["status"], string> = {
+  open: "da controllare",
+  removed: "tolta",
+  dismissed: "ignorata",
+};
+
+function ReportLines({ reports, who }: { reports: AdminUserReport[]; who: string }) {
+  const now = useNow();
+  return (
+    <ul className="space-y-2">
+      {reports.map((r) => (
+        <li key={r.id} className="text-base">
+          <p>
+            <span className="font-semibold">{KIND_LABEL[r.kind]}</span> · {r.reasonLabel}{" "}
+            <span className={cx("text-sm", r.status === "open" ? "font-semibold text-warn-ink" : "text-muted")}>({REPORT_STATUS[r.status]})</span>
+          </p>
+          {r.snapshot && <p className="text-sm break-words text-muted">«{r.snapshot}»</p>}
+          <p className="text-sm text-muted">
+            {who} {r.other ? `@${r.other.username}` : "account eliminato"} · {timeAgo(r.createdAt, now)}
+          </p>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+function ModBlock({ title, count, children }: { title: string; count: number; children: ReactNode }) {
+  return (
+    <details className="group border-t border-line">
+      <summary className="flex min-h-12 cursor-pointer list-none items-center gap-3 px-4 py-2 text-base">
+        <span className="flex-1 font-semibold">{title}</span>
+        <span className="text-muted tabular-nums">{count}</span>
+        <span aria-hidden className="text-muted transition-transform group-open:rotate-90">
+          ›
+        </span>
+      </summary>
+      <div className="px-4 pb-3">{count ? children : <p className="text-base text-muted">Nessuno.</p>}</div>
+    </details>
+  );
+}
+
+function UserModeration({ user }: { user: AdminUserInfo }) {
+  const q = useAdminModeration(user.username);
+  const me = useMe().data;
+  const suspend = useSuspendUser();
+  const remove = useDeleteUser();
+  const toast = useToast();
+  const now = useNow();
+  const [deleting, setDeleting] = useState(false);
+  const [confirmName, setConfirmName] = useState("");
+  const [error, setError] = useState<string | undefined>();
+  if (q.isPending) return <Loading />;
+  if (q.isError)
+    return (
+      <div className="px-4 pb-3">
+        <ErrorBox error={q.error} />
+      </div>
+    );
+  const m = q.data;
+  const isMe = me?.username.toLowerCase() === user.username.toLowerCase();
+  const locked = isMe ? "È il tuo account." : user.admin !== null ? "È un admin: togli prima l'accesso alla dashboard." : null;
+
+  const toggleSuspend = () => {
+    if (m.suspendedAt) {
+      suspend.mutate(
+        { username: user.username, value: false },
+        {
+          onSuccess: () => toast({ message: `${user.displayName} può di nuovo entrare.` }),
+          onError: (e) => toast({ message: e.message }),
+        },
+      );
+      return;
+    }
+    const reason = prompt(
+      `Sospendere ${user.displayName}? Esce subito da app e sito e non può più entrare finché non lo riattivi. Post e aura restano.\n\nMotivo (facoltativo, lo vede solo il team):`,
+    );
+    if (reason === null) return;
+    suspend.mutate(
+      {
+        username: user.username,
+        value: true,
+        reason: reason.trim() || undefined,
+      },
+      {
+        onSuccess: () => toast({ message: `${user.displayName} è sospeso.` }),
+        onError: (e) => toast({ message: e.message }),
+      },
+    );
+  };
+
+  const doDelete = (e: FormEvent) => {
+    e.preventDefault();
+    setError(undefined);
+    remove.mutate(
+      { username: user.username, confirm: confirmName },
+      {
+        onSuccess: () => toast({ message: `Account di ${user.displayName} eliminato.` }),
+        onError: (err) => setError(err.message),
+      },
+    );
+  };
+
+  return (
+    <div className="border-t border-line">
+      {m.suspendedAt && (
+        <div className="px-4 pt-3">
+          <Notice tone="warn" icon={<span aria-hidden>⏸️</span>}>
+            <span className="font-semibold">Sospeso</span> {timeAgo(m.suspendedAt, now)}
+            {m.suspendedBy && ` da ${m.suspendedBy}`}
+            {m.suspendedReason && <span className="block text-sm">Motivo: {m.suspendedReason}</span>}
+          </Notice>
+        </div>
+      )}
+      <ModBlock title="Segnalazioni ricevute" count={m.reportsReceived.length}>
+        <ReportLines reports={m.reportsReceived} who="da" />
+      </ModBlock>
+      <ModBlock title="Segnalazioni fatte" count={m.reportsMade.length}>
+        <ReportLines reports={m.reportsMade} who="su" />
+      </ModBlock>
+      <ModBlock title="Persone che ha bloccato" count={m.blocked.length}>
+        <ul className="space-y-1 text-base">
+          {m.blocked.map((b) => (
+            <li key={b.username}>
+              {b.displayName}{" "}
+              <span className="text-sm text-muted">
+                @{b.username} · {timeAgo(b.at, now)}
+              </span>
+            </li>
+          ))}
+        </ul>
+      </ModBlock>
+      <ModBlock title="Bloccato da" count={m.blockedBy.length}>
+        <ul className="space-y-1 text-base">
+          {m.blockedBy.map((b) => (
+            <li key={b.username}>
+              {b.displayName}{" "}
+              <span className="text-sm text-muted">
+                @{b.username} · {timeAgo(b.at, now)}
+              </span>
+            </li>
+          ))}
+        </ul>
+      </ModBlock>
+      <ModBlock title="Azioni del team" count={m.actions.length}>
+        <div className="-mx-4">
+          {m.actions.map((a) => (
+            <ActionRow key={a.id} a={a} now={now} />
+          ))}
+        </div>
+      </ModBlock>
+
+      <div className="space-y-2 border-t border-line px-4 py-3">
+        {locked && !m.suspendedAt ? (
+          <p className="text-sm text-muted">{locked} Non si può sospendere né eliminare.</p>
+        ) : (
+          <>
+            <Button variant="secondary" size="sm" className="w-full" loading={suspend.isPending} onClick={toggleSuspend}>
+              {m.suspendedAt ? "▶️ Riattiva l'account" : "⏸️ Sospendi l'account"}
+            </Button>
+            {!locked &&
+              (deleting ? (
+                <form onSubmit={doDelete} className="space-y-2 rounded-2xl bg-bad-soft/60 p-3">
+                  <p className="text-base">
+                    Si cancellano per sempre i suoi post, i post su di lui, l'aura che ha dato, foto, commenti e amicizie.{" "}
+                    <span className="font-semibold">Non si torna indietro.</span>
+                  </p>
+                  <Field
+                    label={`Per confermare scrivi ${user.username}`}
+                    value={confirmName}
+                    onChange={(e) => setConfirmName(e.target.value)}
+                    error={error}
+                    autoCapitalize="none"
+                  />
+                  <div className="flex gap-2">
+                    <Button type="button" variant="secondary" size="sm" className="flex-1" onClick={() => setDeleting(false)}>
+                      Annulla
+                    </Button>
+                    <Button
+                      type="submit"
+                      variant="danger"
+                      size="sm"
+                      className="flex-1"
+                      loading={remove.isPending}
+                      disabled={confirmName.trim().replace(/^@/, "").toLowerCase() !== user.username.toLowerCase()}
+                    >
+                      Elimina per sempre
+                    </Button>
+                  </div>
+                </form>
+              ) : (
+                <Button variant="danger" size="sm" className="w-full" onClick={() => setDeleting(true)}>
+                  🗑️ Elimina l'account
+                </Button>
+              ))}
+          </>
+        )}
+      </div>
     </div>
   );
 }

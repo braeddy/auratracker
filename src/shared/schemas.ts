@@ -342,6 +342,12 @@ export const adminTaskUpdateSchema = z
 /** Badge «verificato» e accesso admin dalla dashboard (dalla 2.29.0). */
 export const adminFlagSchema = z.object({ value: z.boolean() });
 
+/** Sospensione di un account dalla dashboard (dalla 2.33.0). */
+export const adminSuspendSchema = z.object({ value: z.boolean(), reason: z.string().trim().max(300).optional() });
+
+/** Eliminazione di un account dalla dashboard (dalla 2.33.0): va riscritto lo username, per non sbagliare persona. */
+export const adminDeleteUserSchema = z.object({ confirm: z.string().trim().min(1, "Scrivi lo username per confermare.").max(40) });
+
 export const adminLabelSchema = z.object({
   name: z.string().max(40),
   emoji: z.string().max(16).optional(),

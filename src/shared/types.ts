@@ -213,6 +213,21 @@ export interface UserProfile {
   trophies?: Trophy[];
   /** Fa parte del team (admin della dashboard): badge solo nel profilo (dalla 2.29.0). Assente se no. */
   admin?: boolean;
+  /**
+   * Le persone dietro l'aura della stagione (dalla 2.33.0). Assente nei worker vecchi e nei profili privati.
+   * `nemesis` c'è solo nel proprio profilo: negli altri è assente.
+   */
+  people?: AuraPeople;
+}
+
+/** Fan numero uno, nemesi e quanti hanno dato aura nella stagione (dalla 2.33.0). */
+export interface AuraPeople {
+  /** Chi ha dato più aura in tutto (somma positiva). null se nessuno. */
+  fan: { user: UserPublic; total: AuraString } | null;
+  /** Chi ne ha tolta di più (somma negativa): solo nel proprio profilo. */
+  nemesis?: { user: UserPublic; total: AuraString } | null;
+  /** Persone diverse che hanno dato o tolto aura. */
+  givers: number;
 }
 
 // ── Stagioni (dalla 2.27.0) ──────────────────────────────────────────────────────────────────────────
@@ -476,12 +491,108 @@ export interface AdminUserInfo extends AdminUserRow {
    * "added" = dato da un admin dalla dashboard, null = no.
    */
   admin: "fixed" | "added" | null;
+  /**
+   * Ultimo accesso: l'ultima volta che ha usato l'app o il sito con la sessione (dalla 2.32.1, users.last_seen_at,
+   * preciso a 5 minuti). Il nome resta quello di prima perché lo leggono anche le app già installate.
+   */
   lastLoginAt: number | null;
+  /** Ultimo login con username e password, cioè la sessione più recente ancora attiva (dalla 2.32.1). */
+  lastSignInAt?: number | null;
   friends: number;
   postsAbout: number;
   postsWritten: number;
   auraGiven: number;
   pushDevices: number;
+}
+
+/** Un giorno del grafico degli attivi (dalla 2.33.0): chi ha aperto l'app o il sito quel giorno (user_days). */
+export interface AdminActiveDay {
+  /** 'AAAA-MM-GG', ora italiana. */
+  day: string;
+  /** "mer 03/12" */
+  label: string;
+  active: number;
+  /** Iscritti quel giorno (per confronto). */
+  signups: number;
+}
+
+/** Ritorno dopo l'iscrizione (dalla 2.33.0), per settimana d'iscrizione. null = è presto per dirlo. */
+export interface AdminRetentionWeek {
+  /** Lunedì della settimana, 'AAAA-MM-GG'. */
+  week: string;
+  label: string;
+  users: number;
+  d1: number | null;
+  d7: number | null;
+  d30: number | null;
+}
+
+/** Percorso del nuovo iscritto (dalla 2.33.0): quanti hanno fatto ogni passo. */
+export interface AdminFunnel {
+  users: number;
+  friend: number;
+  gaveAura: number;
+  posted: number;
+  notifications: number;
+}
+
+export interface AdminGrowth {
+  /** Attivi (app o sito aperti) oggi, negli ultimi 7 e negli ultimi 30 giorni. */
+  today: number;
+  week: number;
+  month: number;
+  days: AdminActiveDay[];
+  retention: AdminRetentionWeek[];
+  funnel: { recent: AdminFunnel; all: AdminFunnel };
+}
+
+export type AdminUserSort = "recenti" | "accesso" | "aura" | "amici";
+export type AdminUserFilter = "tutti" | "verificati" | "admin" | "sospesi";
+
+/** Una riga dell'elenco utenti con filtri e ordinamento (dalla 2.33.0). */
+export interface AdminUserListRow extends AdminUserRow {
+  aura: string;
+  lastSeenAt: number | null;
+  friends: number;
+  admin: boolean;
+  suspended: boolean;
+}
+
+/** Una voce del diario delle azioni del team (dalla 2.33.0). */
+export interface AdminAction {
+  id: number;
+  at: number;
+  adminName: string;
+  /** verify, unverify, admin_add, admin_remove, suspend, unsuspend, delete_account, report_remove, report_dismiss, report_delete_account */
+  action: string;
+  targetName: string | null;
+  /** Username attuale, se l'account c'è ancora. */
+  targetUsername: string | null;
+  detail: string;
+}
+
+/** Una segnalazione vista dalla scheda della persona (dalla 2.33.0). */
+export interface AdminUserReport {
+  id: string;
+  kind: "post" | "comment" | "user" | "vote";
+  reasonLabel: string;
+  snapshot: string;
+  status: "open" | "removed" | "dismissed";
+  createdAt: number;
+  /** Chi ha segnalato (per le ricevute) o chi è stato segnalato (per le fatte); null se non c'è più. */
+  other: { username: string; displayName: string } | null;
+}
+
+/** Moderazione sulla persona (dalla 2.33.0). */
+export interface AdminModeration {
+  suspendedAt: number | null;
+  suspendedBy: string | null;
+  suspendedReason: string | null;
+  blocked: Array<{ username: string; displayName: string; at: number }>;
+  blockedBy: Array<{ username: string; displayName: string; at: number }>;
+  reportsReceived: AdminUserReport[];
+  reportsMade: AdminUserReport[];
+  actions: AdminAction[];
 }
 
 export interface AdminUsers {
