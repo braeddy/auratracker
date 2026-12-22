@@ -74,6 +74,8 @@ function RootStack() {
           <Stack.Screen name="modifica" />
           <Stack.Screen name="impostazioni/index" />
           <Stack.Screen name="impostazioni/[sezione]" />
+          <Stack.Screen name="impostazioni/email" />
+          <Stack.Screen name="impostazioni/password" />
           <Stack.Screen name="username" />
           <Stack.Screen name="elimina-account" />
           <Stack.Screen name="bloccati" />

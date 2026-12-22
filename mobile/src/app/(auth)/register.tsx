@@ -18,10 +18,12 @@ export default function RegisterScreen() {
   const [username, setUsername] = useState("");
   const [displayName, setDisplayName] = useState("");
   const [password, setPassword] = useState("");
+  const [email, setEmail] = useState("");
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
   const [accepted, setAccepted] = useState(false);
   const nameRef = useRef<TextInputInstance>(null);
+  const emailRef = useRef<TextInputInstance>(null);
   const passwordRef = useRef<TextInputInstance>(null);
 
   function toggleAccepted() {
@@ -30,7 +32,7 @@ export default function RegisterScreen() {
   }
 
   async function submit() {
-    const parsed = registerSchema.safeParse({ username: username.trim(), displayName, password, acceptTerms: true });
+    const parsed = registerSchema.safeParse({ username: username.trim(), displayName, password, email, acceptTerms: true });
     const found = parsed.success ? {} : zodFields(parsed.error);
     // dalla 0.21.0 età e termini si confermano con una casella da spuntare (prima bastava la frase): il server ne salva la data
     if (!accepted) found.terms = "Per creare l'account spunta la casella.";
@@ -99,6 +101,22 @@ export default function RegisterScreen() {
         secureTextEntry
         autoComplete="new-password"
         textContentType="newPassword"
+        returnKeyType="next"
+        submitBehavior="submit"
+        onSubmitEditing={() => emailRef.current?.focus()}
+      />
+      <Field
+        ref={emailRef}
+        label="Email (facoltativa)"
+        value={email}
+        onChangeText={setEmail}
+        error={errors.email}
+        hint="Serve solo per rientrare se dimentichi la password."
+        keyboardType="email-address"
+        autoCapitalize="none"
+        autoCorrect={false}
+        autoComplete="email"
+        textContentType="emailAddress"
         returnKeyType="go"
         onSubmitEditing={submit}
       />

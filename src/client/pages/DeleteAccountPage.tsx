@@ -7,7 +7,7 @@ import { useCurrentUser } from "../lib/currentUser";
 
 /** Cosa sparisce: lo stesso elenco nell'app (mobile/src/app/elimina-account.tsx) e nell'informativa privacy. */
 export const DELETED_ITEMS = [
-  "il profilo: nome, username e foto",
+  "il profilo: nome, username, foto ed email",
   "i post che hai scritto e quelli su di te, con foto, video, commenti e reazioni",
   "l'aura che hai dato agli altri (la loro aura si ricalcola)",
   "amicizie, richieste, notifiche e i tuoi commenti e reazioni sui post degli altri",

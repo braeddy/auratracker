@@ -11,6 +11,8 @@ export default defineConfig({
           TEST_MIGRATIONS: await readD1Migrations(path.join(import.meta.dirname, "migrations")),
           // Nei test le push sono spente: i test che le provano passano una chiave propria.
           VAPID_PRIVATE_KEY: "",
+          // Email (Resend): chiave finta; i test che le provano sostituiscono fetch.
+          RESEND_API_KEY: "re_prova",
           // Bot Telegram: chat e segreto finti; senza token non parte nessun messaggio verso Telegram.
           TELEGRAM_CHAT_ID: "4242",
           TELEGRAM_WEBHOOK_SECRET: "segreto-di-prova",

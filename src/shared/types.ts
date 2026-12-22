@@ -298,6 +298,16 @@ export interface SeasonRecap {
   postsWritten: number;
 }
 
+/** L'email dell'account (dalla 2.35.0), solo per il proprietario. */
+export interface AccountEmail {
+  /** Quella confermata: serve per recuperare la password. */
+  email: string | null;
+  /** Quella nuova che aspetta la conferma dal link. */
+  pending: string | null;
+  /** false se il server non può mandare email (manca la chiave di Resend). */
+  available: boolean;
+}
+
 /** Riepilogo per la Home: la tua aura e quante votazioni ti aspettano. */
 export interface MeSummary {
   aura: AuraString;

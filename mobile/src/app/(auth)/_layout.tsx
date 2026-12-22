@@ -8,6 +8,7 @@ export default function AuthLayout() {
   return (
     <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: "transparent" } }}>
       <Stack.Screen name="accedi" options={{ animation: "fade" }} />
+      <Stack.Screen name="password-dimenticata" options={{ animation: "fade" }} />
       <Stack.Screen name="register" options={{ animation: "fade" }} />
     </Stack>
   );

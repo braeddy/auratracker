@@ -8,7 +8,7 @@ import { DELETED_ITEMS } from "./DeleteAccountPage";
 export const PRIVACY_OWNER = "Francesco Frediani";
 /** Contatto per privacy, termini e supporto: support@auratracker.it dalla 2.25.0 (prima la mail personale). */
 export const PRIVACY_EMAIL = "support@auratracker.it";
-export const UPDATED = "13 dicembre 2026";
+export const UPDATED = "22 dicembre 2026";
 
 export function Block({ title, children }: { title: string; children: ReactNode }) {
   return (
@@ -93,6 +93,10 @@ export function PrivacyPage() {
               cifrata (non leggibile nemmeno da noi).
             </li>
             <li>
+              <strong>Email (facoltativa):</strong> solo se la aggiungi, per confermarla e per mandarti il link quando dimentichi la
+              password. Non la vedono gli altri utenti, non la usiamo per pubblicità e la togli quando vuoi dalle Impostazioni.
+            </li>
+            <li>
               <strong>Quello che pubblichi:</strong> post, foto e video, l'aura che dai, commenti e reazioni.
             </li>
             <li>
@@ -145,6 +149,9 @@ export function PrivacyPage() {
               <strong>Cloudflare</strong>: ospita il sito, il database e i file (responsabile del trattamento).
             </li>
             <li>
+              <strong>Resend</strong>: spedisce le email dell'account, quindi riceve il tuo indirizzo e lo username, solo se aggiungi l'email.
+            </li>
+            <li>
               <strong>Apple e Google</strong> (e i servizi push dei browser): consegnano le notifiche push, se le attivi.
             </li>
             <li>
@@ -157,7 +164,7 @@ export function PrivacyPage() {
         <Block title="Per quanto tempo">
           <p>
             Finché hai l'account. La sessione scade dopo 30 giorni senza uso, i registri degli errori si cancellano dopo 30 giorni e
-            le foto caricate ma mai pubblicate vengono tolte da sole.
+            le foto caricate ma mai pubblicate vengono tolte da sole. I link mandati per email scadono dopo un'ora (password) o 24 ore (conferma).
           </p>
         </Block>
 

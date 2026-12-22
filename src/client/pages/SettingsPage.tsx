@@ -63,6 +63,8 @@ export function SettingsPage() {
 
         <Section title="Privacy e sicurezza">
           <RowList>
+            <RowLink to="/impostazioni/email" icon="✉️" title="Email" detail="Per rientrare se dimentichi la password" />
+            <RowLink to="/impostazioni/password" icon="🔑" title="Cambia password" />
             <RowLink to="/profilo/archiviati" icon="🗂️" title="Post archiviati" detail="Li vedi solo tu" />
             <RowLink to="/profilo/bloccati" icon="🚫" title="Persone bloccate" />
           </RowList>

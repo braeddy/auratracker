@@ -76,6 +76,9 @@ export default function UsernameLoginScreen() {
       />
       {failure ? <ErrorBox message={failure} /> : null}
       <Button title="Accedi" onPress={submit} loading={busy} />
+      <Link href="/password-dimenticata" style={[font, { color: c.brandInk, fontSize: 16, fontWeight: "600", textAlign: "center", paddingVertical: 8 }]}>
+        Password dimenticata?
+      </Link>
     </AuthForm>
   );
 }

@@ -5,6 +5,7 @@ import { LoginPage, RegisterPage } from "./pages/AuthPages";
 import { ErrorPage } from "./pages/ErrorPage";
 import { ChangeUsernamePage } from "./pages/ChangeUsernamePage";
 import { DeleteAccountPage } from "./pages/DeleteAccountPage";
+import { AccountEmailPage, ChangePasswordPage, ConfirmEmailPage, ForgotPasswordPage, ResetPasswordPage } from "./pages/PasswordPages";
 import { PrivacyPage } from "./pages/PrivacyPage";
 import { SupportPage } from "./pages/SupportPage";
 import { TermsPage } from "./pages/TermsPage";
@@ -54,6 +55,10 @@ export const router = createBrowserRouter([
     children: [
       { path: "/login", element: <GuestOnly><LoginPage /></GuestOnly> },
       { path: "/registrati", element: <GuestOnly><RegisterPage /></GuestOnly> },
+      // recupero della password e link delle email (dalla 2.35.0): gli ultimi due anche con una sessione aperta
+      { path: "/password-dimenticata", element: <GuestOnly><ForgotPasswordPage /></GuestOnly> },
+      { path: "/reimposta-password", element: <ResetPasswordPage /> },
+      { path: "/conferma-email", element: <ConfirmEmailPage /> },
       // pubblica, con o senza sessione (dalla 2.15.0)
       { path: "/privacy", element: <PrivacyPage /> },
       // pubblici anche i termini d'uso (dalla 2.16.0)
@@ -85,6 +90,8 @@ export const router = createBrowserRouter([
               { path: "impostazioni/aspetto", element: <AppearanceSettingsPage /> },
               { path: "impostazioni/notifiche", element: <NotificationSettingsPage /> },
               { path: "impostazioni/info", element: <InfoSettingsPage /> },
+              { path: "impostazioni/password", element: <ChangePasswordPage /> },
+              { path: "impostazioni/email", element: <AccountEmailPage /> },
               { path: "classifica", element: <LeaderboardPage /> },
               { path: "stagione/:id", element: <SeasonRecapPage /> },
               // Dashboard admin (dalla 2.8.0): per chi non è admin è «Pagina non trovata».

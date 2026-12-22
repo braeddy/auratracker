@@ -11,7 +11,7 @@ import { useColors } from "@/theme/colors";
 
 /** Cosa sparisce: lo stesso elenco della webapp (DELETED_ITEMS in src/client/pages/DeleteAccountPage.tsx). */
 const DELETED_ITEMS = [
-  "il profilo: nome, username e foto",
+  "il profilo: nome, username, foto ed email",
   "i post che hai scritto e quelli su di te, con foto, video, commenti e reazioni",
   "l'aura che hai dato agli altri (la loro aura si ricalcola)",
   "amicizie, richieste, notifiche e i tuoi commenti e reazioni sui post degli altri",

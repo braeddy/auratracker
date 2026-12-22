@@ -159,6 +159,7 @@ export default {
         if (closedSeason !== null) console.log(`Cron: stagione ${closedSeason} chiusa`);
         await env.DB.batch([
           env.DB.prepare("DELETE FROM sessions WHERE expires_at <= ?").bind(now),
+          env.DB.prepare("DELETE FROM account_tokens WHERE expires_at <= ?").bind(now),
           env.DB.prepare("DELETE FROM login_attempts WHERE window_start <= ?").bind(now - 24 * 60 * 60 * 1000),
         ]);
         const orphans = await cleanupOrphanUploads(env.DB, env.BUCKET, now);

@@ -1,12 +1,15 @@
-import { Hono } from "hono";
-import { changeUsernameSchema, deleteAccountSchema, updateMeSchema, usernameSchema } from "../../shared/schemas";
-import type { MeSummary } from "../../shared/types";
+import { Hono, type Context } from "hono";
+import { changePasswordSchema, changeUsernameSchema, deleteAccountSchema, removeEmailSchema, setEmailSchema, updateMeSchema, usernameSchema } from "../../shared/schemas";
+import type { AccountEmail, MeSummary } from "../../shared/types";
 import { readJson } from "../lib/validate";
 import { pendingVotesCount } from "./posts";
 import { ApiError } from "../lib/errors";
 import { hitLimit } from "../lib/ratelimit";
 import { verifyPassword } from "../lib/crypto";
 import { putImage, readImage } from "../services/uploads";
+import { createAccountToken, requirePassword, setPassword } from "../services/credentials";
+import { emailAvailable, sendVerifyEmail } from "../services/email";
+import { recordError } from "../services/telegram";
 import { deleteAccount } from "../services/accountDelete";
 import { destroySession } from "../lib/session";
 import { toUserPublic, type AppEnv, type UserRow } from "../types";
@@ -90,6 +93,64 @@ meRoutes.post("/username", async (c) => {
   }
   const user = await c.env.DB.prepare("SELECT id, username, display_name, avatar_key, verified_at FROM users WHERE id = ?").bind(me.id).first<UserRow>();
   return c.json({ user: toUserPublic(user!) });
+});
+
+// --- Password ed email (dalla 2.35.0) -----------------------------------------------------------------------
+
+/** POST /api/me/password { currentPassword, newPassword } — gli altri dispositivi escono, questo resta dentro. */
+meRoutes.post("/password", async (c) => {
+  const me = c.get("user");
+  if (await hitLimit(c.env.DB, `password-change:${me.id}`, 10, 60 * 60 * 1000)) throw new ApiError("RATE_LIMITED");
+  const input = await readJson(c, changePasswordSchema);
+  await requirePassword(c.env.DB, me.id, input.currentPassword, "currentPassword");
+  await setPassword(c.env.DB, me.id, input.newPassword, me.sessionId);
+  return c.json({ ok: true });
+});
+
+async function emailStatus(c: Context<AppEnv>): Promise<AccountEmail> {
+  const id = c.get("user").id;
+  const row = await c.env.DB.prepare(
+    `SELECT u.email, (SELECT t.email FROM account_tokens t WHERE t.user_id = u.id AND t.kind = 'verify_email' AND t.expires_at > ?) AS pending
+       FROM users u WHERE u.id = ?`,
+  )
+    .bind(Date.now(), id)
+    .first<{ email: string | null; pending: string | null }>();
+  return { email: row?.email ?? null, pending: row?.pending ?? null, available: emailAvailable(c.env, new URL(c.req.url).origin) };
+}
+
+/** GET /api/me/email — la vede solo il proprietario: non sta in nessun'altra risposta. */
+meRoutes.get("/email", async (c) => c.json(await emailStatus(c)));
+
+/** POST /api/me/email { email, password } — manda il link di conferma; fino ad allora resta quella di prima. */
+meRoutes.post("/email", async (c) => {
+  const me = c.get("user");
+  const origin = new URL(c.req.url).origin;
+  if (!emailAvailable(c.env, origin)) throw new ApiError("CONFLICT", "Le email non sono ancora attive. Riprova più avanti.");
+  if (await hitLimit(c.env.DB, `email-change:${me.id}`, 5, 60 * 60 * 1000)) throw new ApiError("RATE_LIMITED");
+  const input = await readJson(c, setEmailSchema);
+  await requirePassword(c.env.DB, me.id, input.password);
+  const token = await createAccountToken(c.env.DB, me.id, "verify_email", input.email);
+  try {
+    await sendVerifyEmail(c.env, origin, input.email, me.username, token);
+  } catch (err) {
+    await c.env.DB.prepare("DELETE FROM account_tokens WHERE user_id = ? AND kind = 'verify_email'").bind(me.id).run();
+    c.executionCtx.waitUntil(recordError(c.env, "email di conferma", err));
+    throw new ApiError("INTERNAL", "Non riesco a mandare l'email. Riprova tra poco.");
+  }
+  return c.json(await emailStatus(c));
+});
+
+/** POST /api/me/email/remove { password } — toglie l'email e i link in giro. */
+meRoutes.post("/email/remove", async (c) => {
+  const me = c.get("user");
+  if (await hitLimit(c.env.DB, `email-remove:${me.id}`, 10, 60 * 60 * 1000)) throw new ApiError("RATE_LIMITED");
+  const input = await readJson(c, removeEmailSchema);
+  await requirePassword(c.env.DB, me.id, input.password);
+  await c.env.DB.batch([
+    c.env.DB.prepare("UPDATE users SET email = NULL WHERE id = ?").bind(me.id),
+    c.env.DB.prepare("DELETE FROM account_tokens WHERE user_id = ?").bind(me.id),
+  ]);
+  return c.json(await emailStatus(c));
 });
 
 async function replaceAvatar(env: Env, userId: string, newKey: string | null) {

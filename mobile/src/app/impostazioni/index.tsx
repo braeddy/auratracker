@@ -74,6 +74,8 @@ export default function SettingsScreen() {
 
         <Section title="Privacy e sicurezza">
           <RowList>
+            <Row icon="✉️" title="Email" detail="Per rientrare se dimentichi la password" onPress={() => router.push("/impostazioni/email")} />
+            <Row icon="🔑" title="Cambia password" onPress={() => router.push("/impostazioni/password")} />
             <Row icon="🗂️" title="Post archiviati" detail="Li vedi solo tu" onPress={() => router.push("/archiviati")} />
             <Row icon="🚫" title="Persone bloccate" onPress={() => router.push("/bloccati")} />
           </RowList>

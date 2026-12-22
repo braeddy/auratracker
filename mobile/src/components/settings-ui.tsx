@@ -1,8 +1,9 @@
-import type { ReactNode } from "react";
-import { Pressable, Switch, View, type StyleProp, type ViewStyle } from "react-native";
+import { useState, type ReactNode } from "react";
+import { KeyboardAvoidingView, Platform, Pressable, ScrollView, Switch, View, type StyleProp, type ViewStyle } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { font, useColors } from "@/theme/colors";
 import { ChevronRightIcon } from "./icons";
-import { Txt } from "./ui";
+import { TOP_BAR_HEIGHT, TopBar, Txt } from "./ui";
 
 /**
  * Le righe delle impostazioni (RowLink, RowButton e Toggle della webapp), da mettere in `RowList`
@@ -109,5 +110,24 @@ export function Segmented<T extends string | number>({
         );
       })}
     </View>
+  );
+}
+
+/** Pagina con un modulo (dalla 0.31.0): scorre, lascia spazio alla tastiera e ha la barra con la freccia. */
+export function FormScreen({ title, children }: { title: string; children: ReactNode }) {
+  const insets = useSafeAreaInsets();
+  const [scrolled, setScrolled] = useState(false);
+  return (
+    <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === "ios" ? "padding" : undefined}>
+      <ScrollView
+        onScroll={(e) => setScrolled(e.nativeEvent.contentOffset.y > 2)}
+        scrollEventThrottle={32}
+        keyboardShouldPersistTaps="handled"
+        contentContainerStyle={{ paddingTop: insets.top + TOP_BAR_HEIGHT + 8, paddingHorizontal: 16, paddingBottom: insets.bottom + 32 }}
+      >
+        {children}
+      </ScrollView>
+      <TopBar title={title} back bell={false} smallTitle scrolled={scrolled} />
+    </KeyboardAvoidingView>
   );
 }

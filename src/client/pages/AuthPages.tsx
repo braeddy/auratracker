@@ -6,13 +6,13 @@ import { ApiError } from "../../common/http";
 import { Wordmark } from "../components/Wordmark";
 import { Button, ErrorBox, Field, cx, noAutofill } from "../components/ui";
 
-function fieldErrors(err: { issues: Array<{ path: PropertyKey[]; message: string }> }) {
+export function fieldErrors(err: { issues: Array<{ path: PropertyKey[]; message: string }> }) {
   const out: Record<string, string> = {};
   for (const i of err.issues) out[String(i.path[0])] ??= i.message;
   return out;
 }
 
-function AuthFrame({ title, subtitle, children }: { title: string; subtitle: string; children: React.ReactNode }) {
+export function AuthFrame({ title, subtitle, children }: { title: string; subtitle: string; children: React.ReactNode }) {
   return (
     <main className="pt-safe mx-auto flex min-h-dvh w-full max-w-md flex-col justify-center px-4 py-10">
       <div className="animate-rise-in mb-8 text-center">
@@ -57,6 +57,11 @@ export function LoginPage() {
         <Button type="submit" className="w-full" loading={login.isPending}>
           Accedi
         </Button>
+        <p className="text-center text-base">
+          <Link to="/password-dimenticata" className="font-semibold text-brand-ink">
+            Password dimenticata?
+          </Link>
+        </p>
       </form>
       <p className="mt-6 text-center text-base text-muted">
         Non hai un account?{" "}
@@ -101,6 +106,16 @@ export function RegisterPage() {
         />
         <Field label="Nome visualizzato" name="displayName" autoComplete="nickname" error={errors.displayName ?? serverFields.displayName} />
         <Field label="Password" name="password" type="password" autoComplete="new-password" hint="Almeno 8 caratteri." error={errors.password ?? serverFields.password} />
+        <Field
+          label="Email (facoltativa)"
+          name="email"
+          type="email"
+          inputMode="email"
+          autoComplete="email"
+          autoCapitalize="none"
+          hint="Serve solo per rientrare se dimentichi la password."
+          error={errors.email ?? serverFields.email}
+        />
         <div>
           <label className="flex cursor-pointer items-start gap-3">
             <input

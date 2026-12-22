@@ -5,16 +5,15 @@
  * della webapp che lo porta) e il testo, e lo rivedono tutti.
  */
 export const ANNOUNCEMENT = {
-  key: "2.34.0",
-  title: "La tua aura, più da vicino",
+  key: "2.35.0",
+  title: "Non restare fuori dal tuo account",
   items: [
-    "👆 Trascina il dito sul grafico del profilo per vedere l'aura di ogni momento.",
-    "📅 Grafico degli ultimi 7 giorni, 30 giorni o di tutta la stagione.",
-    "🎭 Il «Carattere» della tua aura: etichetta, buone vibes, picco e rimonte.",
-    "💜 Il tuo fan numero uno e, solo per te, la tua nemesi.",
+    "✉️ Aggiungi un'email: è facoltativa e non la vede nessun altro utente.",
+    "🔑 Se dimentichi la password ti arriva un link per sceglierne una nuova.",
+    "🔒 Nelle Impostazioni ora c'è anche «Cambia password».",
   ],
   /** Il collegamento in fondo: una pagina che esiste sia nella webapp sia nell'app. */
-  link: { to: "/profilo", label: "Guarda il tuo profilo →" },
+  link: { to: "/impostazioni/email", label: "Aggiungi la tua email →" },
 } as const;
 
 /** «2.27» da «2.27.0», per l'intestazione della webapp. */

@@ -1,6 +1,15 @@
 /** Novità dell'app, dalla più recente. Aggiornare insieme alla "version" in package.json. */
 export const CHANGELOG: Array<{ version: string; date: string; items: string[] }> = [
   {
+    version: "2.35.0",
+    date: "2026-12-22",
+    items: [
+      "🔑 Password dimenticata? Se hai aggiunto un'email ti arriva un link per sceglierne una nuova.",
+      "✉️ In Impostazioni → Email aggiungi il tuo indirizzo (facoltativo): serve solo per rientrare e non lo vede nessun altro utente.",
+      "🔒 In Impostazioni c'è «Cambia password»: gli altri dispositivi escono dall'account.",
+    ],
+  },
+  {
     version: "2.34.0",
     date: "2026-12-21",
     items: [

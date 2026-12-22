@@ -43,7 +43,14 @@ export function SupportPage() {
         </Block>
 
         <Block title="Ho dimenticato la password">
-          <p>Scrivici dall'indirizzo che preferisci con il tuo username: dopo un controllo ti aiutiamo a rientrare.</p>
+          <p>
+            Se avevi confermato un'email,{" "}
+            <Link to="/password-dimenticata" className="font-semibold text-brand-ink">
+              chiedi il link per sceglierne una nuova
+            </Link>
+            . Se sei ancora dentro, aggiungila adesso da Impostazioni → Email. Altrimenti scrivici con il tuo username: dopo un controllo ti
+            aiutiamo a rientrare.
+          </p>
         </Block>
 
         <Block title="Eliminare l'account">

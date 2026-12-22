@@ -59,10 +59,21 @@ const passwordSchema = z
   .min(LIMITS.passwordMin, { error: `La password deve avere almeno ${LIMITS.passwordMin} caratteri.` })
   .max(LIMITS.passwordMax, { error: `La password può avere al massimo ${LIMITS.passwordMax} caratteri.` });
 
+/** Email facoltativa per recuperare la password (dalla 2.35.0): sempre in minuscolo, così è unica. */
+export const emailSchema = z
+  .string({ error: "Inserisci l'email." })
+  .trim()
+  .toLowerCase()
+  .min(1, { error: "Inserisci l'email." })
+  .max(254, { error: "L'email è troppo lunga." })
+  .pipe(z.email({ error: "Scrivi un'email valida, per esempio nome@esempio.it." }));
+
 export const registerSchema = z.object({
   username: usernameSchema,
   displayName: displayNameSchema,
   password: passwordSchema,
+  /** Facoltativa (dalla 2.35.0): vuota o assente = nessuna. Vale solo dopo la conferma dal link. */
+  email: z.preprocess((v) => (typeof v === "string" && !v.trim() ? undefined : v), emailSchema.optional()),
   /** Dalla 2.16.0 i client lo mandano sempre (la registrazione dice che si accettano i termini); le app vecchie no. */
   acceptTerms: z.literal(true).optional(),
 });
@@ -110,6 +121,28 @@ export const changeUsernameSchema = z.object({
   username: usernameSchema,
   password: z.string().min(1, { error: "Inserisci la password." }).max(LIMITS.passwordMax),
 });
+
+/** Cambio password (dalla 2.35.0): quella di adesso e quella nuova. */
+export const changePasswordSchema = z.object({
+  currentPassword: z.string().min(1, { error: "Inserisci la password di adesso." }).max(LIMITS.passwordMax),
+  newPassword: passwordSchema,
+});
+
+/** Aggiungere o cambiare l'email, e toglierla (dalla 2.35.0): sempre con la password per conferma. */
+export const setEmailSchema = z.object({
+  email: emailSchema,
+  password: z.string().min(1, { error: "Inserisci la password." }).max(LIMITS.passwordMax),
+});
+export const removeEmailSchema = setEmailSchema.pick({ password: true });
+
+/** «Password dimenticata» (dalla 2.35.0): username o email. */
+export const forgotPasswordSchema = z.object({
+  identifier: z.string().trim().min(1, { error: "Scrivi il tuo username o la tua email." }).max(254),
+});
+
+const accountToken = z.string().regex(/^[0-9a-f]{64}$/, { error: "Il link non è completo. Aprilo di nuovo dall'email." });
+export const resetPasswordSchema = z.object({ token: accountToken, password: passwordSchema });
+export const confirmEmailSchema = z.object({ token: accountToken });
 
 /** Eliminazione dell'account (dalla 2.15.0): basta la password, per conferma. */
 export const deleteAccountSchema = z.object({

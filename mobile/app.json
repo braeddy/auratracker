@@ -2,7 +2,7 @@
   "expo": {
     "name": "AuraTracker",
     "slug": "auratracker",
-    "version": "0.30.0",
+    "version": "0.31.0",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
     "scheme": "auratracker",
@@ -20,6 +20,14 @@
         "NSPrivacyCollectedDataTypes": [
           {
             "NSPrivacyCollectedDataType": "NSPrivacyCollectedDataTypeName",
+            "NSPrivacyCollectedDataTypeLinked": true,
+            "NSPrivacyCollectedDataTypeTracking": false,
+            "NSPrivacyCollectedDataTypePurposes": [
+              "NSPrivacyCollectedDataTypePurposeAppFunctionality"
+            ]
+          },
+          {
+            "NSPrivacyCollectedDataType": "NSPrivacyCollectedDataTypeEmailAddress",
             "NSPrivacyCollectedDataTypeLinked": true,
             "NSPrivacyCollectedDataTypeTracking": false,
             "NSPrivacyCollectedDataTypePurposes": [

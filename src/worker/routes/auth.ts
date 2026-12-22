@@ -1,11 +1,13 @@
 import { Hono } from "hono";
-import { loginSchema, registerSchema } from "../../shared/schemas";
+import { confirmEmailSchema, forgotPasswordSchema, loginSchema, registerSchema, resetPasswordSchema } from "../../shared/schemas";
 import { DUMMY_CREDENTIALS, hashPassword, verifyPassword } from "../lib/crypto";
 import { ApiError } from "../lib/errors";
 import { clearLoginFailures, countLoginAttempt, hitLimit } from "../lib/ratelimit";
 import { createSession, destroySession, loadSession, wantsToken } from "../lib/session";
 import { readJson } from "../lib/validate";
-import { notifyNewUser } from "../services/telegram";
+import { consumeAccountToken, createAccountToken, setPassword } from "../services/credentials";
+import { emailAvailable, sendResetEmail, sendVerifyEmail } from "../services/email";
+import { notifyNewUser, recordError } from "../services/telegram";
 import { toUserPublic, type UserRow } from "../types";
 
 export const authRoutes = new Hono<{ Bindings: Env }>();
@@ -42,8 +44,77 @@ authRoutes.post("/register", async (c) => {
   c.executionCtx.waitUntil(
     notifyNewUser(c.env, { username: input.username, displayName: input.displayName }).catch((err) => console.error("Telegram: avviso fallito", err)),
   );
+  // Email facoltativa (dalla 2.35.0): parte il link di conferma; se non parte, l'account c'è lo stesso e si riprova dalle Impostazioni.
+  const email = input.email;
+  const origin = new URL(c.req.url).origin;
+  if (email && emailAvailable(c.env, origin)) {
+    c.executionCtx.waitUntil(
+      createAccountToken(c.env.DB, id, "verify_email", email)
+        .then((t) => sendVerifyEmail(c.env, origin, email, input.username, t))
+        .catch((err) => recordError(c.env, "email di conferma", err)),
+    );
+  }
   const user = toUserPublic({ id, username: input.username, display_name: input.displayName, avatar_key: null });
   return c.json(asToken ? { user, token } : { user }, 201);
+});
+
+/**
+ * POST /api/auth/forgot { identifier } — manda il link per reimpostare la password (dalla 2.35.0).
+ * La risposta è sempre la stessa e il lavoro va avanti dopo: non si capisce se l'account esiste o ha un'email.
+ */
+authRoutes.post("/forgot", async (c) => {
+  const ip = c.req.header("cf-connecting-ip") ?? "local";
+  if (await hitLimit(c.env.DB, `forgot:${ip}`, 10, 60 * 60 * 1000)) throw new ApiError("RATE_LIMITED");
+  const { identifier } = await readJson(c, forgotPasswordSchema);
+  const { env } = c;
+  const origin = new URL(c.req.url).origin;
+  if (!emailAvailable(env, origin)) {
+    throw new ApiError("CONFLICT", "Il recupero via email non è ancora attivo. Scrivi a support@auratracker.it con il tuo username.");
+  }
+  c.executionCtx.waitUntil(
+    (async () => {
+      const value = identifier.replace(/^@/, "");
+      const user = await env.DB.prepare(
+        value.includes("@") ? "SELECT id, username, email FROM users WHERE email = ?" : "SELECT id, username, email FROM users WHERE username = ? COLLATE NOCASE",
+      )
+        .bind(value.includes("@") ? value.toLowerCase() : value)
+        .first<{ id: string; username: string; email: string | null }>();
+      if (!user?.email) return;
+      if (await hitLimit(env.DB, `forgot-user:${user.id}`, 3, 60 * 60 * 1000)) return;
+      const token = await createAccountToken(env.DB, user.id, "reset_password", user.email);
+      await sendResetEmail(env, origin, user.email, user.username, token);
+    })().catch((err) => recordError(env, "email recupero password", err)),
+  );
+  return c.json({ ok: true });
+});
+
+/** POST /api/auth/reset { token, password } — la password nuova dal link: si esce da tutti i dispositivi. */
+authRoutes.post("/reset", async (c) => {
+  const ip = c.req.header("cf-connecting-ip") ?? "local";
+  if (await hitLimit(c.env.DB, `reset:${ip}`, 20, 60 * 60 * 1000)) throw new ApiError("RATE_LIMITED");
+  const input = await readJson(c, resetPasswordSchema);
+  const { userId } = await consumeAccountToken(c.env.DB, input.token, "reset_password");
+  await setPassword(c.env.DB, userId, input.password, null);
+  return c.json({ ok: true });
+});
+
+/** POST /api/auth/confirm-email { token } — dal link: vale anche senza essere entrati (l'email si apre dove capita). */
+authRoutes.post("/confirm-email", async (c) => {
+  const ip = c.req.header("cf-connecting-ip") ?? "local";
+  if (await hitLimit(c.env.DB, `confirm-email:${ip}`, 20, 60 * 60 * 1000)) throw new ApiError("RATE_LIMITED");
+  const input = await readJson(c, confirmEmailSchema);
+  const { userId, email } = await consumeAccountToken(c.env.DB, input.token, "verify_email");
+  try {
+    await c.env.DB.batch([
+      c.env.DB.prepare("UPDATE users SET email = ? WHERE id = ?").bind(email, userId),
+      // un link di recupero partito verso l'indirizzo di prima non vale più
+      c.env.DB.prepare("DELETE FROM account_tokens WHERE user_id = ? AND kind = 'reset_password'").bind(userId),
+    ]);
+  } catch (err) {
+    if (String(err).includes("UNIQUE")) throw new ApiError("CONFLICT", "Questa email è già collegata a un altro account.");
+    throw err;
+  }
+  return c.json({ ok: true });
 });
 
 authRoutes.post("/login", async (c) => {
