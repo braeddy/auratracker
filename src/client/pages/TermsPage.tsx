@@ -41,7 +41,8 @@ export function TermsPage() {
           </ul>
           <p>
             Un <strong>filtro automatico</strong> controlla i testi prima che escano (post, commenti, nomi e username) e blocca insulti
-            d'odio, insulti sessuali, minacce e bestemmie.
+            d'odio, insulti sessuali, minacce e bestemmie. Anche le <strong>foto</strong> passano da un controllo automatico: quelle
+            chiaramente esplicite (nudità o violenza) non si caricano, quelle dubbie le controlla il team.
           </p>
           <p>Chi non rispetta queste regole si vede togliere il contenuto e, nei casi gravi o ripetuti, eliminare l'account.</p>
         </Block>

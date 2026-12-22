@@ -7,9 +7,13 @@ import { ApiError } from "../lib/errors";
 import { hitLimit } from "../lib/ratelimit";
 import { verifyPassword } from "../lib/crypto";
 import { putImage, readImage } from "../services/uploads";
+import { replaceAvatar } from "../services/avatar";
+import { checkPhoto } from "../services/photoCheck";
+import { createAutoReport } from "../services/reports";
 import { createAccountToken, requirePassword, setPassword } from "../services/credentials";
 import { emailAvailable, sendVerifyEmail } from "../services/email";
 import { recordError } from "../services/telegram";
+import { myInviteCode } from "../services/invites";
 import { deleteAccount } from "../services/accountDelete";
 import { destroySession } from "../lib/session";
 import { toUserPublic, type AppEnv, type UserRow } from "../types";
@@ -20,6 +24,9 @@ meRoutes.get("/", (c) => {
   const { sessionId: _s, ...user } = c.get("user");
   return c.json({ user });
 });
+
+/** Il codice del tuo link d'invito (dalla 2.36.0). */
+meRoutes.get("/invite", async (c) => c.json({ code: await myInviteCode(c.env.DB, c.get("user").id) }));
 
 /** Riepilogo per la Home: aura totale e votazioni che aspettano il tuo voto. */
 meRoutes.get("/summary", async (c) => {
@@ -153,27 +160,17 @@ meRoutes.post("/email/remove", async (c) => {
   return c.json(await emailStatus(c));
 });
 
-async function replaceAvatar(env: Env, userId: string, newKey: string | null) {
-  const old = await env.DB.prepare("SELECT avatar_key FROM users WHERE id = ?").bind(userId).first<{ avatar_key: string | null }>();
-  const now = Date.now();
-  await env.DB.batch([
-    env.DB.prepare("UPDATE users SET avatar_key = ? WHERE id = ?").bind(newKey, userId),
-    ...(newKey ? [env.DB.prepare("INSERT INTO uploads (key, user_id, kind, created_at, attached_at) VALUES (?, ?, 'avatar', ?, ?)").bind(newKey, userId, now, now)] : []),
-    ...(old?.avatar_key ? [env.DB.prepare("DELETE FROM uploads WHERE key = ?").bind(old.avatar_key)] : []),
-  ]);
-  if (old?.avatar_key) await env.BUCKET.delete(old.avatar_key);
-  const row = await env.DB.prepare("SELECT id, username, display_name, avatar_key, verified_at FROM users WHERE id = ?").bind(userId).first<UserRow>();
-  return toUserPublic(row!);
-}
-
 /** POST /api/me/avatar (multipart, campo "file") */
 meRoutes.post("/avatar", async (c) => {
   const me = c.get("user");
   if (await hitLimit(c.env.DB, `avatar:${me.id}`, 20, 60 * 60 * 1000)) throw new ApiError("RATE_LIMITED");
   const img = await readImage(c.req.raw);
+  const check = await checkPhoto(c.env, img);
   const key = `avatars/${me.id}/${crypto.randomUUID()}.${img.ext}`;
   await putImage(c.env.BUCKET, key, img, me.id);
-  return c.json({ user: await replaceAvatar(c.env, me.id, key) });
+  const user = await replaceAvatar(c.env, me.id, key, { check });
+  if (check.state === "doubt") await createAutoReport(c.env, { kind: "avatar", userId: me.id }, { key, reason: check.reason!, explicit: false }, (p) => c.executionCtx.waitUntil(p));
+  return c.json({ user });
 });
 
 meRoutes.delete("/avatar", async (c) => c.json({ user: await replaceAvatar(c.env, c.get("user").id, null) }));

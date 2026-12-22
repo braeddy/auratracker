@@ -302,7 +302,7 @@ function AppArt() {
             <Txt style={{ fontSize: 18 }}>🔗</Txt>
           </View>
           <Txt style={{ flex: 1, minWidth: 0, fontSize: 14, lineHeight: 19 }}>
-            Amici → <Txt style={{ fontSize: 14, fontWeight: "600" }}>Condividi il link dell'app</Txt>
+            Amici → <Txt style={{ fontSize: 14, fontWeight: "600" }}>Invita un amico</Txt>
           </Txt>
         </View>
       </View>
@@ -348,7 +348,7 @@ function steps(firstName: string): Step[] {
     {
       art: <AppArt />,
       title: "Non perderti niente",
-      text: "La campanella ti avvisa quando scrivono su di te o ti danno aura. E se i tuoi amici non ci sono ancora, in «Amici» puoi mandargli il link dell'app.",
+      text: "La campanella ti avvisa quando scrivono su di te o ti danno aura. E se i tuoi amici non ci sono ancora, in «Amici» puoi mandargli il tuo link d'invito.",
     },
   ];
 }

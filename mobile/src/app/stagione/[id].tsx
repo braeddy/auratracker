@@ -10,11 +10,12 @@ import { AuraChart } from "@/components/aura-chart";
 import { AuraNumber } from "@/components/post-card";
 import { Story, type StorySlide } from "@/components/story";
 import { Avatar, Button, ErrorBox, heroSurface, Spinner, Txt } from "@/components/ui";
+import { useInviteUrl } from "@common/invites";
+import { useCurrentUser } from "@/lib/auth";
 import { useMarkRecapSeen, useSeasonRecap } from "@common/seasons";
 import { hero, useColors } from "@/theme/colors";
 import { UserName } from "@/components/badges";
 
-const APP_URL = "https://auratracker.it/";
 const BIG: TextStyle = { fontSize: 56, lineHeight: 62, letterSpacing: -2 };
 
 /** «2026-12-24» → «24 dicembre» (il giorno è già in ora italiana). */
@@ -225,6 +226,7 @@ export default function SeasonRecapScreen() {
   const { id = "" } = useLocalSearchParams<{ id: string }>();
   const insets = useSafeAreaInsets();
   const recap = useSeasonRecap(id);
+  const url = useInviteUrl(useCurrentUser().id);
   const seen = useMarkRecapSeen();
   const marked = useRef(false);
 
@@ -257,7 +259,7 @@ export default function SeasonRecapScreen() {
     if (r.friendsCount > 1) parts.push(`${r.friendsRank}° tra ${r.friendsCount} amici`);
     if (tier) parts.push(`fascia ${tier.emoji} ${tier.label}`);
     const text = `${parts.join(", ")}.`;
-    void Share.share(Platform.OS === "ios" ? { message: text, url: APP_URL } : { message: `${text} ${APP_URL}`, title: r.season.name }).catch(() => undefined);
+    void Share.share(Platform.OS === "ios" ? { message: text, url } : { message: `${text} ${url}`, title: r.season.name }).catch(() => undefined);
   };
   slides.push({
     key: "fine",

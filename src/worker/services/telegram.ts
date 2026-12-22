@@ -223,25 +223,32 @@ export function isMilestone(n: number): boolean {
 }
 
 /** Errore non gestito: lo salva e avvisa su Telegram, al massimo una volta ogni 10 minuti. Non lancia mai. */
-export async function recordError(env: TelegramEnv, source: string, err: unknown, now = Date.now()) {
+export async function recordError(
+  env: TelegramEnv,
+  source: string,
+  err: unknown,
+  now = Date.now(),
+  // Gli errori dei telefoni (dalla 2.36.0) hanno titolo e pausa propri: non devono nascondere quelli del Worker.
+  { title = "Errore nel Worker", alertKey = "error_alert_at" }: { title?: string; alertKey?: string } = {},
+) {
   const message = truncate(err instanceof Error ? `${err.name}: ${err.message}` : String(err), 500);
   try {
     await env.DB.batch([
       env.DB.prepare("INSERT INTO monitor_errors (at, source, message) VALUES (?, ?, ?)").bind(now, truncate(source, 200), message),
-      env.DB.prepare("INSERT OR IGNORE INTO monitor_state (key, value) VALUES ('error_alert_at', '0')"),
+      env.DB.prepare("INSERT OR IGNORE INTO monitor_state (key, value) VALUES (?, '0')").bind(alertKey),
     ]);
     if (!telegramEnabled(env)) return;
     // Compare-and-set: con tanti errori insieme parte un avviso solo.
     const claimed = await env.DB.prepare(
-      "UPDATE monitor_state SET value = ?1 WHERE key = 'error_alert_at' AND CAST(value AS INTEGER) <= ?2",
+      "UPDATE monitor_state SET value = ?1 WHERE key = ?3 AND CAST(value AS INTEGER) <= ?2",
     )
-      .bind(String(now), now - ERROR_ALERT_PAUSE)
+      .bind(String(now), now - ERROR_ALERT_PAUSE, alertKey)
       .run();
     if (!claimed.meta.changes) return;
     const lastHour = await count(env.DB, "SELECT COUNT(*) AS n FROM monitor_errors WHERE at > ?", now - HOUR);
     await sendTelegram(
       env,
-      `⚠️ <b>Errore nel Worker</b>\n<code>${escapeHtml(truncate(source, 200))}</code>\n${escapeHtml(message)}\n\nErrori nell'ultima ora: ${lastHour}. Per 10 minuti non ne avviso altri: li trovi con /errori.`,
+      `⚠️ <b>${title}</b>\n<code>${escapeHtml(truncate(source, 200))}</code>\n${escapeHtml(message)}\n\nErrori nell'ultima ora: ${lastHour}. Per 10 minuti non ne avviso altri: li trovi con /errori.`,
     );
   } catch (e) {
     console.error("Monitoraggio: errore non registrato", e);

@@ -20,7 +20,7 @@ export function OverviewTab({ onReports }: { onReports: () => void }) {
   const [sheet, setSheet] = useState<"salute" | "errori" | null>(null);
   if (q.isPending) return <Loading />;
   if (q.isError) return <ErrorBox message={q.error.message} onRetry={() => void q.refetch()} />;
-  const { stats: s, week, health: h, errors, version } = q.data;
+  const { stats: s, week, health: h, errors, version, appVersions } = q.data;
   const now = Date.now();
   const cronOk = h.cronLastRun !== null && now - h.cronLastRun <= 15 * 60_000;
   const ok = h.problems.length === 0;
@@ -108,6 +108,9 @@ export function OverviewTab({ onReports }: { onReports: () => void }) {
           <Fact icon="📲" label="Telefoni con le push">{s.pushDevices}</Fact>
         </RowList>
         <Note style={{ alignItems: "center" }}>Webapp e server alla versione {version}</Note>
+        {appVersions?.length ? (
+          <Note style={{ alignItems: "center" }}>App in uso negli ultimi 30 giorni: {appVersions.map((v) => `${v.version} (${v.users})`).join(", ")}</Note>
+        ) : null}
       </Section>
 
       <Sheet visible={sheet === "salute"} title="Salute" onClose={() => setSheet(null)}>

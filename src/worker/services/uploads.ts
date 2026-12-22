@@ -1,5 +1,6 @@
 /** Caricamento immagini su R2: controlli di tipo sui byte reali, chiavi non indovinabili. */
 import { ApiError } from "../lib/errors";
+import { cleanVideo, VideoFormatError } from "./videoClean";
 
 export const MAX_UPLOAD_BYTES = 5 * 1024 * 1024;
 /** Video: caricati così come sono (niente ricompressione nel browser), quindi limite più alto. */
@@ -70,21 +71,29 @@ export async function putVideoStream(bucket: R2Bucket, req: Request, keyFor: (ex
 
   const key = keyFor(type.ext);
   const { readable, writable } = new FixedLengthStream(len);
-  const writer = writable.getWriter();
   const pump = (async () => {
+    const writer = writable.getWriter();
     for (const c of first) await writer.write(c);
-    for (;;) {
-      const { value, done } = await reader.read();
-      if (done) break;
-      await writer.write(value);
-    }
-    await writer.close();
+    writer.releaseLock();
+    reader.releaseLock();
+    // il resto passa senza toccare il JavaScript: poca CPU anche con 50 MB
+    await req.body!.pipeTo(writable);
   })();
   try {
     await Promise.all([bucket.put(key, readable, { httpMetadata: { contentType: type.mime }, customMetadata: { uploader: userId } }), pump]);
   } catch {
-    await writer.abort().catch(() => {});
+    await writable.abort().catch(() => {});
     throw new ApiError("VALIDATION", "Caricamento del video interrotto o incompleto. Riprova.");
+  }
+  // Via la posizione GPS e gli altri metadati (dalla 2.36.0). Se non ci si riesce il video non si pubblica.
+  if (type.ext !== "webm") {
+    try {
+      await cleanVideo(bucket, key);
+    } catch (err) {
+      await bucket.delete(key);
+      if (err instanceof VideoFormatError) throw new ApiError("VALIDATION", "Non riesco a leggere questo video. Prova con un altro.");
+      throw err;
+    }
   }
   return key;
 }

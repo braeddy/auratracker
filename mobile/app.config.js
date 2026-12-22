@@ -21,6 +21,8 @@ module.exports = ({ config }) => {
     ...config,
     ios: {
       ...config.ios,
+      // Link di auratracker.it che aprono l'app (dalla 0.32.0): come la Push, la firma gratuita non li permette.
+      ...(push === "off" ? {} : { associatedDomains: ["applinks:auratracker.it"] }),
       infoPlist: {
         ...config.ios?.infoPlist,
         NSAppTransportSecurity: { NSAllowsArbitraryLoads: false, NSAllowsLocalNetworking: localNetwork },

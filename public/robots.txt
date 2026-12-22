@@ -10,6 +10,7 @@ Allow: /supporto
 Disallow: /api/
 Disallow: /p/
 Disallow: /u/
+Disallow: /i/
 Disallow: /g/
 Disallow: /nuovo
 Disallow: /notifiche

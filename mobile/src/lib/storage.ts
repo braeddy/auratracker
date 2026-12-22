@@ -18,6 +18,9 @@ function target(key: string): Target | null {
   if (m) return { name: `tutorial-da-vedere-${safe(m[1]!)}`, flag: true };
   m = /^aura:annuncio:(.+)$/.exec(key);
   if (m) return { name: `annuncio-visto-${m[1]!}`, flag: true };
+  // dalla 0.32.0: l'errore che ha chiuso l'app e l'invito aperto prima dell'accesso
+  if (key === "aura:errore") return { name: "errore.json", flag: false };
+  if (key === "aura:invito") return { name: "invito.txt", flag: false };
   return null;
 }
 

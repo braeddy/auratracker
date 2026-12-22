@@ -3,6 +3,7 @@ import { AppShell, GuestOnly, RequireAuth } from "./components/Layout";
 import { AdminPage } from "./pages/AdminPage";
 import { LoginPage, RegisterPage } from "./pages/AuthPages";
 import { ErrorPage } from "./pages/ErrorPage";
+import { InvitePage } from "./pages/InvitePage";
 import { ChangeUsernamePage } from "./pages/ChangeUsernamePage";
 import { DeleteAccountPage } from "./pages/DeleteAccountPage";
 import { AccountEmailPage, ChangePasswordPage, ConfirmEmailPage, ForgotPasswordPage, ResetPasswordPage } from "./pages/PasswordPages";
@@ -63,6 +64,8 @@ export const router = createBrowserRouter([
       { path: "/privacy", element: <PrivacyPage /> },
       // pubblici anche i termini d'uso (dalla 2.16.0)
       { path: "/termini", element: <TermsPage /> },
+      // il link d'invito (dalla 2.36.0)
+      { path: "/i/:code", element: <InvitePage /> },
       // e la pagina di supporto, l'«URL di supporto» dell'App Store (dalla 2.25.0)
       { path: "/supporto", element: <SupportPage /> },
       {

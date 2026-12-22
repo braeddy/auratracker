@@ -1,6 +1,7 @@
 import type { Context } from "hono";
 import { deleteCookie, getCookie, setCookie } from "hono/cookie";
 import { randomHex, sha256Hex } from "./crypto";
+import { appVersionLabel } from "./app-config";
 import { romeDay } from "./days";
 import type { SessionUser } from "../types";
 import { toUserPublic, type UserRow } from "../types";
@@ -36,10 +37,10 @@ export function bearerToken(c: Context): string | null {
   return m ? m[1]! : null;
 }
 
-/** Ultimo accesso (dalla 2.32.1) e giorno di attività (dalla 2.33.0). */
-function seenStatements(db: D1Database, userId: string, now: number) {
+/** Ultimo accesso (dalla 2.32.1), giorno di attività (dalla 2.33.0) e versione dell'app (dalla 2.36.0; dal sito non cambia). */
+function seenStatements(db: D1Database, userId: string, now: number, appVersion: string | null) {
   return [
-    db.prepare("UPDATE users SET last_seen_at = ? WHERE id = ?").bind(now, userId),
+    db.prepare("UPDATE users SET last_seen_at = ?, app_version = COALESCE(?, app_version) WHERE id = ?").bind(now, appVersion, userId),
     db.prepare("INSERT OR IGNORE INTO user_days (user_id, day) VALUES (?, ?)").bind(userId, romeDay(now)),
   ];
 }
@@ -51,7 +52,7 @@ export async function createSession<E extends { Bindings: Env }>(c: Context<E>, 
   const expiresAt = now + SESSION_TTL_MS;
   await c.env.DB.batch([
     c.env.DB.prepare("INSERT INTO sessions (id, user_id, created_at, expires_at) VALUES (?, ?, ?, ?)").bind(await sha256Hex(token), userId, now, expiresAt),
-    ...seenStatements(c.env.DB, userId, now),
+    ...seenStatements(c.env.DB, userId, now, appVersionLabel(c)),
   ]);
   if (!asToken) setCookie(c, SESSION_COOKIE, token, { ...cookieOptions(c), expires: new Date(expiresAt) });
   return token;
@@ -85,7 +86,7 @@ export async function loadSession<E extends { Bindings: Env }>(c: Context<E>): P
   // Ultimo accesso per la dashboard admin (dalla 2.32.1): ogni richiesta con la sessione valida conta.
   // Dalla 2.33.0 anche il giorno in user_days (attivi di ogni giorno e ritorno dopo l'iscrizione).
   if (row.last_seen_at == null || now - row.last_seen_at >= LAST_SEEN_EVERY_MS) {
-    await c.env.DB.batch(seenStatements(c.env.DB, row.id, now));
+    await c.env.DB.batch(seenStatements(c.env.DB, row.id, now, appVersionLabel(c)));
   }
   return { ...toUserPublic(row), sessionId: id };
 }

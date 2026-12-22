@@ -3,6 +3,9 @@ import { ApiError } from "../lib/errors";
 import { VISIBLE_SQL } from "../services/posts";
 import { hitLimit } from "../lib/ratelimit";
 import { KEY_RE, MAX_PENDING_UPLOADS, putImage, putVideoStream, readImage } from "../services/uploads";
+import { checkPhoto, type PhotoCheck } from "../services/photoCheck";
+import { isReportedMedia } from "../services/reports";
+import { isAdmin } from "../services/team";
 import type { AppEnv } from "../types";
 
 /** POST /api/uploads → foto (multipart) o video (corpo grezzo video/*) per un nuovo post, da indicare poi in imageKey. */
@@ -16,17 +19,19 @@ uploadRoutes.post("/", async (c) => {
   if ((pending?.n ?? 0) >= MAX_PENDING_UPLOADS) throw new ApiError("RATE_LIMITED", "Hai caricato troppe foto senza pubblicarle. Riprova più tardi.");
   if (await hitLimit(c.env.DB, `upload:${me.id}`, 60, 60 * 60 * 1000)) throw new ApiError("RATE_LIMITED");
   let key: string;
+  let check: PhotoCheck = { state: null, reason: null };
   if ((c.req.header("content-type") ?? "").startsWith("video/")) {
     // Video: corpo grezzo, in streaming.
     key = await putVideoStream(c.env.BUCKET, c.req.raw, (ext) => `posts/${me.id}/${crypto.randomUUID()}.${ext}`, me.id);
   } else {
     const img = await readImage(c.req.raw);
+    check = await checkPhoto(c.env, img);
     key = `posts/${me.id}/${crypto.randomUUID()}.${img.ext}`;
     await putImage(c.env.BUCKET, key, img, me.id);
   }
   // Le chiavi sono posts/<chi carica>/<uuid>.<ext> (quelle vecchie dei gruppi restano posts/<gruppo>/…).
-  await c.env.DB.prepare("INSERT INTO uploads (key, user_id, kind, created_at) VALUES (?, ?, 'post', ?)")
-    .bind(key, me.id, Date.now())
+  await c.env.DB.prepare("INSERT INTO uploads (key, user_id, kind, created_at, to_clean, check_state, check_reason) VALUES (?, ?, 'post', ?, 0, ?, ?)")
+    .bind(key, me.id, Date.now(), check.state, check.reason)
     .run();
   return c.json({ key, url: `/api/files/${key}` }, 201);
 });
@@ -69,7 +74,9 @@ fileRoutes.get("/*", async (c) => {
         `SELECT 1 FROM feed_post_media m JOIN feed_posts p ON p.id = m.post_id WHERE m.media_key = ?2 AND ${VISIBLE_SQL}`,
       )
         .bind(me, key)
-        .first());
+        .first()) ||
+      // il team vede le foto dei post segnalati, per poter decidere (dalla 2.36.0)
+      ((await isAdmin(c.env, c.env.DB, c.get("user"))) && (await isReportedMedia(c.env.DB, key)));
     if (!ok) throw new ApiError("FORBIDDEN", "Non puoi vedere questo file.");
     rememberAllowed(memo, now);
   }

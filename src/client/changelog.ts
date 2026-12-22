@@ -1,6 +1,17 @@
 /** Novità dell'app, dalla più recente. Aggiornare insieme alla "version" in package.json. */
 export const CHANGELOG: Array<{ version: string; date: string; items: string[] }> = [
   {
+    version: "2.36.0",
+    date: "2026-12-22",
+    items: [
+      "📍 I video perdono i metadati nascosti quando li pubblichi: nel file non restano la posizione GPS né il modello del telefono. Ripuliamo un po' alla volta anche quelli già pubblicati.",
+      "🛡️ Le foto passano da un controllo automatico prima di uscire: quelle chiaramente esplicite (nudità o violenza) non si caricano, quelle dubbie le guarda il team.",
+      "🚩 Dashboard admin: nelle segnalazioni ora si vedono le foto del post e si può togliere la foto profilo segnalata dal controllo automatico.",
+      "🔗 In Amici «Invita un amico» manda il tuo link personale: chi lo apre ti trova subito e ti aggiunge con un tocco.",
+      "🧯 Se qualcosa si rompe il team riceve l'errore da solo, senza sapere a chi è successo. Nella pagina d'errore c'è «Ricarica».",
+    ],
+  },
+  {
     version: "2.35.0",
     date: "2026-12-22",
     items: [

@@ -4,6 +4,7 @@
 interface __BaseEnv_Env {
 	BUCKET: R2Bucket;
 	DB: D1Database;
+	AI: Ai;
 	VAPID_PRIVATE_KEY: string;
 }
 declare namespace Cloudflare {

@@ -4,6 +4,7 @@
  */
 import { compareAura } from "../../shared/aura";
 import { REPORT_REASONS, type ReportReason } from "../../shared/schemas";
+import { isOlderVersion } from "../../shared/version";
 import type {
   AdminActiveDay,
   AdminActiveUser,
@@ -214,6 +215,17 @@ function problemsOf(h: Omit<AdminHealth, "problems">, now: number): string[] {
 export async function errorsData(db: D1Database, limit = 10): Promise<AdminErrorEntry[]> {
   const { results } = await db.prepare("SELECT at, source, message FROM monitor_errors ORDER BY at DESC LIMIT ?").bind(limit).all<AdminErrorEntry>();
   return results;
+}
+
+/** Versioni dell'app usate negli ultimi 30 giorni (dalla 2.36.0): dice quando si può alzare APP_MIN_VERSION. */
+export async function appVersionsData(db: D1Database, now = Date.now()): Promise<{ version: string; users: number }[]> {
+  const { results } = await db
+    .prepare("SELECT app_version AS version, COUNT(*) AS users FROM users WHERE app_version IS NOT NULL AND last_seen_at > ? GROUP BY app_version")
+    .bind(now - 30 * DAY)
+    .all<{ version: string; users: number }>();
+  // Prima le più nuove; con la stessa versione, iOS e Android vicini.
+  const num = (v: string) => v.split(" ")[1] ?? "";
+  return results.sort((a, b) => (isOlderVersion(num(a.version), num(b.version)) ? 1 : isOlderVersion(num(b.version), num(a.version)) ? -1 : a.version.localeCompare(b.version)));
 }
 
 // --- Andamento, attività, ricerca ------------------------------------------

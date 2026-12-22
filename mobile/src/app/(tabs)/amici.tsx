@@ -1,26 +1,26 @@
 import { joinNames } from "@shared/people";
-import type { FriendStatus, FriendSuggestion, UserPublic } from "@shared/types";
+import type { FriendSuggestion } from "@shared/types";
 import { useEffect, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { Alert, Platform, Pressable, ScrollView, Share, TextInput, View, type ScrollViewInstance } from "react-native";
+import { Platform, Pressable, ScrollView, Share, TextInput, View, type ScrollViewInstance } from "react-native";
 import { useScrollToTop } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { FriendAction } from "@/components/friend-action";
 import { FriendRow, RowList } from "@/components/friend-row";
 import { CloseIcon } from "@/components/icons";
 import { showToast } from "@/components/toast";
 import { EmptyState, ErrorBox, Section, Spinner, TOP_BAR_HEIGHT, TopBar, Txt, useTabBarSpace } from "@/components/ui";
 import { useCurrentUser } from "@/lib/auth";
-import { friendKeys, readHiddenSuggestions, saveHiddenSuggestions, useFriendAction, useFriends, useFriendSuggestions, useUserSearch } from "@common/friends";
+import { friendKeys, readHiddenSuggestions, saveHiddenSuggestions, useFriends, useFriendSuggestions, useUserSearch } from "@common/friends";
+import { inviteText, useInviteUrl } from "@common/invites";
 import { onTabRefresh } from "@/lib/home-refresh";
 import { usePullRefresh } from "@/lib/use-pull-refresh";
 import { font, useColors } from "@/theme/colors";
 
-/** L'indirizzo principale: si condivide sempre questo (APP_URL della webapp). */
-const APP_URL = "https://auratracker.it/";
 const SHOWN_AT_FIRST = 5;
 
 /**
- * Amici (FriendsPage della webapp): ricerca per nome o @username, «Condividi il link dell'app», richieste ricevute,
+ * Amici (FriendsPage della webapp): ricerca per nome o @username, «Invita un amico», richieste ricevute,
  * «Persone che potresti conoscere», i tuoi amici e le richieste inviate. Durante la ricerca solo i risultati.
  * Tirando giù si aggiorna tutto (amici, richieste, suggeriti e risultati della ricerca), come la Home.
  */
@@ -105,7 +105,7 @@ export default function FriendsScreen() {
             {search.data && search.data.length > 0 ? (
               <RowList>
                 {search.data.map((r) => (
-                  <FriendRow key={r.user.id} user={r.user} action={<ActionButton user={r.user} status={r.status} />} />
+                  <FriendRow key={r.user.id} user={r.user} action={<FriendAction user={r.user} status={r.status} />} />
                 ))}
               </RowList>
             ) : null}
@@ -118,7 +118,7 @@ export default function FriendsScreen() {
               <Section title={`Richieste ricevute · ${friends.data.incoming.length}`}>
                 <RowList>
                   {friends.data.incoming.map((u) => (
-                    <FriendRow key={u.id} user={u} action={<ActionButton user={u} status="incoming" />} />
+                    <FriendRow key={u.id} user={u} action={<FriendAction user={u} status="incoming" />} />
                   ))}
                 </RowList>
               </Section>
@@ -133,7 +133,7 @@ export default function FriendsScreen() {
                 ) : (
                   <RowList>
                     {friends.data.friends.map((u) => (
-                      <FriendRow key={u.id} user={u} action={<ActionButton user={u} status="friends" />} />
+                      <FriendRow key={u.id} user={u} action={<FriendAction user={u} status="friends" />} />
                     ))}
                   </RowList>
                 )}
@@ -143,7 +143,7 @@ export default function FriendsScreen() {
               <Section title="Richieste inviate">
                 <RowList>
                   {friends.data.outgoing.map((u) => (
-                    <FriendRow key={u.id} user={u} action={<ActionButton user={u} status="outgoing" />} />
+                    <FriendRow key={u.id} user={u} action={<FriendAction user={u} status="outgoing" />} />
                   ))}
                 </RowList>
               </Section>
@@ -153,70 +153,6 @@ export default function FriendsScreen() {
       </ScrollView>
       <TopBar title="Amici" titleInBar scrolled={scrolled} />
     </View>
-  );
-}
-
-/** Il pulsante a destra della riga, secondo lo stato dell'amicizia (come ActionButton della webapp). */
-function ActionButton({ user, status }: { user: UserPublic; status: FriendStatus }) {
-  const c = useColors();
-  const act = useFriendAction();
-  const busy = act.isPending;
-  const run = (action: "add" | "remove", message: string) =>
-    act.mutate({ userId: user.id, action }, { onSuccess: () => showToast({ message }), onError: (e) => showToast({ message: e.message }) });
-
-  if (status === "friends")
-    return (
-      <Pill
-        label="Rimuovi"
-        color={c.badInk}
-        disabled={busy}
-        onPress={() =>
-          Alert.alert(`Rimuovere ${user.displayName} dagli amici?`, undefined, [
-            { text: "Annulla", style: "cancel" },
-            { text: "Rimuovi", style: "destructive", onPress: () => run("remove", "Amico rimosso") },
-          ])
-        }
-      />
-    );
-  if (status === "outgoing") return <Pill label="Inviata · Annulla" color={c.muted} background={c.inkSoft} disabled={busy} onPress={() => run("remove", "Richiesta annullata")} />;
-  if (status === "incoming")
-    return (
-      <View style={{ flexDirection: "row", gap: 4 }}>
-        <Pressable
-          onPress={() => run("remove", "Richiesta rifiutata")}
-          disabled={busy}
-          accessibilityRole="button"
-          accessibilityLabel={`Rifiuta ${user.displayName}`}
-          style={({ pressed }) => ({ width: 44, height: 44, borderRadius: 22, alignItems: "center", justifyContent: "center", backgroundColor: pressed ? c.fill : "transparent", opacity: busy ? 0.5 : 1 })}
-        >
-          <CloseIcon size={20} color={c.muted} />
-        </Pressable>
-        <Pill label="Accetta" color="#fff" background={c.brand} disabled={busy} onPress={() => run("add", `Ora tu e ${user.displayName.split(" ")[0]} siete amici`)} />
-      </View>
-    );
-  return <Pill label="Aggiungi" color="#fff" background={c.brand} disabled={busy} onPress={() => run("add", "Richiesta inviata")} />;
-}
-
-function Pill({ label, color, background, disabled, onPress }: { label: string; color: string; background?: string; disabled?: boolean; onPress: () => void }) {
-  const c = useColors();
-  return (
-    <Pressable
-      onPress={onPress}
-      disabled={disabled}
-      accessibilityRole="button"
-      style={({ pressed }) => ({
-        minHeight: 44,
-        borderRadius: 22,
-        paddingHorizontal: 16,
-        alignItems: "center",
-        justifyContent: "center",
-        backgroundColor: background ?? (pressed ? c.badSoft : "transparent"),
-        opacity: disabled ? 0.5 : 1,
-        transform: [{ scale: pressed ? 0.95 : 1 }],
-      })}
-    >
-      <Txt style={{ color, fontSize: 15, fontWeight: "600" }}>{label}</Txt>
-    </Pressable>
   );
 }
 
@@ -260,7 +196,7 @@ function Suggestions() {
                 >
                   <CloseIcon size={18} color={c.muted} />
                 </Pressable>
-                <ActionButton user={s.user} status="none" />
+                <FriendAction user={s.user} status="none" />
               </View>
             }
           />
@@ -275,14 +211,15 @@ function Suggestions() {
   );
 }
 
-/** Riga «Condividi il link dell'app» (ShareAppRow della webapp), con il foglio di condivisione del telefono. */
+/** Riga «Invita un amico» (ShareAppRow della webapp), con il foglio di condivisione del telefono. */
 function ShareAppRow() {
   const c = useColors();
   const me = useCurrentUser();
-  const text = `Vieni su AuraTracker, il gioco dell'aura tra amici ✨ Cercami come @${me.username}.`;
+  const url = useInviteUrl(me.id);
+  const text = inviteText(me.username);
   const share = () =>
     // su iPhone il link va a parte (anteprima nel foglio), su Android sta nel messaggio
-    Share.share(Platform.OS === "ios" ? { message: text, url: APP_URL } : { message: `${text} ${APP_URL}`, title: "AuraTracker" }).catch(() =>
+    Share.share(Platform.OS === "ios" ? { message: text, url } : { message: `${text} ${url}`, title: "AuraTracker" }).catch(() =>
       showToast({ message: "Non riesco a condividere il link. Riprova." }),
     );
   return (
@@ -295,8 +232,8 @@ function ShareAppRow() {
         <Txt style={{ fontSize: 22 }}>📣</Txt>
       </View>
       <View style={{ flex: 1 }}>
-        <Txt style={{ fontSize: 16, fontWeight: "600" }}>Condividi il link dell'app</Txt>
-        <Txt style={{ fontSize: 14, color: c.muted }}>Chi non è ancora su AuraTracker lo trova qui</Txt>
+        <Txt style={{ fontSize: 16, fontWeight: "600" }}>Invita un amico</Txt>
+        <Txt style={{ fontSize: 14, color: c.muted }}>Con il tuo link ti aggiungono subito</Txt>
       </View>
     </Pressable>
   );

@@ -5,6 +5,7 @@ import { RouterProvider } from "react-router";
 import { ApiError, onUnauthorized } from "../common/http";
 import { configureStorage } from "../common/storage";
 import { meKey } from "./api/auth";
+import { watchErrors } from "./lib/errors";
 import { startViewportFix } from "./lib/viewport";
 import { registerServiceWorker } from "./pwa";
 import { router } from "./router";
@@ -18,6 +19,8 @@ try {
 } catch {
   // localStorage vietato (alcune navigazioni private): restano in memoria finché la pagina è aperta
 }
+
+watchErrors();
 
 const queryClient = new QueryClient({
   defaultOptions: {

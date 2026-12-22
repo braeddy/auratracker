@@ -5,11 +5,13 @@ import { ApiError } from "../lib/errors";
 import { toUserPublic, type UserRow } from "../types";
 import { deleteAccount } from "./accountDelete";
 import { logAdminAction } from "./adminLog";
+import { replaceAvatar } from "./avatar";
 import { removeContribution } from "./contributions";
 import { blockDirection } from "./friends";
 import { deletePost } from "./postDelete";
 import { requireVisiblePost } from "./posts";
 import { escapeHtml, sendTelegram } from "./telegram";
+import { mediaTypeOfKey } from "./uploads";
 
 /**
  * Segnalazioni (dalla 2.16.0; le chiedono Apple, regola 1.2, e Google per i contenuti degli utenti).
@@ -110,8 +112,57 @@ export async function createReport(
   return true;
 }
 
+/**
+ * Segnalazione aperta dal controllo automatico delle foto (dalla 2.36.0): senza `reporter_id`, con `media_key`. Per la
+ * foto profilo è una segnalazione della persona e «Togli» toglie solo la foto. Una sola aperta per contenuto.
+ */
+export async function createAutoReport(
+  env: Env,
+  target: { kind: "post"; postId: string } | { kind: "avatar"; userId: string },
+  photo: { key: string; reason: ReportReason; explicit: boolean },
+  waitUntil: (p: Promise<unknown>) => void,
+): Promise<boolean> {
+  const db = env.DB;
+  const row = await (target.kind === "post"
+    ? db.prepare("SELECT p.body, u.id, u.display_name, u.username FROM feed_posts p JOIN users u ON u.id = p.author_id WHERE p.id = ?").bind(target.postId)
+    : db.prepare("SELECT '' AS body, id, display_name, username FROM users WHERE id = ?").bind(target.userId)
+  ).first<{ body: string; id: string; display_name: string; username: string }>();
+  if (!row) return false;
+  const kind = target.kind === "post" ? "post" : "user";
+  const targetId = target.kind === "post" ? target.postId : target.userId;
+  const snapshot = target.kind === "post" ? clip([row.body, "[con foto o video]"].filter(Boolean).join(" ")) : "[foto profilo]";
+  const note = photo.explicit ? "Sembra esplicita: era già uscita quando il controllo ci è riuscito." : "Il controllo automatico non è sicuro: guardala tu.";
+  // una sola istruzione: due controlli insieme sulla stessa foto non aprono due segnalazioni
+  const done = await db
+    .prepare(
+      `INSERT INTO reports (id, reporter_id, kind, target_id, target_user_id, reason, note, snapshot, created_at, media_key)
+       SELECT ?1, NULL, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9
+        WHERE NOT EXISTS (SELECT 1 FROM reports WHERE kind = ?2 AND target_id = ?3 AND media_key IS NOT NULL AND (?2 = 'post' OR media_key = ?9) AND status = 'open')`,
+    )
+    .bind(crypto.randomUUID(), kind, targetId, row.id, photo.reason, note, snapshot, Date.now(), photo.key)
+    .run();
+  if (!done.meta.changes) return false;
+  const what = `${target.kind === "post" ? "una foto nel post" : "la foto profilo"} di ${row.display_name} (@${row.username})`;
+  const text = `🤖 <b>Foto da controllare</b>\n${escapeHtml(what)}\nMotivo: ${escapeHtml(REPORT_REASONS[photo.reason])}\n${escapeHtml(note)}\n\nDecidi dalla dashboard admin → Segnalazioni.`;
+  waitUntil(sendTelegram(env, text).catch((err) => console.error("Telegram: avviso foto fallito", err)));
+  return true;
+}
+
+/** Vero se la foto sta in un post con una segnalazione aperta: il team la deve vedere anche se non è tra gli amici. */
+export async function isReportedMedia(db: D1Database, key: string): Promise<boolean> {
+  return !!(await db
+    .prepare(
+      `SELECT 1 FROM reports r WHERE r.status = 'open' AND r.kind = 'post' AND r.target_id IN (
+         SELECT id FROM feed_posts WHERE image_key = ?1 UNION SELECT post_id FROM feed_post_media WHERE media_key = ?1)`,
+    )
+    .bind(key)
+    .first());
+}
+
 interface ReportRow {
   id: string;
+  media_key: string | null;
+  post_media: string | null;
   kind: "post" | "comment" | "user";
   vote_post_id: string | null;
   vote_exists: number;
@@ -137,11 +188,13 @@ interface ReportRow {
   same_target: number;
 }
 
+const autoAvatar = (r: { kind: string; media_key: string | null }) => r.kind === "user" && r.media_key !== null;
+
 /** Le segnalazioni aperte (dalla più vecchia) o quelle già decise (dalla più recente), al massimo 100. */
 export async function listReports(db: D1Database, open: boolean): Promise<AdminReport[]> {
   const { results } = await db
     .prepare(
-      `SELECT r.id, r.kind, r.vote_post_id, r.target_id, r.reason, r.note, r.snapshot, r.status, r.created_at, r.resolved_at, r.resolved_by,
+      `SELECT r.id, r.kind, r.vote_post_id, r.media_key, r.target_id, r.reason, r.note, r.snapshot, r.status, r.created_at, r.resolved_at, r.resolved_by,
               ru.id AS r_id, ru.username AS r_username, ru.display_name AS r_display_name, ru.avatar_key AS r_avatar_key, ru.verified_at AS r_verified_at,
               tu.id AS t_id, tu.username AS t_username, tu.display_name AS t_display_name, tu.avatar_key AS t_avatar_key, tu.verified_at AS t_verified_at,
               CASE r.kind
@@ -150,7 +203,12 @@ export async function listReports(db: D1Database, open: boolean): Promise<AdminR
                 ELSE (SELECT p.id FROM feed_posts p WHERE p.id = r.vote_post_id)
               END AS post_id,
               EXISTS (SELECT 1 FROM feed_votes v WHERE v.post_id = r.vote_post_id AND v.user_id = r.target_id AND v.value <> '0') AS vote_exists,
-              (SELECT COUNT(*) FROM reports o WHERE o.kind = r.kind AND o.target_id = r.target_id AND o.vote_post_id IS r.vote_post_id AND o.status = 'open') AS same_target
+              CASE WHEN r.kind = 'post' AND r.status = 'open' THEN (
+                SELECT json_group_array(k) FROM (
+                  SELECT p.image_key AS k, 0 AS pos FROM feed_posts p WHERE p.id = r.target_id AND p.image_key IS NOT NULL
+                  UNION ALL SELECT m.media_key, m.position FROM feed_post_media m WHERE m.post_id = r.target_id ORDER BY pos))
+              END AS post_media,
+              (SELECT COUNT(*) FROM reports o WHERE o.kind = r.kind AND o.target_id = r.target_id AND o.vote_post_id IS r.vote_post_id AND (o.kind = 'post' OR o.media_key IS r.media_key) AND o.status = 'open') AS same_target
          FROM reports r
          LEFT JOIN users ru ON ru.id = r.reporter_id
          LEFT JOIN users tu ON tu.id = r.target_user_id
@@ -166,7 +224,7 @@ export async function listReports(db: D1Database, open: boolean): Promise<AdminR
     kind: r.vote_post_id ? "vote" : r.kind,
     targetId: r.target_id,
     postId: r.post_id,
-    exists: r.vote_post_id ? r.vote_exists === 1 : r.kind === "user" ? r.t_id !== null : r.post_id !== null,
+    exists: autoAvatar(r) ? r.t_avatar_key === r.media_key : r.vote_post_id ? r.vote_exists === 1 : r.kind === "user" ? r.t_id !== null : r.post_id !== null,
     reason: r.reason,
     reasonLabel: REPORT_REASONS[r.reason as ReportReason] ?? r.reason,
     note: r.note,
@@ -178,6 +236,13 @@ export async function listReports(db: D1Database, open: boolean): Promise<AdminR
     reporter: user(r.r_id, r.r_username, r.r_display_name, r.r_avatar_key, r.r_verified_at),
     targetUser: user(r.t_id, r.t_username, r.t_display_name, r.t_avatar_key, r.t_verified_at),
     sameTarget: r.same_target,
+    auto: r.media_key !== null,
+    media: (autoAvatar(r)
+      ? r.status === "open" && r.t_avatar_key === r.media_key
+        ? [r.media_key!]
+        : []
+      : (JSON.parse(r.post_media ?? "[]") as string[])
+    ).map((k) => ({ url: `/api/files/${k}`, type: mediaTypeOfKey(k)! })),
   }));
 }
 
@@ -200,7 +265,7 @@ export async function resolveReport(
   const db = env.DB;
   const report = await db
     .prepare(
-      `SELECT r.id, r.kind, r.target_id, r.target_user_id, r.vote_post_id, r.status, r.reason, u.username AS t_username, u.display_name AS t_display_name
+      `SELECT r.id, r.kind, r.target_id, r.target_user_id, r.vote_post_id, r.media_key, r.status, r.reason, u.username AS t_username, u.display_name AS t_display_name
          FROM reports r LEFT JOIN users u ON u.id = r.target_user_id WHERE r.id = ?`,
     )
     .bind(reportId)
@@ -210,6 +275,7 @@ export async function resolveReport(
       target_id: string;
       target_user_id: string | null;
       vote_post_id: string | null;
+      media_key: string | null;
       status: string;
       reason: string;
       t_username: string | null;
@@ -223,6 +289,8 @@ export async function resolveReport(
     if (report.vote_post_id) await removeContribution(db, report.vote_post_id, report.target_id, now);
     else if (report.kind === "post") await deletePost(env, report.target_id, waitUntil);
     else if (report.kind === "comment") await db.prepare("DELETE FROM feed_comments WHERE id = ?").bind(report.target_id).run();
+    // la foto profilo segnalata dal controllo automatico: se intanto l'ha cambiata resta quella nuova
+    else if (autoAvatar(report)) await replaceAvatar(env, report.target_id, null, { onlyIf: report.media_key! });
     else throw new ApiError("VALIDATION", "Una persona non si toglie: puoi eliminare il suo account o ignorare.");
   } else if (action === "delete_account") {
     if (!report.target_user_id) throw new ApiError("VALIDATION", "L'account non c'è più.");
@@ -237,7 +305,7 @@ export async function resolveReport(
     { id: admin.id, name: admin.displayName },
     action === "remove" ? "report_remove" : action === "dismiss" ? "report_dismiss" : "report_delete_account",
     report.target_user_id && report.t_username ? { id: report.target_user_id, name: `${report.t_display_name} (@${report.t_username})` } : null,
-    `${KIND[report.vote_post_id ? "vote" : report.kind]}: ${REPORT_REASONS[report.reason as ReportReason] ?? report.reason}`,
+    `${autoAvatar(report) ? "Foto profilo" : KIND[report.vote_post_id ? "vote" : report.kind]}: ${REPORT_REASONS[report.reason as ReportReason] ?? report.reason}`,
     now,
   );
 
@@ -245,8 +313,8 @@ export async function resolveReport(
   await db
     .prepare(
       `UPDATE reports SET status = ?1, resolved_at = ?2, resolved_by = ?3
-        WHERE status = 'open' AND (id = ?4 OR (kind = ?5 AND target_id = ?6 AND vote_post_id IS ?7) ${action === "delete_account" ? "OR target_user_id = ?8" : ""})`,
+        WHERE status = 'open' AND (id = ?4 OR (kind = ?5 AND target_id = ?6 AND vote_post_id IS ?7 AND (kind = 'post' OR media_key IS ?8)) ${action === "delete_account" ? "OR target_user_id = ?9" : ""})`,
     )
-    .bind(status, now, admin.displayName, report.id, report.kind, report.target_id, report.vote_post_id, ...(action === "delete_account" ? [report.target_user_id] : []))
+    .bind(status, now, admin.displayName, report.id, report.kind, report.target_id, report.vote_post_id, report.media_key, ...(action === "delete_account" ? [report.target_user_id] : []))
     .run();
 }

@@ -1,54 +1,12 @@
 import { useEffect, useState } from "react";
 import { joinNames } from "../../shared/people";
-import type { FriendStatus, FriendSuggestion, UserPublic } from "../../shared/types";
-import { readHiddenSuggestions, saveHiddenSuggestions, useFriendAction, useFriends, useFriendSuggestions, useUserSearch } from "../../common/friends";
+import type { FriendSuggestion } from "../../shared/types";
+import { readHiddenSuggestions, saveHiddenSuggestions, useFriends, useFriendSuggestions, useUserSearch } from "../../common/friends";
 import { FriendRow } from "../components/FriendRow";
 import { CloseIcon } from "../components/icons";
+import { FriendAction } from "../components/FriendAction";
 import { ShareAppRow } from "../components/ShareApp";
 import { EmptyState, ErrorBox, Page, RowList, Section, Spinner, TopBar, cx, inputClass, noAutofill } from "../components/ui";
-import { useToast } from "../lib/toast";
-
-function ActionButton({ user, status }: { user: UserPublic; status: FriendStatus }) {
-  const act = useFriendAction();
-  const toast = useToast();
-  const busy = act.isPending;
-  const run = (action: "add" | "remove", message?: string) =>
-    act.mutate({ userId: user.id, action }, { onSuccess: () => message && toast({ message }), onError: (e) => toast({ message: e.message }) });
-  const base = "inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-full px-4 text-[0.9375rem] font-semibold transition active:scale-95 disabled:opacity-50";
-
-  if (status === "friends")
-    return (
-      <button
-        disabled={busy}
-        className={cx(base, "text-bad-ink active:bg-bad-soft")}
-        onClick={() => confirm(`Rimuovere ${user.displayName} dagli amici?`) && run("remove", "Amico rimosso")}
-      >
-        Rimuovi
-      </button>
-    );
-  if (status === "outgoing")
-    return (
-      <button disabled={busy} className={cx(base, "bg-ink/[.07] text-muted")} onClick={() => run("remove", "Richiesta annullata")}>
-        Inviata · Annulla
-      </button>
-    );
-  if (status === "incoming")
-    return (
-      <span className="flex shrink-0 gap-1">
-        <button disabled={busy} aria-label={`Rifiuta ${user.displayName}`} className={cx(base, "px-3 text-muted active:bg-fill")} onClick={() => run("remove", "Richiesta rifiutata")}>
-          <CloseIcon className="size-5" />
-        </button>
-        <button disabled={busy} className={cx(base, "bg-brand text-white")} onClick={() => run("add", `Ora tu e ${user.displayName.split(" ")[0]} siete amici`)}>
-          Accetta
-        </button>
-      </span>
-    );
-  return (
-    <button disabled={busy} className={cx(base, "bg-brand text-white")} onClick={() => run("add", "Richiesta inviata")}>
-      Aggiungi
-    </button>
-  );
-}
 
 const SHOWN_AT_FIRST = 5;
 
@@ -91,7 +49,7 @@ function Suggestions() {
                 >
                   <CloseIcon className="size-[1.125rem]" />
                 </button>
-                <ActionButton user={s.user} status="none" />
+                <FriendAction user={s.user} status="none" />
               </span>
             }
           />
@@ -149,7 +107,7 @@ export function FriendsPage() {
         {!searching && (
           <Section>
             <RowList>
-              <ShareAppRow detail="Chi non è ancora su AuraTracker lo trova qui" />
+              <ShareAppRow detail="Con il tuo link ti aggiungono subito" />
             </RowList>
           </Section>
         )}
@@ -162,7 +120,7 @@ export function FriendsPage() {
             {search.data && search.data.length > 0 && (
               <div className="divide-y divide-line overflow-hidden rounded-2xl bg-card">
                 {search.data.map((r) => (
-                  <FriendRow key={r.user.id} user={r.user} action={<ActionButton user={r.user} status={r.status} />} />
+                  <FriendRow key={r.user.id} user={r.user} action={<FriendAction user={r.user} status={r.status} />} />
                 ))}
               </div>
             )}
@@ -175,7 +133,7 @@ export function FriendsPage() {
               <Section title={`Richieste ricevute · ${friends.data.incoming.length}`}>
                 <div className="divide-y divide-line overflow-hidden rounded-2xl bg-card">
                   {friends.data.incoming.map((u) => (
-                    <FriendRow key={u.id} user={u} action={<ActionButton user={u} status="incoming" />} />
+                    <FriendRow key={u.id} user={u} action={<FriendAction user={u} status="incoming" />} />
                   ))}
                 </div>
               </Section>
@@ -190,7 +148,7 @@ export function FriendsPage() {
                 ) : (
                   <div className="divide-y divide-line overflow-hidden rounded-2xl bg-card">
                     {friends.data.friends.map((u) => (
-                      <FriendRow key={u.id} user={u} action={<ActionButton user={u} status="friends" />} />
+                      <FriendRow key={u.id} user={u} action={<FriendAction user={u} status="friends" />} />
                     ))}
                   </div>
                 )}
@@ -200,7 +158,7 @@ export function FriendsPage() {
               <Section title="Richieste inviate">
                 <div className="divide-y divide-line overflow-hidden rounded-2xl bg-card">
                   {friends.data.outgoing.map((u) => (
-                    <FriendRow key={u.id} user={u} action={<ActionButton user={u} status="outgoing" />} />
+                    <FriendRow key={u.id} user={u} action={<FriendAction user={u} status="outgoing" />} />
                   ))}
                 </div>
               </Section>

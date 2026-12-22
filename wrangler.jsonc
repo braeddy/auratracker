@@ -11,7 +11,8 @@
     "not_found_handling": "single-page-application",
     // Nessun reindirizzamento (es. /index.html → /): Safari rifiuta le pagine reindirizzate servite dal service worker.
     "html_handling": "none",
-    "run_worker_first": ["/api/*"]
+    // I due file .well-known collegano i link all'app (src/worker/lib/app-config.ts).
+    "run_worker_first": ["/api/*", "/.well-known/apple-app-site-association", "/.well-known/assetlinks.json"]
   },
   "d1_databases": [
     {
@@ -23,6 +24,9 @@
   ],
   // Foto dei post e avatar. Il bucket va creato una volta con: npx wrangler r2 bucket create auratracker-media
   "r2_buckets": [{ "binding": "BUCKET", "bucket_name": "auratracker-media" }],
+  // Workers AI (dalla 2.36.0): controlla che le foto non siano esplicite (src/worker/services/photoCheck.ts).
+  // Non ha una versione locale: anche in sviluppo usa l'account Cloudflare. Nei test è spento (vitest.config.ts).
+  "ai": { "binding": "AI", "remote": true },
   "triggers": {
     // Ogni 5 minuti: aggiunte rimaste indietro, pulizie, push.
     // Alle 7:00 UTC: riepilogo del bot Telegram (DAILY_SUMMARY_CRON in src/worker/services/telegram.ts).
@@ -35,7 +39,17 @@
     // Team e dashboard admin (dalla 2.8.0, pagina /admin): username dell'app che la vedono, separati da virgola, senza @.
     // Con "=" l'username Telegram collegato: dal gruppo quella persona agisce sulla bacheca come nell'app.
     // Vuota = nessuno (la pagina e le sue API rispondono «non trovato» a tutti).
-    "ADMIN_USERNAMES": "Brae=Braeddyy, simo=Simo7772, Pompiere"
+    "ADMIN_USERNAMES": "Brae=Braeddyy, simo=Simo7772, Pompiere",
+    // App mobile (dalla 2.36.0). Sotto APP_MIN_VERSION l'app mostra «Aggiorna l'app» e si ferma: si alza solo quando
+    // le versioni vecchie non funzionano più, e solo dopo che quella nuova è negli store. "0.0.0" = passano tutte.
+    "APP_MIN_VERSION": "0.0.0",
+    // Pagine dell'app negli store. Vuote = il pulsante apre il sito.
+    "APP_STORE_URL": "",
+    "PLAY_STORE_URL": "",
+    // Link di auratracker.it che aprono l'app: Team ID dell'account Apple a pagamento e impronte SHA-256 della firma
+    // Android (separate da virgola: quella di Google Play e quella di caricamento). Non sono segreti. Vuoti = spenti.
+    "APPLE_TEAM_ID": "",
+    "ANDROID_CERT_SHA256": ""
   },
   "observability": { "enabled": true },
   "preview_urls": true

@@ -45,7 +45,7 @@ export default defineConfig({
         // Shell dell'app in cache; navigazioni → index.html (SPA), tranne le API.
         globPatterns: ["**/*.{js,css,html,svg,png,ico}"],
         navigateFallback: "/index.html",
-        navigateFallbackDenylist: [/^\/api\//],
+        navigateFallbackDenylist: [/^\/api\//, /^\/\.well-known\//],
         cleanupOutdatedCaches: true,
         // Notifiche push: gestori "push" e "notificationclick".
         importScripts: ["/push-sw.js"],

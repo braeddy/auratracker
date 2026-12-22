@@ -1,18 +1,27 @@
 import { QueryClient, QueryClientProvider, focusManager } from "@tanstack/react-query";
-import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from "expo-router";
+import { DarkTheme, DefaultTheme, router, Stack, ThemeProvider, usePathname, type ErrorBoundaryProps } from "expo-router";
 import * as SplashScreen from "expo-splash-screen";
 import { useEffect, useState } from "react";
 import { StatusBar } from "expo-status-bar";
 import { AppState, View, useColorScheme } from "react-native";
+import { CrashScreen, UpdateScreen, useRequiredUpdate } from "@/components/fallback-screens";
 import { PushHost } from "@/components/push-host";
 import { ToastHost } from "@/components/toast";
 import { TutorialHost } from "@/components/tutorial";
 import { ApiError } from "@/lib/api";
 import "@/lib/storage";
 import { AuthProvider, useAuth } from "@/lib/auth";
+import { takePendingInvite } from "@/lib/pending-invite";
+import { setErrorScreen, watchErrors } from "@/lib/errors";
 import { brand, useColors, useWall } from "@/theme/colors";
 
 SplashScreen.preventAutoHideAsync();
+watchErrors();
+
+/** Errore nel disegno di una schermata qualsiasi (dalla 0.32.0): expo-router mostra questa al posto dell'app. */
+export function ErrorBoundary({ error, retry }: ErrorBoundaryProps) {
+  return <CrashScreen error={error} retry={() => void retry()} />;
+}
 
 // Dalla 0.18.0: TanStack Query sa quando l'app è in primo piano. In background il polling si ferma
 // (prima continuava a leggere dal database a vuoto) e al ritorno i dati vecchi si aggiornano subito.
@@ -38,12 +47,25 @@ function RootStack() {
   const scheme = useColorScheme();
   const c = useColors();
   const wall = useWall();
+  const update = useRequiredUpdate();
+  const path = usePathname();
+
+  useEffect(() => setErrorScreen(path), [path]);
 
   useEffect(() => {
     if (status !== "loading") SplashScreen.hideAsync();
   }, [status]);
 
+  // Un invito aperto prima dell'accesso (dalla 0.32.0) si riapre appena sei dentro.
+  useEffect(() => {
+    if (status !== "signedIn") return;
+    const code = takePendingInvite();
+    if (code) router.push({ pathname: "/i/[code]", params: { code } });
+  }, [status]);
+
   if (status === "loading") return null;
+  // Versione sotto il minimo del server: solo «Aggiorna l'app».
+  if (update) return <UpdateScreen info={update} />;
   const signedIn = status === "signedIn";
   const theme = scheme === "dark" ? DarkTheme : DefaultTheme;
   // Lo sfondo con le macchie di colore della webapp sta dietro a tutto: le schermate sono trasparenti.
@@ -85,6 +107,9 @@ function RootStack() {
         <Stack.Protected guard={!signedIn}>
           <Stack.Screen name="(auth)" />
         </Stack.Protected>
+        {/* il link d'invito e i link sbagliati: con o senza accesso (dalla 0.32.0) */}
+        <Stack.Screen name="i/[code]" />
+        <Stack.Screen name="+not-found" />
       </Stack>
       {/* gli avvisi in basso (showToast), sopra tutte le schermate */}
       <ToastHost />

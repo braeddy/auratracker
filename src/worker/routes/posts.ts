@@ -6,6 +6,7 @@ import { parse, readJson } from "../lib/validate";
 import { applyContribution } from "../services/contributions";
 import { areFriends, FRIEND_IDS_SQL } from "../services/friends";
 import { consentNeededFrom, consentRequestStmts, friendsToNotify, goLiveStmts, keysAt, settleAwaitingPost, shareStmts, stripMedia } from "../services/mediaConsent";
+import { refuseExplicit, reportDoubtfulPhotos } from "../services/photoCheck";
 import { deletePost } from "../services/postDelete";
 import { seasonExpired } from "../services/season";
 import {
@@ -131,11 +132,12 @@ postRoutes.post("/", async (c) => {
     // Ogni foto (o video) deve essere stata caricata da me e non ancora usata.
     const { results: ups } = await db
       .prepare(
-        `SELECT key FROM uploads WHERE user_id = ?1 AND kind = 'post' AND attached_at IS NULL AND key IN (${mediaKeys.map((_, i) => `?${i + 2}`).join(",")})`,
+        `SELECT key, check_state, check_reason FROM uploads WHERE user_id = ?1 AND kind = 'post' AND attached_at IS NULL AND key IN (${mediaKeys.map((_, i) => `?${i + 2}`).join(",")})`,
       )
       .bind(me.id, ...mediaKeys)
-      .all<{ key: string }>();
+      .all<{ key: string; check_state: string | null; check_reason: string | null }>();
     if (ups.length !== mediaKeys.length) throw new ApiError("VALIDATION", "Immagine non valida.", { imageKey: "Immagine non valida." });
+    refuseExplicit(ups);
   }
 
   // Foto o video su altre persone (dalla 2.23.0): il post aspetta il loro sì e intanto non esce.
@@ -170,6 +172,7 @@ postRoutes.post("/", async (c) => {
     await db.batch(stmts);
     if (value) await applyContribution(db, id, me.id, now);
   }
+  await reportDoubtfulPhotos(c.env, id, mediaKeys, (p) => c.executionCtx.waitUntil(p));
   return c.json({ post: await getPost(db, me.id, id) }, 201);
 });
 

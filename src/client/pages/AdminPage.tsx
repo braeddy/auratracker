@@ -240,6 +240,11 @@ function OverviewTab({ onReports }: { onReports: () => void }) {
 
       <ActionsLog />
 
+      {q.data.appVersions?.length ? (
+        <p className="mb-2 px-1 text-center text-sm text-muted">
+          App in uso negli ultimi 30 giorni: {q.data.appVersions.map((v) => `${v.version} (${v.users})`).join(", ")}
+        </p>
+      ) : null}
       <p className="px-1 text-center text-sm text-muted">
         Versione {q.data.version}
         {q.data.build !== "dev" && ` · build del ${formatDateTime(Date.parse(q.data.build))}`}
@@ -259,6 +264,9 @@ const REMOVE_WHAT: Record<Exclude<AdminReport["kind"], "user">, { label: string;
   comment: { label: "il commento", done: "Commento tolto." },
   vote: { label: "l'aura", done: "Aura tolta: la persona del post torna com'era." },
 };
+
+// foto profilo segnalata dal controllo automatico (dalla 2.36.0)
+const REMOVE_AVATAR = { label: "la foto profilo", done: "Foto profilo tolta." };
 
 function ReportsTab() {
   const [open, setOpen] = useState(true);
@@ -280,7 +288,7 @@ function ReportsTab() {
       {q.isError && <ErrorBox error={q.error} onRetry={() => void q.refetch()} />}
       {!q.isError && q.data?.length === 0 && (
         <EmptyState emoji={open ? "🕊️" : "🗂️"} title={open ? "Nessuna segnalazione da controllare" : "Nessuna segnalazione chiusa"}>
-          {open ? "Quando qualcuno segnala un post, un commento o una persona arriva qui e su Telegram." : undefined}
+          {open ? "Quando qualcuno segnala un post, un commento o una persona, o il controllo automatico ha un dubbio su una foto, arriva qui e su Telegram." : undefined}
         </EmptyState>
       )}
       <div className="space-y-3">
@@ -289,6 +297,32 @@ function ReportsTab() {
         ))}
       </div>
     </>
+  );
+}
+
+/** Le foto del post segnalato (dalla 2.36.0), coperte finché non le si vuole vedere: possono essere brutte. */
+function ReportMedia({ r }: { r: AdminReport }) {
+  const [shown, setShown] = useState(false);
+  if (r.media.length === 0) return null;
+  if (!shown)
+    return (
+      <Button size="sm" variant="secondary" onClick={() => setShown(true)}>
+        👁️ Mostra {r.media.length > 1 ? `foto e video (${r.media.length})` : r.media[0]!.type === "video" ? "il video" : "la foto"}
+      </Button>
+    );
+  return (
+    <div className="space-y-2">
+      {r.media.map((m, i) =>
+        m.type === "video" ? (
+          <video key={m.url} src={m.url} controls playsInline preload="metadata" className="max-h-96 w-full rounded-xl bg-fill" />
+        ) : (
+          <img key={m.url} src={m.url} alt={`Foto segnalata ${i + 1}`} className="max-h-96 w-full rounded-xl bg-fill object-contain" />
+        ),
+      )}
+      <Button size="sm" variant="secondary" onClick={() => setShown(false)}>
+        Nascondi
+      </Button>
+    </div>
   );
 }
 
@@ -302,13 +336,13 @@ function ReportCard({ r }: { r: AdminReport }) {
     if (question && !confirm(question)) return;
     resolve.mutate({ id: r.id, action }, { onSuccess: () => toast({ message: done }) });
   };
-  const removeWhat = r.kind === "user" ? null : REMOVE_WHAT[r.kind];
+  const removeWhat = r.kind !== "user" ? REMOVE_WHAT[r.kind] : r.auto ? REMOVE_AVATAR : null;
   const link = r.kind === "user" ? (r.targetUser ? `/u/${r.targetUser.id}` : null) : r.postId && (r.exists || r.kind === "vote") ? `/p/${r.postId}` : null;
 
   return (
     <Card className="space-y-3 p-4">
       <div className="flex flex-wrap items-center gap-2 text-sm">
-        <span className="rounded-full bg-bad-soft px-2.5 py-0.5 font-bold text-bad-ink">{KIND_LABEL[r.kind]}</span>
+        <span className="rounded-full bg-bad-soft px-2.5 py-0.5 font-bold text-bad-ink">{r.kind === "user" && r.auto ? "Foto profilo" : KIND_LABEL[r.kind]}</span>
         <span className="font-semibold">{r.reasonLabel}</span>
         <span className={cx("ml-auto", late ? "font-bold text-bad-ink" : "text-muted")}>
           {late && "⏰ "}
@@ -332,7 +366,8 @@ function ReportCard({ r }: { r: AdminReport }) {
       {r.snapshot && (
         <blockquote className="rounded-xl bg-fill px-3 py-2 text-base whitespace-pre-wrap [overflow-wrap:anywhere]">{r.snapshot}</blockquote>
       )}
-      {!r.exists && r.kind !== "user" && <p className="text-sm text-muted">{r.kind === "vote" ? "Quest'aura non c'è più: è stata tolta o cambiata." : "Il contenuto non c'è più."}</p>}
+      <ReportMedia r={r} />
+      {!r.exists && (r.kind !== "user" || r.auto) && <p className="text-sm text-muted">{r.kind === "vote" ? "Quest'aura non c'è più: è stata tolta o cambiata." : "Il contenuto non c'è più."}</p>}
       {r.note && (
         <p className="text-base">
           <span className="text-muted">Nota: </span>
@@ -340,7 +375,7 @@ function ReportCard({ r }: { r: AdminReport }) {
         </p>
       )}
       <p className="text-sm text-muted">
-        Segnalato da {r.reporter ? `@${r.reporter.username}` : "un account eliminato"}
+        {r.auto ? "🤖 Controllo automatico delle foto" : `Segnalato da ${r.reporter ? `@${r.reporter.username}` : "un account eliminato"}`}
         {r.sameTarget > 1 && ` · ${r.sameTarget} segnalazioni aperte su questo contenuto`}
       </p>
 

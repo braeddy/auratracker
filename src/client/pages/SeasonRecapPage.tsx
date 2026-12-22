@@ -11,6 +11,8 @@ import { heroNumberClass } from "../components/Hero";
 import { ShareIcon } from "../components/icons";
 import { Story, type StorySlide } from "../components/Story";
 import { Button, ErrorBox, FullScreenSpinner, Page, TopBar, cx } from "../components/ui";
+import { useInviteUrl } from "../../common/invites";
+import { useCurrentUser } from "../lib/currentUser";
 import { shareOrCopy } from "../lib/share";
 import { useToast } from "../lib/toast";
 import { UserName } from "../components/Badges";
@@ -215,6 +217,7 @@ function buildSlides(r: SeasonRecap): Slide[] {
 export function SeasonRecapPage() {
   const { id = "" } = useParams();
   const recap = useSeasonRecap(id);
+  const inviteUrl = useInviteUrl(useCurrentUser().id);
   const seen = useMarkRecapSeen();
   const navigate = useNavigate();
   const toast = useToast();
@@ -247,7 +250,7 @@ export function SeasonRecapPage() {
     const parts = [`${r.season.emoji} ${r.season.name} su AuraTracker: ho chiuso con ${formatFull(r.aura, true)} di aura`];
     if (r.friendsCount > 1) parts.push(`${r.friendsRank}° tra ${r.friendsCount} amici`);
     if (tier) parts.push(`fascia ${tier.emoji} ${tier.label}`);
-    const res = await shareOrCopy({ title: r.season.name, text: `${parts.join(", ")}.`, url: window.location.origin });
+    const res = await shareOrCopy({ title: r.season.name, text: `${parts.join(", ")}.`, url: inviteUrl });
     if (res === "copied") toast({ message: "Link copiato." });
   };
 

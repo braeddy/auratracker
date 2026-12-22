@@ -2,8 +2,12 @@ import { expireAwaitingPosts } from "./services/mediaConsent";
 import { Hono } from "hono";
 import { csrf } from "hono/csrf";
 import { secureHeaders } from "hono/secure-headers";
-import { errorBody, handleError } from "./lib/errors";
-import { bearerToken } from "./lib/session";
+import { clientErrorSchema } from "../shared/schemas";
+import { appUpdateInfo, wellKnown } from "./lib/app-config";
+import { ApiError, errorBody, handleError } from "./lib/errors";
+import { bearerToken, loadSession } from "./lib/session";
+import { hitLimit } from "./lib/ratelimit";
+import { readJson } from "./lib/validate";
 import { requireAuth } from "./middleware/auth";
 import { adminRoutes } from "./routes/admin";
 import { authRoutes } from "./routes/auth";
@@ -18,8 +22,12 @@ import { friendRoutes, userRoutes } from "./routes/friends";
 import { leaderboardRoutes, statsRoutes, userProfileRoutes } from "./routes/stats";
 import { seasonRoutes } from "./routes/seasons";
 import { reportRoutes } from "./routes/reports";
+import { inviteInfo } from "./services/invites";
+import { reportClientError } from "./services/clientErrors";
 import { flushPush } from "./services/push";
 import { cleanupOrphanUploads } from "./services/uploads";
+import { cleanOldVideo } from "./services/videoClean";
+import { retryPhotoChecks } from "./services/photoCheck";
 import { applyPendingContributions } from "./services/contributions";
 import { runSeasons } from "./services/season";
 import {
@@ -63,13 +71,28 @@ app.get("/health", async (c) => {
   return c.json({ ok: row?.ok === 1 });
 });
 
-// Ultima versione pubblicata: l'app la confronta con la propria per capire se deve aggiornarsi.
+// Ultima versione pubblicata: la webapp la confronta con la propria per capire se deve aggiornarsi.
+// `app` (dalla 2.36.0): versione minima dell'app mobile (APP_MIN_VERSION in wrangler.jsonc) e link agli store.
 app.get("/version", (c) =>
   c.json({
     version: typeof __APP_VERSION__ !== "undefined" ? __APP_VERSION__ : "dev",
     build: typeof __BUILD_TIME__ !== "undefined" ? __BUILD_TIME__ : "dev",
+    app: appUpdateInfo(c.env),
   }),
 );
+
+// Errori dell'app e del sito (dalla 2.36.0): senza accesso, perché possono capitare anche prima.
+app.post("/client-error", async (c) => {
+  await reportClientError(c.env, c.req.header("cf-connecting-ip") ?? "local", await readJson(c, clientErrorSchema));
+  return c.json({ ok: true });
+});
+
+// Il link d'invito auratracker.it/i/<codice> (dalla 2.36.0): si apre anche senza account.
+app.get("/invite/:code", async (c) => {
+  if (await hitLimit(c.env.DB, `invite:${c.req.header("cf-connecting-ip") ?? "local"}`, 60, 10 * 60 * 1000)) throw new ApiError("RATE_LIMITED");
+  const viewer = await loadSession(c);
+  return c.json(await inviteInfo(c.env.DB, c.req.param("code"), viewer?.id ?? null));
+});
 
 app.route("/auth", authRoutes);
 
@@ -136,7 +159,7 @@ app.notFound((c) => c.json(errorBody("NOT_FOUND", "Endpoint non trovato."), 404)
 app.onError(handleError);
 
 export default {
-  fetch: app.fetch,
+  fetch: (request, env, ctx) => wellKnown(env, new URL(request.url).pathname) ?? app.fetch(request, env, ctx),
   // Cron Trigger (ogni 5 minuti): chiude le votazioni scadute e pulisce le sessioni vecchie.
   async scheduled(controller, env, ctx) {
     // Riepilogo del mattino per il bot Telegram: un cron a parte, solo quello.
@@ -168,6 +191,11 @@ export default {
         await flushPush(env, now);
         await markCronRun(env.DB, now);
         console.log(`Cron: ${applied} aggiunte di aura sommate, ${orphans} foto inutilizzate eliminate, ${expired} post in attesa usciti senza foto`);
+        // Foto passate mentre il controllo automatico era fermo (dalla 2.36.0).
+        const checked = await retryPhotoChecks(env, now, (p) => ctx.waitUntil(p));
+        if (checked) console.log(`Cron: ricontrollate ${checked} foto`);
+        // Per ultimo, perché è il lavoro più lungo: un video di prima della 2.36.0 per volta, via i metadati.
+        if (await cleanOldVideo(env)) console.log("Cron: ripulito un video dai metadati");
       })().catch(async (err) => {
         console.error("Cron fallito", err);
         await recordError(env, "cron */5", err);

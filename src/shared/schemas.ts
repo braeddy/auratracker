@@ -385,3 +385,18 @@ export const adminLabelSchema = z.object({
   name: z.string().max(40),
   emoji: z.string().max(16).optional(),
 });
+
+/** Errore dell'app o del sito mandato dal telefono (dalla 2.36.0, POST /api/client-error). */
+export const clientErrorSchema = z.object({
+  source: z.enum(["app", "sito"]),
+  version: z.string().max(20),
+  /** «iOS 27.1», «Android 16», o il nome del browser. */
+  platform: z.string().max(40).optional(),
+  /** La schermata, senza parametri. */
+  screen: z.string().max(200).optional(),
+  message: z.string().trim().min(1).max(600),
+  stack: z.string().max(1500).optional(),
+  /** L'errore ha chiuso l'app (mandato all'avvio successivo). */
+  fatal: z.boolean().optional(),
+});
+export type ClientErrorInput = z.input<typeof clientErrorSchema>;

@@ -108,12 +108,18 @@ export function PrivacyPage() {
             </li>
             <li>
               <strong>Dati tecnici:</strong> la sessione di accesso (un cookie tecnico nel browser, un codice nel portachiavi del
-              telefono), l'indirizzo IP usato solo per limitare i tentativi di accesso e di registrazione, e i registri degli errori.
+              telefono), l'indirizzo IP usato solo per limitare i tentativi e gli abusi, l'ultima
+              versione dell'app che hai usato e i registri degli errori. Se l'app o il sito si rompono ci arriva da solo l'errore, con
+              la schermata, la versione e il sistema: non diciamo chi sei né salviamo il tuo indirizzo IP insieme all'errore.
             </li>
             <li>
               <strong>Sul tuo dispositivo:</strong> le preferenze (tema, grandezza del testo…) restano lì e non ci vengono inviate.
             </li>
           </ul>
+          <p>
+            Dalle foto e dai video togliamo i metadati nascosti che il telefono scrive nel file, come la posizione GPS e il modello
+            (nei video in formato WebM possono restare).
+          </p>
           <p>Le foto e i video della galleria del telefono li vede solo l'app: ci arrivano soltanto quelli che scegli di pubblicare.</p>
         </Block>
 
@@ -139,14 +145,23 @@ export function PrivacyPage() {
           </p>
           <p>
             Quando segnali un post, un commento o una persona, il team vede la segnalazione, chi l'ha fatta e una copia del testo
-            segnalato, per decidere se toglierlo. Chi è segnalato non sa chi l'ha segnalato. Le persone che blocchi lo sai solo tu.
+            segnalato, con le foto e i video del post, per decidere se toglierlo. Chi è segnalato non sa chi l'ha segnalato. Le persone che blocchi lo sai solo tu.
+          </p>
+        </Block>
+
+        <Block title="Controllo automatico delle foto">
+          <p>
+            Prima che escano, le foto dei post e le foto profilo le guarda un programma di intelligenza artificiale che gira sui server
+            di Cloudflare: cerca solo nudità e violenza esplicite, non riconosce le persone. Una foto chiaramente esplicita non si
+            carica; se il programma ha un dubbio la foto esce, ma il team la riceve da controllare. Cloudflare non conserva le foto
+            dopo il controllo e non le usa per addestrare i modelli. Se pensi che si sia sbagliato, scrivici.
           </p>
         </Block>
 
         <Block title="A chi ci appoggiamo">
           <ul className="list-disc space-y-1 pl-5">
             <li>
-              <strong>Cloudflare</strong>: ospita il sito, il database e i file (responsabile del trattamento).
+              <strong>Cloudflare</strong>: ospita il sito, il database e i file, e fa il controllo automatico delle foto (responsabile del trattamento).
             </li>
             <li>
               <strong>Resend</strong>: spedisce le email dell'account, quindi riceve il tuo indirizzo e lo username, solo se aggiungi l'email.

@@ -25,6 +25,7 @@ import { addLabel, boardData, createTaskFromAdmin, deleteLabelById, deleteTaskFr
 import { deleteAccount } from "../services/accountDelete";
 import { adminActionStatement, adminActionsData, logAdminAction } from "../services/adminLog";
 import {
+  appVersionsData,
   errorsData,
   growthData,
   healthData,
@@ -61,12 +62,13 @@ adminRoutes.get("/access", (c) => c.json({ admin: true }));
 
 adminRoutes.get("/overview", async (c) => {
   const now = Date.now();
-  const [stats, week, health, errors, openReports] = await Promise.all([
+  const [stats, week, health, errors, openReports, appVersions] = await Promise.all([
     statsData(c.env.DB, now),
     weekData(c.env.DB, now),
     healthData(c.env, now),
     errorsData(c.env.DB, 10),
     countOpenReports(c.env.DB),
+    appVersionsData(c.env.DB, now),
   ]);
   const body: AdminOverview = {
     stats,
@@ -76,6 +78,7 @@ adminRoutes.get("/overview", async (c) => {
     version: typeof __APP_VERSION__ !== "undefined" ? __APP_VERSION__ : "dev",
     build: typeof __BUILD_TIME__ !== "undefined" ? __BUILD_TIME__ : "dev",
     openReports,
+    appVersions,
   };
   return c.json(body);
 });

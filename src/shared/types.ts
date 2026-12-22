@@ -369,6 +369,12 @@ export interface FriendUser {
   status: FriendStatus;
 }
 
+/** Il link d'invito aperto (dalla 2.36.0): `friendship` è null per chi non ha fatto l'accesso. */
+export interface InviteInfo {
+  user: UserPublic;
+  friendship: FriendStatus | "self" | null;
+}
+
 /** Persona suggerita da aggiungere agli amici (dalla 1.8.0). */
 export interface FriendSuggestion {
   user: UserPublic;
@@ -447,6 +453,15 @@ export interface AdminOverview {
   build: string;
   /** Segnalazioni da guardare (dalla 2.16.0; assente nei worker vecchi). */
   openReports?: number;
+  /** Versioni dell'app usate negli ultimi 30 giorni, dalla più recente (dalla 2.36.0). */
+  appVersions?: { version: string; users: number }[];
+}
+
+/** Aggiornamento dell'app (dalla 2.36.0, in GET /api/version): sotto `min` l'app chiede di aggiornarsi e si ferma. */
+export interface AppUpdateInfo {
+  min: string;
+  ios: string;
+  android: string;
 }
 
 /** Una segnalazione nella dashboard admin (dalla 2.16.0). */
@@ -468,12 +483,16 @@ export interface AdminReport {
   createdAt: number;
   resolvedAt: number | null;
   resolvedBy: string | null;
-  /** Chi ha segnalato (null se ha eliminato l'account). */
+  /** Chi ha segnalato (null se ha eliminato l'account o se `auto`). */
   reporter: UserPublic | null;
   /** Di chi è il contenuto (null se ha eliminato l'account). */
   targetUser: UserPublic | null;
   /** Quante segnalazioni aperte ci sono sullo stesso contenuto. */
   sameTarget: number;
+  /** Aperta dal controllo automatico delle foto (dalla 2.36.0). Con kind «user» riguarda solo la foto profilo. */
+  auto: boolean;
+  /** Foto e video del post segnalato, o la foto profilo; solo finché la segnalazione è aperta. */
+  media: Array<{ url: string; type: "image" | "video" }>;
 }
 
 export interface AdminUserRow {
