@@ -64,11 +64,19 @@ export function Wordmark({ size = 26 }: { size?: number }) {
 
 // Persone: 6 colori a rotazione, sempre insieme all'iniziale e al nome (Avatar.tsx della webapp).
 const AVATAR_COLORS = ["#6250d6", "#2a78d6", "#0f8a6a", "#c2410c", "#b0367a", "#55606e"];
-function colorFor(id: string) {
+export function colorFor(id: string) {
   let h = 0;
   for (const ch of id) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
   return AVATAR_COLORS[h % AVATAR_COLORS.length]!;
 }
+
+export const initialsOf = (displayName: string) =>
+  displayName
+    .split(/\s+/)
+    .map((w) => w[0] ?? "")
+    .join("")
+    .slice(0, 2)
+    .toUpperCase();
 
 /**
  * Foto profilo o iniziali. `frame` (dall'app 0.23.0) è la fascia dell'ultima stagione: un bordo del suo colore,
@@ -85,12 +93,7 @@ export function Avatar({
   style?: StyleProp<ViewStyle>;
   frame?: SeasonTier | null;
 }) {
-  const initials = user.displayName
-    .split(/\s+/)
-    .map((w) => w[0] ?? "")
-    .join("")
-    .slice(0, 2)
-    .toUpperCase();
+  const initials = initialsOf(user.displayName);
   return (
     <View
       style={[

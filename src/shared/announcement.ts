@@ -5,15 +5,15 @@
  * della webapp che lo porta) e il testo, e lo rivedono tutti.
  */
 export const ANNOUNCEMENT = {
-  key: "2.36.0",
-  title: "Inviti e foto più sicure",
+  key: "2.37.0",
+  title: "I tuoi post nelle storie",
   items: [
-    "🔗 In Amici c'è «Invita un amico»: chi apre il tuo link ti aggiunge con un tocco.",
-    "📍 I video non portano più con sé la posizione GPS né il modello del telefono.",
-    "🛡️ Le foto passano da un controllo automatico: quelle esplicite non escono.",
+    "📸 Apri un post su di te e tocca «Condividi»: diventa un'immagine per le storie.",
+    "🔗 Il QR porta al tuo invito, e puoi toglierlo quando vuoi.",
+    "🔒 Solo i post in cui ci sei tu, senza il nome di chi li ha scritti.",
   ],
   /** Il collegamento in fondo: una pagina che esiste sia nella webapp sia nell'app. */
-  link: { to: "/amici", label: "Invita un amico →" },
+  link: { to: "/profilo", label: "Vai ai tuoi post →" },
 } as const;
 
 /** «2.27» da «2.27.0», per l'intestazione della webapp. */

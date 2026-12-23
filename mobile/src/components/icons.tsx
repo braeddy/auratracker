@@ -90,6 +90,18 @@ export const ImageIcon = icon(
     <Path d="m21 15-5-5L5 21" />
   </>,
 );
+export const ShareIcon = icon(
+  <>
+    <Path d="M12 3v12M7 8l5-5 5 5" />
+    <Path d="M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7" />
+  </>,
+);
+export const LinkIcon = icon(
+  <>
+    <Path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7" />
+    <Path d="M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7" />
+  </>,
+);
 export const CheckIcon = icon(<Path d="M20 6 9 17l-5-5" />);
 export const SearchIcon = icon(
   <>

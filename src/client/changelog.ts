@@ -1,6 +1,15 @@
 /** Novità dell'app, dalla più recente. Aggiornare insieme alla "version" in package.json. */
 export const CHANGELOG: Array<{ version: string; date: string; items: string[] }> = [
   {
+    version: "2.37.0",
+    date: "2026-12-23",
+    items: [
+      "📸 Un post su di te può diventare un'immagine per le storie: aprilo e tocca «Condividi». Vedi l'anteprima e scegli tu se mostrare la foto, il tuo nome e il QR.",
+      "🔗 Il QR nell'immagine porta al tuo invito. Con «Copia link» puoi anche incollarlo nell'adesivo «Link» di Instagram.",
+      "🔒 Puoi condividere solo i post in cui ci sei tu. Chi lo ha scritto non viene nominato e, se nel post ci sono altri, le foto e i loro nomi restano fuori.",
+    ],
+  },
+  {
     version: "2.36.0",
     date: "2026-12-22",
     items: [

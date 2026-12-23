@@ -2,7 +2,7 @@
   "expo": {
     "name": "AuraTracker",
     "slug": "auratracker",
-    "version": "0.32.0",
+    "version": "0.33.0",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
     "scheme": "auratracker",
@@ -164,7 +164,7 @@
         "expo-media-library",
         {
           "photosPermission": "AuraTracker mostra le tue foto e i tuoi video recenti quando scrivi un post, e usa solo quelli che scegli.",
-          "savePhotosPermission": false,
+          "savePhotosPermission": "AuraTracker salva nelle tue foto l'immagine di un post quando lo scegli tu.",
           "granularPermissions": [
             "photo",
             "video"

@@ -1,6 +1,7 @@
 import { joinNames } from "../../shared/people";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { offenseError } from "../../shared/moderation";
+import { canShareStory } from "../../shared/story";
 import { LIMITS } from "../../shared/schemas";
 import { Link, useNavigate, useParams } from "react-router";
 import { useMarkMentionsSeen, useMarkPostSeen } from "../api/postSeen";
@@ -13,8 +14,9 @@ import { Hero, HeroLabel, heroNumberClass } from "../components/Hero";
 import { AuraSummary, GiveArea, PostHeader } from "../components/PostCard";
 import { PostMedia } from "../components/PostMedia";
 import { ReactionBar } from "../components/ReactionBar";
+import { StorySheet } from "../components/StorySheet";
 import { ReportSheet } from "../components/ReportSheet";
-import { ArchiveIcon, FlagIcon, MoreIcon, PencilIcon } from "../components/icons";
+import { ArchiveIcon, FlagIcon, MoreIcon, PencilIcon, ShareIcon } from "../components/icons";
 import { BottomSheet } from "../components/BottomSheet";
 import { useLongPress } from "../lib/useLongPress";
 import type { VoteEntry } from "../../shared/types";
@@ -33,6 +35,9 @@ export function PostPage() {
   const archive = useArchivePost();
   const toast = useToast();
   const [reporting, setReporting] = useState(false);
+  // il post come immagine per le storie (dalla 2.37.0)
+  const [sharing, setSharing] = useState(false);
+  const closeSharing = useCallback(() => setSharing(false), []);
   // modificare la descrizione (dalla 2.20.0): solo l'autore, nel riquadro del testo
   const edit = useEditPost();
   const [draft, setDraft] = useState<string | null>(null);
@@ -213,7 +218,14 @@ export function PostPage() {
               <ReactionBar post={p} wrap />
             </div>
           </div>
+          {canShareStory(p, me.id) && (
+            <Button variant="secondary" className="mt-3 w-full" onClick={() => setSharing(true)}>
+              <ShareIcon className="size-5" />
+              Condividi
+            </Button>
+          )}
         </Section>
+        {sharing && <StorySheet post={p} me={me} onClose={closeSharing} />}
 
         {p.status !== "invalid" && !p.awaiting && (
           <Section

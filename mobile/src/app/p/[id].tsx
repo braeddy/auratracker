@@ -1,5 +1,6 @@
 import { joinNames } from "@shared/people";
 import { offenseError } from "@shared/moderation";
+import { canShareStory } from "@shared/story";
 import { LIMITS } from "@shared/schemas";
 import { useQueryClient } from "@tanstack/react-query";
 import { router, useLocalSearchParams } from "expo-router";
@@ -17,11 +18,12 @@ import {
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Comments } from "@/components/comments";
-import { ArchiveIcon, FlagIcon, MoreIcon, PencilIcon } from "@/components/icons";
+import { ArchiveIcon, FlagIcon, MoreIcon, PencilIcon, ShareIcon } from "@/components/icons";
 import { Sheet } from "@/components/admin-ui";
 import type { VoteEntry } from "@shared/types";
 import { MediaConsentBox, RemoveMediaBox } from "@/components/media-consent";
 import { QuietButton, ReportSheet } from "@/components/report-sheet";
+import { StorySheet } from "@/components/story-sheet";
 import { showToast } from "@/components/toast";
 import {
   AuraNumber,
@@ -86,6 +88,8 @@ export default function PostScreen() {
   const [scrolled, setScrolled] = useState(false);
   // segnalare il post (dalla 0.11.0): non il proprio
   const [reporting, setReporting] = useState(false);
+  // il post come immagine per le storie (dalla 0.33.0)
+  const [sharing, setSharing] = useState(false);
   // segnalare l'aura data da qualcuno (dalla 0.14.0)
   const [reportingVote, setReportingVote] = useState<{
     id: string;
@@ -487,7 +491,17 @@ export default function PostScreen() {
                     <ReactionBar post={p} wrap />
                   </View>
                 </View>
+                {canShareStory(p, me.id) ? (
+                  <Button
+                    title="Condividi"
+                    variant="secondary"
+                    icon={<ShareIcon size={20} color={c.ink} />}
+                    onPress={() => setSharing(true)}
+                    style={{ marginTop: 12 }}
+                  />
+                ) : null}
               </Section>
+              <StorySheet visible={sharing} post={p} meId={me.id} onClose={() => setSharing(false)} />
             </View>
 
             {p.awaiting ? null : (
